@@ -1,0 +1,72 @@
+diff --git a/dom/media/MediaData.cpp b/dom/media/MediaData.cpp
+index 286c43d14454..6ac7c045a26c 100644
+--- a/dom/media/MediaData.cpp
++++ b/dom/media/MediaData.cpp
+@@ -26,7 +26,7 @@
+ #  include "mozilla/gfx/DeviceManagerDx.h"
+ #  include "mozilla/layers/D3D11ShareHandleImage.h"
+ #  include "mozilla/layers/D3D11YCbCrImage.h"
+-#elif XP_MACOSX
++#elif XP_DARWIN
+ #  include "MacIOSurfaceImage.h"
+ #  include "mozilla/gfx/gfxVars.h"
+ #endif
+@@ -386,7 +386,7 @@ Result<already_AddRefed<VideoData>, MediaResult> VideoData::CreateAndCopyData(
+ 
+   // Currently our decoder only knows how to output to ImageFormat::PLANAR_YCBCR
+   // format.
+-#if XP_MACOSX
++#if XP_DARWIN
+   if (aAllocator && aAllocator->GetWebRenderCompositorType() !=
+                         layers::WebRenderCompositor::SOFTWARE) {
+     RefPtr<layers::MacIOSurfaceImage> ioImage =
+@@ -467,6 +467,35 @@ Result<already_AddRefed<VideoData>, MediaResult> VideoData::CreateAndCopyData(
+   RefPtr<VideoData> v(new VideoData(aOffset, aTime, aDuration, aKeyframe,
+                                     aTimecode, aInfo.mDisplay, 0));
+ 
++#if XP_DARWIN
++  RefPtr<MacIOSurface> surface = MacIOSurface::CreateIOSurface(
++      aBuffer.mPlanes[0].mWidth, aBuffer.mPlanes[0].mHeight,
++      MacIOSurface::AllowAlpha::Yes);
++  if (!surface || !surface->Lock(false)) {
++    return Err(MediaResult::Logged(NS_ERROR_OUT_OF_MEMORY,
++                                   RESULT_DETAIL("Failed to create IOSurface"),
++                                   sPDMLog));
++  }
++
++  nsresult result =
++      ConvertI420AlphaToARGB(aBuffer.mPlanes[0].mData, aBuffer.mPlanes[1].mData,
++                             aBuffer.mPlanes[2].mData, aAlphaPlane.mData,
++                             AssertedCast<int>(aBuffer.mPlanes[0].mStride),
++                             AssertedCast<int>(aBuffer.mPlanes[1].mStride),
++                             static_cast<uint8_t*>(surface->GetBaseAddress()),
++                             AssertedCast<int>(surface->GetBytesPerRow()),
++                             AssertedCast<int>(aBuffer.mPlanes[0].mWidth),
++                             AssertedCast<int>(aBuffer.mPlanes[0].mHeight));
++  surface->Unlock(false);
++  if (NS_FAILED(result)) {
++    return Err(MediaResult::Logged(
++        result,
++        RESULT_DETAIL("Failed to convert I420 YUVA into IOSurface data"),
++        sPDMLog));
++  }
++
++  v->mImage = new layers::MacIOSurfaceImage(surface);
++#else
+   // Convert from YUVA to BGRA format on the software side.
+   RefPtr<layers::SharedRGBImage> videoImage =
+       aContainer->CreateSharedRGBImage();
+@@ -516,10 +545,11 @@ Result<already_AddRefed<VideoData>, MediaResult> VideoData::CreateAndCopyData(
+       AssertedCast<int>(aBuffer.mPlanes[1].mStride), buffer.data, buffer.stride,
+       buffer.size.width, buffer.size.height);
+   if (NS_FAILED(result)) {
+-#define MSG "Failed to convert I420 YUVA into RGBA data"
++#  define MSG "Failed to convert I420 YUVA into RGBA data"
+     return Err(MediaResult::Logged(result, RESULT_DETAIL(MSG), sPDMLog));
+-#undef MSG
++#  undef MSG
+   }
++#endif
+ 
+   return v.forget();
+ }

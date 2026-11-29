@@ -1,0 +1,12 @@
+diff --git a/gfx/layers/MacIOSurfaceImage.h b/gfx/layers/MacIOSurfaceImage.h
+index 55fa3b31edf7..547340c44df2 100644
+--- a/gfx/layers/MacIOSurfaceImage.h
++++ b/gfx/layers/MacIOSurfaceImage.h
+@@ -26,6 +26,7 @@ class MacIOSurfaceImage : public Image {
+   }
+ 
+   bool SetData(ImageContainer* aContainer, const PlanarYCbCrData& aData);
++  bool SetData(gfx::SourceSurface* aSurface);
+ 
+   MacIOSurface* GetSurface() { return mSurface; }
+ 

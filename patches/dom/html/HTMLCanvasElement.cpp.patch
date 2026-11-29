@@ -1,0 +1,31 @@
+diff --git a/dom/html/HTMLCanvasElement.cpp b/dom/html/HTMLCanvasElement.cpp
+index cf009488bc56..c4b958a7b37b 100644
+--- a/dom/html/HTMLCanvasElement.cpp
++++ b/dom/html/HTMLCanvasElement.cpp
+@@ -58,6 +58,10 @@
+ #include "nsRefreshDriver.h"
+ #include "nsStreamUtils.h"
+ 
++#ifdef XP_DARWIN
++#  include "MacIOSurfaceImage.h"
++#endif
++
+ using namespace mozilla::layers;
+ using namespace mozilla::gfx;
+ 
+@@ -1686,8 +1690,15 @@ void HTMLCanvasElement::ProcessDestroyedFrameListeners() {
+ void HTMLCanvasElement::SetFrameCapture(
+     already_AddRefed<SourceSurface> aSurface, const TimeStamp& aTime) {
+   RefPtr<SourceSurface> surface = aSurface;
++#ifdef XP_DARWIN
++  RefPtr<MacIOSurfaceImage> image = new MacIOSurfaceImage(nullptr);
++  if (!image->SetData(surface)) {
++    return;
++  }
++#else
+   RefPtr<SourceSurfaceImage> image =
+       new SourceSurfaceImage(surface->GetSize(), surface);
++#endif
+ 
+   for (const WeakPtr<FrameCaptureListener>& listener :
+        mRequestedFrameListeners) {

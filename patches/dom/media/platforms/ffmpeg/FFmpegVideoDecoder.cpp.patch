@@ -1,0 +1,14 @@
+diff --git a/dom/media/platforms/ffmpeg/FFmpegVideoDecoder.cpp b/dom/media/platforms/ffmpeg/FFmpegVideoDecoder.cpp
+index 5c80566fb467..7543656041d9 100644
+--- a/dom/media/platforms/ffmpeg/FFmpegVideoDecoder.cpp
++++ b/dom/media/platforms/ffmpeg/FFmpegVideoDecoder.cpp
+@@ -137,7 +137,8 @@ typedef int VAStatus;
+ // references.
+ #define EXTRA_HW_FRAMES 9
+ 
+-#if LIBAVCODEC_VERSION_MAJOR >= 57 && LIBAVUTIL_VERSION_MAJOR >= 56
++#if LIBAVCODEC_VERSION_MAJOR >= 57 && LIBAVUTIL_VERSION_MAJOR >= 56 && \
++    !defined(MOZ_WIDGET_UIKIT)
+ #  define CUSTOMIZED_BUFFER_ALLOCATION 1
+ #endif
+ 

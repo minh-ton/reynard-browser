@@ -1,0 +1,14 @@
+diff --git a/dom/media/platforms/ffmpeg/FFmpegVideoDecoder.h b/dom/media/platforms/ffmpeg/FFmpegVideoDecoder.h
+index f1214ced588f..061ea3aaccf6 100644
+--- a/dom/media/platforms/ffmpeg/FFmpegVideoDecoder.h
++++ b/dom/media/platforms/ffmpeg/FFmpegVideoDecoder.h
+@@ -30,7 +30,8 @@
+ #  include "mozilla/java/GeckoSurfaceWrappers.h"
+ #endif
+ 
+-#if LIBAVCODEC_VERSION_MAJOR >= 57 && LIBAVUTIL_VERSION_MAJOR >= 56
++#if LIBAVCODEC_VERSION_MAJOR >= 57 && LIBAVUTIL_VERSION_MAJOR >= 56 && \
++    !defined(MOZ_WIDGET_UIKIT)
+ #  define CUSTOMIZED_BUFFER_ALLOCATION 1
+ #  ifdef MOZ_DIAGNOSTIC_ASSERT_ENABLED
+ #    define CUSTOMIZED_BUFFER_ALLOCATION_ASSERT_ENABLED
