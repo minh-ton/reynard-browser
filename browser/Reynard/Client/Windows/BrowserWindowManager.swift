@@ -61,10 +61,8 @@ final class BrowserWindowManager {
     }
     
     private func removeDiscardedWindows() {
-        let application = UIApplication.shared
         tabStore.removeWindows(
-            notMatchingSceneIDs: Set(application.openSessions.map(\.persistentIdentifier)),
-            supportsMultipleScenes: application.supportsMultipleScenes
+            notMatchingSceneIDs: Set(UIApplication.shared.openSessions.map(\.persistentIdentifier))
         )
     }
     
@@ -77,10 +75,8 @@ final class BrowserWindowManager {
             browser.tabManager.createTab(selecting: true, mode: .regular)
         }
         
-        let application = UIApplication.shared
         tabStore.removeWindows(
-            notMatchingSceneIDs: Set(application.connectedScenes.map(\.session.persistentIdentifier)),
-            supportsMultipleScenes: application.supportsMultipleScenes
+            notMatchingSceneIDs: Set(UIApplication.shared.connectedScenes.map(\.session.persistentIdentifier))
         )
     }
     

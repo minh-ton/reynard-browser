@@ -146,26 +146,23 @@ final class TabManagementStore {
         }
     }
     
-    func removeWindows(notMatchingSceneIDs sceneIDs: Set<String>, supportsMultipleScenes: Bool) {
+    func removeWindows(notMatchingSceneIDs sceneIDs: Set<String>) {
         stateQueue.async {
             defer {
                 self.pruneThumbCacheLocked(validTabIDs: self.fetchTabIDsLocked())
             }
             
             let windows = self.fetchWindowsLocked()
-            let closedWindows = windows.filter { window in
+            var closedWindows = windows.filter { window in
                 window.sceneID.map { !sceneIDs.contains($0) } ?? false
             }
-            guard !closedWindows.isEmpty else {
-                return
+            
+            if closedWindows.count == windows.count,
+               let lastWindow = closedWindows.popLast() {
+                _ = self.linkWindowLocked(lastWindow.id, toSceneID: nil)
             }
             
-            let replacesSingleSession = closedWindows.count == 1
-            && sceneIDs.count == 1
-            && (!supportsMultipleScenes || windows.count == 1)
-            if replacesSingleSession,
-               let sceneID = sceneIDs.first {
-                _ = self.linkWindowLocked(closedWindows[0].id, toSceneID: sceneID)
+            guard !closedWindows.isEmpty else {
                 return
             }
             
@@ -730,7 +727,7 @@ final class TabManagementStore {
         return windowID
     }
     
-    private func linkWindowLocked(_ windowID: UUID, toSceneID sceneID: String) -> Bool {
+    private func linkWindowLocked(_ windowID: UUID, toSceneID sceneID: String?) -> Bool {
         guard let statement = prepareStatementLocked("UPDATE windows SET scene_id = ? WHERE id = ?;") else {
             return false
         }
@@ -739,7 +736,7 @@ final class TabManagementStore {
             sqlite3_finalize(statement)
         }
         
-        bind(sceneID, to: statement, at: 1)
+        bindOptional(sceneID, to: statement, at: 1)
         bind(windowID.uuidString, to: statement, at: 2)
         return sqlite3_step(statement) == SQLITE_DONE
     }
