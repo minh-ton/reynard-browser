@@ -1,0 +1,318 @@
+diff --git a/ipc/glue/NSExtensionProcessPriority.mm b/ipc/glue/NSExtensionProcessPriority.mm
+new file mode 100644
+index 000000000000..baa15d613858
+--- /dev/null
++++ b/ipc/glue/NSExtensionProcessPriority.mm
+@@ -0,0 +1,312 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/* This source code is introduced during the work of an iOS 13+ browser
++ * https://github.com/minh-ton/reynard-browser in Feb 2026. */
++
++#include "NSExtensionProcessPriority.h"
++
++#import <Foundation/Foundation.h>
++#import <UIKit/UIKit.h>
++
++#include "mozilla/Hal.h"
++
++using namespace mozilla::hal;
++
++NS_ASSUME_NONNULL_BEGIN
++
++@interface NSObject (RunningBoardServices)
+++ (id)targetWithPid:(pid_t)pid;
+++ (id)attributeWithDomain:(NSString*)domain name:(NSString*)name;
++- (id)initWithExplanation:(NSString*)explanation
++                   target:(id)target
++               attributes:(NSArray*)attributes;
++- (BOOL)acquireWithError:(NSError* _Nullable*)error;
++@end
++
++enum class ProcessTier { Idle, Background, Media, Foreground };
++
++static NSMutableDictionary<NSNumber*, NSNumber*>* sContentPriorities;
++static NSMutableSet<NSNumber*>* sNonContentPids;
++static NSMutableDictionary<NSNumber*, id>* sAssertions;
++static bool sForeground = true;
++static bool sAudioPlaying = false;
++
++static dispatch_queue_t ProcessPriorityQueue() {
++  static dispatch_queue_t queue;
++  static dispatch_once_t onceToken;
++  dispatch_once(&onceToken, ^{
++    queue = dispatch_queue_create(
++        "com.minh-ton.Reynard.ProcessPriorityQueue",
++        dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,
++                                                QOS_CLASS_USER_INITIATED, 0));
++    sContentPriorities = [[NSMutableDictionary alloc] init];
++    sNonContentPids = [[NSMutableSet alloc] init];
++    sAssertions = [[NSMutableDictionary alloc] init];
++  });
++  return queue;
++}
++
++static ProcessTier TierForProcess(NSNumber* aPid) {
++  if ([sNonContentPids containsObject:aPid]) {
++    if (sForeground) {
++      return ProcessTier::Foreground;
++    }
++    return sAudioPlaying ? ProcessTier::Media : ProcessTier::Idle;
++  }
++
++  switch (sContentPriorities[aPid].intValue) {
++    case PROCESS_PRIORITY_FOREGROUND_HIGH:
++    case PROCESS_PRIORITY_FOREGROUND:
++      if (sForeground) {
++        return ProcessTier::Foreground;
++      }
++      return sAudioPlaying ? ProcessTier::Media : ProcessTier::Idle;
++    case PROCESS_PRIORITY_FOREGROUND_KEYBOARD:
++    case PROCESS_PRIORITY_PREALLOC:
++    case PROCESS_PRIORITY_BACKGROUND_PERCEIVABLE:
++      if (sForeground || sAudioPlaying) {
++        return ProcessTier::Background;
++      }
++      return ProcessTier::Idle;
++    default:
++      return ProcessTier::Idle;
++  }
++}
++
++// These are RunningBoard attributes from the com.apple.frontboard domain,
++// defined in /System/Library/LifecyclePolicy/DomainAttributes/
++// com.apple.frontboard.plist. We only use attributes whose restriction
++// includes TargetsHosted, which lets the app assert on its own extension
++// processes without entitlements.
++//
++// The tiers match the ones WebKit uses for its BrowserEngineKit processes.
++// Higher jetsam bands are killed later.
++//   Foreground  UI focal CPU and GPU, band 100, active memory limit.
++//   Media       non-interactive CPU, background GPU, band 100, active memory
++//               limit.
++//   Background  background CPU, band 40, keeps the current memory limit.
++//   Idle        no assertion, so the process can be suspended.
++//
++// The parent app sits at band 101 when focal, 100 while playing media in the
++// background and 40 while finishing a background task, so children never rank
++// above it.
++//
++// iOS 26+ splits each tier into a role, a jetsam band and a memory limit:
++//   SuspendableRole-UIFocal               UI focal CPU and GPU.
++//   SuspendableRole-NonUI                 Non-interactive CPU, only while the
++//                                         device is not too hot, and
++//                                         background GPU.
++//   SuspendableRole-Opportunistic         Background CPU.
++//   SuspendableJetsamPriority-Foreground  Band 100.
++//   SuspendableJetsamPriority-Active      Band 40.
++//   SuspendableJetsamLimit-ActiveUI       Active memory limit (soft).
++//   SuspendableJetsamLimit-PreserveNonUI  Keeps the current memory limit.
++//
++// iOS 15-18 has one combined attribute per tier:
++//   Workspace-ForegroundFocal        UI focal CPU and GPU, band 100, active
++//                                    memory limit.
++//   Workspace-ForegroundSuspendable  Band 100, active memory limit, no CPU
++//                                    role.
++//   Workspace-BackgroundUtility      Background CPU, band 40, keeps the
++//                                    current memory limit.
++// iOS 15 uses an older band scale (10, 10 and 4) and has no memory limit
++// grants in these attributes.
++//
++// iOS 14 has no com.apple.frontboard domain.
++static NSArray<NSString*>* _Nullable AttributeNames(ProcessTier aTier) {
++  if (__builtin_available(iOS 26.0, *)) {
++    switch (aTier) {
++      case ProcessTier::Foreground:
++        return @[
++          @"SuspendableRole-UIFocal", @"SuspendableJetsamPriority-Foreground",
++          @"SuspendableJetsamLimit-ActiveUI"
++        ];
++      case ProcessTier::Media:
++        return @[
++          @"SuspendableRole-NonUI", @"SuspendableJetsamPriority-Foreground",
++          @"SuspendableJetsamLimit-ActiveUI"
++        ];
++      case ProcessTier::Background:
++        return @[
++          @"SuspendableRole-Opportunistic", @"SuspendableJetsamPriority-Active",
++          @"SuspendableJetsamLimit-PreserveNonUI"
++        ];
++      case ProcessTier::Idle:
++        return nil;
++    }
++  }
++
++  if (__builtin_available(iOS 15.0, *)) {
++    switch (aTier) {
++      case ProcessTier::Foreground:
++        return @[ @"Workspace-ForegroundFocal" ];
++      case ProcessTier::Media:
++        return @[ @"Workspace-ForegroundSuspendable" ];
++      case ProcessTier::Background:
++        return @[ @"Workspace-BackgroundUtility" ];
++      case ProcessTier::Idle:
++        return nil;
++    }
++  }
++
++  return nil;
++}
++
++static void UpdateAssertion(NSNumber* aPid) {
++  id assertion = nil;
++  if (NSArray<NSString*>* names = AttributeNames(TierForProcess(aPid))) {
++    NSMutableArray* attributes = [NSMutableArray array];
++    for (NSString* name in names) {
++      [attributes addObject:[NSClassFromString(@"RBSDomainAttribute")
++                                attributeWithDomain:@"com.apple.frontboard"
++                                               name:name]];
++    }
++
++    assertion = [[NSClassFromString(@"RBSAssertion") alloc]
++        initWithExplanation:@"Gecko process priority"
++                     target:[NSClassFromString(@"RBSTarget")
++                                targetWithPid:aPid.intValue]
++                 attributes:attributes];
++    if (![assertion acquireWithError:nil]) {
++      [assertion release];
++      assertion = nil;
++    }
++  }
++
++  id oldAssertion = [sAssertions[aPid] retain];
++  if (assertion) {
++    sAssertions[aPid] = assertion;
++    [assertion release];
++  } else {
++    [sAssertions removeObjectForKey:aPid];
++  }
++  [oldAssertion invalidate];
++  [oldAssertion release];
++}
++
++static void UpdateAllAssertions() {
++  for (NSNumber* pid in sContentPriorities) {
++    UpdateAssertion(pid);
++  }
++  for (NSNumber* pid in sNonContentPids) {
++    UpdateAssertion(pid);
++  }
++}
++
++static void SetForeground(bool aForeground) {
++  dispatch_async(ProcessPriorityQueue(), ^{
++    if (sForeground == aForeground) {
++      return;
++    }
++
++    sForeground = aForeground;
++    UpdateAllAssertions();
++  });
++}
++
++static void SetAudioPlaying(bool aAudioPlaying) {
++  dispatch_async(ProcessPriorityQueue(), ^{
++    if (sAudioPlaying == aAudioPlaying) {
++      return;
++    }
++
++    sAudioPlaying = aAudioPlaying;
++    UpdateAllAssertions();
++  });
++}
++
++class AudioPlayingObserver final : public WakeLockObserver {
++ public:
++  void Notify(const WakeLockInformation& aInfo) override {
++    if (aInfo.topic().EqualsLiteral("audio-playing")) {
++      SetAudioPlaying(aInfo.numLocks() > 0);
++    }
++  }
++};
++
++static bool HasForegroundScene() {
++  for (UIScene* scene in UIApplication.sharedApplication.connectedScenes) {
++    if (scene.activationState == UISceneActivationStateForegroundActive ||
++        scene.activationState == UISceneActivationStateForegroundInactive) {
++      return true;
++    }
++  }
++  return false;
++}
++
++static void ObserveAppState() {
++  [NSNotificationCenter.defaultCenter
++      addObserverForName:UISceneWillEnterForegroundNotification
++                  object:nil
++                   queue:NSOperationQueue.mainQueue
++              usingBlock:^(NSNotification* notification) {
++                SetForeground(true);
++              }];
++
++  for (NSNotificationName name in @[
++         UISceneDidEnterBackgroundNotification, UISceneDidDisconnectNotification
++       ]) {
++    [NSNotificationCenter.defaultCenter
++        addObserverForName:name
++                    object:nil
++                     queue:NSOperationQueue.mainQueue
++                usingBlock:^(NSNotification* notification) {
++                  SetForeground(HasForegroundScene());
++                }];
++  }
++
++  RegisterWakeLockObserver(new AudioPlayingObserver());
++
++  WakeLockInformation audioInfo;
++  GetWakeLockInfo(u"audio-playing"_ns, &audioInfo);
++  SetAudioPlaying(audioInfo.numLocks() > 0);
++  SetForeground(HasForegroundScene());
++}
++
++NS_ASSUME_NONNULL_END
++
++namespace mozilla::ipc {
++
++void NSExtensionProcessPriority::Register(pid_t aPid, bool aIsContent) {
++  static dispatch_once_t onceToken;
++  dispatch_once(&onceToken, ^{
++    dispatch_async(dispatch_get_main_queue(), ^{
++      ObserveAppState();
++    });
++  });
++
++  dispatch_sync(ProcessPriorityQueue(), ^{
++    if (aIsContent) {
++      sContentPriorities[@(aPid)] = @(PROCESS_PRIORITY_FOREGROUND);
++    } else {
++      [sNonContentPids addObject:@(aPid)];
++    }
++
++    UpdateAssertion(@(aPid));
++  });
++}
++
++void NSExtensionProcessPriority::Unregister(pid_t aPid) {
++  dispatch_async(ProcessPriorityQueue(), ^{
++    [sContentPriorities removeObjectForKey:@(aPid)];
++    [sNonContentPids removeObject:@(aPid)];
++    [sAssertions[@(aPid)] invalidate];
++    [sAssertions removeObjectForKey:@(aPid)];
++  });
++}
++
++void NSExtensionProcessPriority::SetProcessPriority(pid_t aPid,
++                                                    ProcessPriority aPriority) {
++  dispatch_async(ProcessPriorityQueue(), ^{
++    if (!sContentPriorities[@(aPid)]) {
++      return;
++    }
++
++    sContentPriorities[@(aPid)] = @(aPriority);
++    UpdateAssertion(@(aPid));
++  });
++}
++
++}  // namespace mozilla::ipc

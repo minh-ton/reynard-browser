@@ -1,9 +1,9 @@
 diff --git a/ipc/glue/NSExtensionUtils.mm b/ipc/glue/NSExtensionUtils.mm
 new file mode 100644
-index 000000000000..c144b81c978b
+index 000000000000..182916952278
 --- /dev/null
 +++ b/ipc/glue/NSExtensionUtils.mm
-@@ -0,0 +1,494 @@
+@@ -0,0 +1,367 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -13,9 +13,9 @@ index 000000000000..c144b81c978b
 +
 +#include "NSExtensionUtils.h"
 +#include "LaunchError.h"
++#include "NSExtensionProcessPriority.h"
 +
 +#import <Foundation/Foundation.h>
-+#import <UIKit/UIKit.h>
 +#include <memory>
 +
 +#import "mozilla/widget/GeckoViewSupport.h"
@@ -31,21 +31,13 @@ index 000000000000..c144b81c978b
 +    beginExtensionRequestWithInputItems:(NSArray<NSExtensionItem*>*)items
 +                                  error:(NSError* _Nullable*)error;
 +- (void)cancelExtensionRequestWithIdentifier:(NSUUID*)requestIdentifier;
++- (void)_dropAssertion;
 +- (void)setRequestInterruptionBlock:
 +    (void (^_Nonnull)(NSUUID* requestIdentifier))block;
 +@end
 +
 +@interface NSXPCConnection (Private)
 +- (xpc_connection_t _Nullable)_xpcConnection;
-+@end
-+
-+@interface NSObject (RunningBoardServices)
-++ (id)targetWithPid:(pid_t)pid;
-++ (id)attributeWithDomain:(NSString*)domain name:(NSString*)name;
-+- (id)initWithExplanation:(NSString*)explanation
-+                   target:(id)target
-+               attributes:(NSArray*)attributes;
-+- (BOOL)acquireWithError:(NSError* _Nullable*)error;
 +@end
 +
 +@protocol ExtensionBootstrapPing
@@ -120,110 +112,6 @@ index 000000000000..c144b81c978b
 +  return [[NSBundle bundleWithURL:extensionURL] bundleIdentifier];
 +}
 +
-+static bool HasForegroundScene() {
-+  for (UIScene* scene in UIApplication.sharedApplication.connectedScenes) {
-+    if (scene.activationState == UISceneActivationStateForegroundActive ||
-+        scene.activationState == UISceneActivationStateForegroundInactive) {
-+      return true;
-+    }
-+  }
-+  return false;
-+}
-+
-+@interface ForegroundAssertion : NSObject {
-+ @private
-+  pid_t mPid;
-+  id mAssertion;
-+  NSMutableArray* mObservers;
-+}
-+
-+- (instancetype)initWithPid:(pid_t)aPid;
-+- (void)start;
-+- (void)stop;
-+
-+@end
-+
-+@implementation ForegroundAssertion
-+
-+- (instancetype)initWithPid:(pid_t)aPid {
-+  if ((self = [super init])) {
-+    mPid = aPid;
-+    mObservers = [[NSMutableArray alloc] init];
-+  }
-+  return self;
-+}
-+
-+- (void)setForeground:(bool)aForeground {
-+  if (aForeground == (mAssertion != nil)) {
-+    return;
-+  }
-+
-+  if (!aForeground) {
-+    [mAssertion invalidate];
-+    [mAssertion release];
-+    mAssertion = nil;
-+    return;
-+  }
-+
-+  NSString* name = @"Workspace-ForegroundFocal";
-+  if (__builtin_available(iOS 26.0, *)) {
-+    name = @"SuspendableRole-UIFocal";
-+  }
-+  id attribute = [NSClassFromString(@"RBSDomainAttribute")
-+      attributeWithDomain:@"com.apple.frontboard"
-+                     name:name];
-+  mAssertion = [[NSClassFromString(@"RBSAssertion") alloc]
-+      initWithExplanation:@"GPU process"
-+                   target:[NSClassFromString(@"RBSTarget") targetWithPid:mPid]
-+               attributes:@[ attribute ]];
-+  if (![mAssertion acquireWithError:nil]) {
-+    [mAssertion release];
-+    mAssertion = nil;
-+  }
-+}
-+
-+- (void)start {
-+  __block ForegroundAssertion* foregroundAssertion = self;
-+  [mObservers
-+      addObject:[NSNotificationCenter.defaultCenter
-+                    addObserverForName:UISceneWillEnterForegroundNotification
-+                                object:nil
-+                                 queue:NSOperationQueue.mainQueue
-+                            usingBlock:^(NSNotification* notification) {
-+                              [foregroundAssertion setForeground:true];
-+                            }]];
-+
-+  for (NSNotificationName name in @[
-+         UISceneDidEnterBackgroundNotification, UISceneDidDisconnectNotification
-+       ]) {
-+    id observer = [NSNotificationCenter.defaultCenter
-+        addObserverForName:name
-+                    object:nil
-+                     queue:NSOperationQueue.mainQueue
-+                usingBlock:^(NSNotification* notification) {
-+                  [foregroundAssertion setForeground:HasForegroundScene()];
-+                }];
-+    [mObservers addObject:observer];
-+  }
-+
-+  [self setForeground:HasForegroundScene()];
-+}
-+
-+- (void)stop {
-+  for (id observer in mObservers) {
-+    [NSNotificationCenter.defaultCenter removeObserver:observer];
-+  }
-+  [mObservers removeAllObjects];
-+  [self setForeground:false];
-+}
-+
-+- (void)dealloc {
-+  [mObservers release];
-+  [super dealloc];
-+}
-+
-+@end
-+
 +@interface ExtensionProcess : NSObject {
 + @private
 +  NSExtension* mExtension;
@@ -231,14 +119,12 @@ index 000000000000..c144b81c978b
 +  ExtensionConnectionDelegate* mListenerDelegate;
 +  NSXPCConnection* mConnection;
 +  NSUUID* mRequestIdentifier;
-+  ForegroundAssertion* mForegroundAssertion;
 +  xpc_connection_t mLibXPCConnection;
 +  bool mInvalidated;
 +}
 +
-+- (void)startInForeground:(bool)aForeground
-+           withCompletion:
-+               (void (^_Nonnull)(NSError* _Nullable error))aCompletion;
++- (void)startAsContent:(bool)aIsContent
++        withCompletion:(void (^_Nonnull)(NSError* _Nullable error))aCompletion;
 +- (xpc_connection_t _Nullable)copyLibXPCConnection;
 +- (void)invalidate;
 +
@@ -246,9 +132,8 @@ index 000000000000..c144b81c978b
 +
 +@implementation ExtensionProcess
 +
-+- (void)startInForeground:(bool)aForeground
-+           withCompletion:
-+               (void (^_Nonnull)(NSError* _Nullable error))aCompletion {
++- (void)startAsContent:(bool)aIsContent
++        withCompletion:(void (^_Nonnull)(NSError* _Nullable error))aCompletion {
 +  void (^completion)(NSError* _Nullable) = [aCompletion copy];
 +
 +  dispatch_async(ExtensionLaunchQueue(), ^{
@@ -305,14 +190,16 @@ index 000000000000..c144b81c978b
 +        return;
 +      }
 +
-+      if (aForeground) {
-+        ForegroundAssertion* foregroundAssertion = [[ForegroundAssertion alloc]
-+            initWithPid:connection.processIdentifier];
-+        process->mForegroundAssertion = foregroundAssertion;
-+        dispatch_async(dispatch_get_main_queue(), ^{
-+          [foregroundAssertion start];
-+        });
-+      }
++      mozilla::ipc::NSExtensionProcessPriority::Register(
++          connection.processIdentifier, aIsContent);
++
++      // NSExtension holds a com.apple.extension.session assertion on the
++      // child for the whole request. RunningBoard gives it the
++      // UserInteractiveNonFocal CPU role and jetsam band 100, and it stops the
++      // child from being suspended, whatever our own assertions ask for. We
++      // drop it so only our assertions decide the child's priority. Register
++      // must run first so the child always holds one of ours.
++      [process->mExtension _dropAssertion];
 +    }];
 +
 +    [mListener setDelegate:mListenerDelegate];
@@ -375,6 +262,8 @@ index 000000000000..c144b81c978b
 +  }
 +
 +  if (mConnection) {
++    mozilla::ipc::NSExtensionProcessPriority::Unregister(
++        mConnection.processIdentifier);
 +    [mConnection invalidate];
 +    [mConnection release];
 +    mConnection = nil;
@@ -391,15 +280,6 @@ index 000000000000..c144b81c978b
 +  if (mRequestIdentifier) {
 +    [mRequestIdentifier release];
 +    mRequestIdentifier = nil;
-+  }
-+
-+  if (mForegroundAssertion) {
-+    ForegroundAssertion* foregroundAssertion = mForegroundAssertion;
-+    mForegroundAssertion = nil;
-+    dispatch_async(dispatch_get_main_queue(), ^{
-+      [foregroundAssertion stop];
-+      [foregroundAssertion release];
-+    });
 +  }
 +
 +  if (mListener) {
@@ -428,11 +308,8 @@ index 000000000000..c144b81c978b
 +
 +namespace mozilla::ipc {
 +
-+void BEProcessCapabilityGrantDeleter::operator()(void* _Nullable aGrant) const {
-+}
-+
 +void NSExtensionProcess::StartProcess(
-+    bool aForeground,
++    bool aIsContent,
 +    const std::function<void(Result<NSExtensionProcess, LaunchError>&&)>&
 +        aCompletion) {
 +  auto ownedCompletion = std::make_shared<
@@ -441,17 +318,17 @@ index 000000000000..c144b81c978b
 +
 +  ExtensionProcess* process = [[ExtensionProcess alloc] init];
 +
-+  [process startInForeground:aForeground
-+              withCompletion:^(NSError* error) {
-+                if (error) {
-+                  [process release];
-+                  (*ownedCompletion)(
-+                      Err(LaunchError("NSExtensionProcess::StartProcess")));
-+                  return;
-+                }
++  [process startAsContent:aIsContent
++           withCompletion:^(NSError* error) {
++             if (error) {
++               [process release];
++               (*ownedCompletion)(
++                   Err(LaunchError("NSExtensionProcess::StartProcess")));
++               return;
++             }
 +
-+                (*ownedCompletion)(NSExtensionProcess(process));
-+              }];
++             (*ownedCompletion)(NSExtensionProcess(process));
++           }];
 +}
 +
 +DarwinObjectPtr<xpc_connection_t> NSExtensionProcess::MakeLibXPCConnection() {
@@ -461,10 +338,6 @@ index 000000000000..c144b81c978b
 +
 +void NSExtensionProcess::Invalidate() {
 +  [static_cast<ExtensionProcess*>(mProcessObject) invalidate];
-+}
-+
-+UniqueBEProcessCapabilityGrant NSExtensionProcess::GrantForegroundCapability() {
-+  return UniqueBEProcessCapabilityGrant(nil);
 +}
 +
 +NSExtensionProcess::NSExtensionProcess(const NSExtensionProcess& aOther)

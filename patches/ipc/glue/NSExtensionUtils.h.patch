@@ -1,9 +1,9 @@
 diff --git a/ipc/glue/NSExtensionUtils.h b/ipc/glue/NSExtensionUtils.h
 new file mode 100644
-index 000000000000..1612eb2e0cc0
+index 000000000000..f4d2171b81f2
 --- /dev/null
 +++ b/ipc/glue/NSExtensionUtils.h
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,64 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this file,
 + * You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -19,26 +19,16 @@ index 000000000000..1612eb2e0cc0
 +#include "mozilla/DarwinObjectPtr.h"
 +#include "mozilla/Result.h"
 +#include "mozilla/ResultVariant.h"
-+#include "mozilla/UniquePtr.h"
 +#include "mozilla/ipc/LaunchError.h"
 +
 +namespace mozilla::ipc {
 +
-+class BEProcessCapabilityGrantDeleter {
-+ public:
-+  void operator()(void* _Nullable aGrant) const;
-+};
-+
-+using UniqueBEProcessCapabilityGrant =
-+    mozilla::UniquePtr<void, BEProcessCapabilityGrantDeleter>;
-+
 +class NSExtensionProcess {
 + public:
 +  // Called to start the process. The `aCompletion` function may be executed on
-+  // a background libdispatch thread. If `aForeground` is true, the process
-+  // gets the foreground role while the app is in the foreground.
++  // a background libdispatch thread.
 +  static void StartProcess(
-+      bool aForeground,
++      bool aIsContent,
 +      const std::function<void(Result<NSExtensionProcess, LaunchError>&&)>&
 +          aCompletion);
 +
@@ -48,8 +38,6 @@ index 000000000000..1612eb2e0cc0
 +  // Ownership over the newly created connection is returned to the caller.
 +  // The connection is returned in a suspended state, and must be resumed.
 +  DarwinObjectPtr<xpc_connection_t> MakeLibXPCConnection();
-+
-+  UniqueBEProcessCapabilityGrant GrantForegroundCapability();
 +
 +  // Invalidate the process, indicating that it should be cleaned up &
 +  // destroyed.

@@ -1,21 +1,23 @@
 diff --git a/ipc/glue/moz.build b/ipc/glue/moz.build
-index af0c4864fa57..61c414522b51 100644
+index af0c4864fa57..031831ee4d44 100644
 --- a/ipc/glue/moz.build
 +++ b/ipc/glue/moz.build
-@@ -152,10 +152,10 @@ if CONFIG["OS_ARCH"] != "WINNT":
+@@ -152,10 +152,12 @@ if CONFIG["OS_ARCH"] != "WINNT":
  
  if CONFIG["TARGET_OS"] == "iOS":
      EXPORTS.mozilla.ipc += [
 -        "ExtensionKitUtils.h",
++        "NSExtensionProcessPriority.h",
 +        "NSExtensionUtils.h",
      ]
      UNIFIED_SOURCES += [
 -        "ExtensionKitUtils.mm",
++        "NSExtensionProcessPriority.mm",
 +        "NSExtensionUtils.mm",
      ]
  
  EXPORTS.ipc += [
-@@ -293,8 +293,6 @@ FINAL_LIBRARY = "xul"
+@@ -293,8 +295,6 @@ FINAL_LIBRARY = "xul"
  
  if CONFIG["TARGET_OS"] == "OSX":
      OS_LIBS += ["bsm"]  # for audit_token_to_pid

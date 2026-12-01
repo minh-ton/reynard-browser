@@ -1,0 +1,31 @@
+diff --git a/ipc/glue/NSExtensionProcessPriority.h b/ipc/glue/NSExtensionProcessPriority.h
+new file mode 100644
+index 000000000000..40ef1babadb9
+--- /dev/null
++++ b/ipc/glue/NSExtensionProcessPriority.h
+@@ -0,0 +1,25 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this file,
++ * You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/* This source code is introduced during the work of an iOS 13+ browser
++ * https://github.com/minh-ton/reynard-browser in Feb 2026. */
++
++#ifndef mozilla_ipc_NSExtensionProcessPriority_h
++#define mozilla_ipc_NSExtensionProcessPriority_h
++
++#include <sys/types.h>
++#include "mozilla/HalTypes.h"
++
++namespace mozilla::ipc {
++
++class NSExtensionProcessPriority {
++ public:
++  static void Register(pid_t aPid, bool aIsContent);
++  static void Unregister(pid_t aPid);
++  static void SetProcessPriority(pid_t aPid, hal::ProcessPriority aPriority);
++};
++
++}  // namespace mozilla::ipc
++
++#endif  // mozilla_ipc_NSExtensionProcessPriority_h
