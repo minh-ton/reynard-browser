@@ -1,8 +1,8 @@
 diff --git a/widget/uikit/nsAppShell.mm b/widget/uikit/nsAppShell.mm
-index 3883f1ade00b..d71427df7648 100644
+index 3883f1ade00b..2edfdee75109 100644
 --- a/widget/uikit/nsAppShell.mm
 +++ b/widget/uikit/nsAppShell.mm
-@@ -3,17 +3,25 @@
+@@ -3,17 +3,26 @@
   * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
  
  #import <UIKit/UIApplication.h>
@@ -22,13 +22,14 @@ index 3883f1ade00b..d71427df7648 100644
 +#include "mozilla/MemoryPressureMonitorIOS.h"
  #include "mozilla/Services.h"
  #include "mozilla/dom/Document.h"
++#include "mozilla/gfx/GPUParent.h"
 +#include "mozilla/ipc/GeckoChildProcessHost.h"
  #include "mozilla/widget/EventDispatcher.h"
 +#include "mozilla/widget/GeckoViewSupport.h"
  #include "mozilla/widget/ScreenManager.h"
  #include "nsAppRunner.h"
  #include "nsAppShell.h"
-@@ -21,7 +29,9 @@
+@@ -21,7 +30,9 @@
  #include "nsComponentManager.h"
  #include "nsDirectoryServiceDefs.h"
  #include "nsIAppStartup.h"
@@ -38,7 +39,7 @@ index 3883f1ade00b..d71427df7648 100644
  #include "nsIRollupListener.h"
  #include "nsIWidget.h"
  #include "nsMemoryPressure.h"
-@@ -42,25 +52,152 @@
+@@ -42,25 +53,140 @@
    fprintf(stderr, "\n")
  
  static void ApplicationWillTerminate(bool aCallExit);
@@ -67,30 +68,29 @@ index 3883f1ade00b..d71427df7648 100644
 +  MOZ_CRASH("Unexpected NSProcessInfoThermalState");
 +}
 +
-+static void HandleMemoryPressure(
-+    dispatch_source_memorypressure_flags_t aPressureFlags) {
++static void HandleMemoryPressure(IOSMemoryPressureLevel aPressureLevel) {
 +  MOZ_ASSERT(NS_IsMainThread());
-+
-+  IOSMemoryPressureLevel pressureLevel;
-+  if (aPressureFlags & DISPATCH_MEMORYPRESSURE_CRITICAL) {
-+    pressureLevel = IOSMemoryPressureLevel::Value::eCritical;
-+  } else if (aPressureFlags & DISPATCH_MEMORYPRESSURE_WARN) {
-+    pressureLevel = IOSMemoryPressureLevel::Value::eWarning;
-+  } else if (aPressureFlags & DISPATCH_MEMORYPRESSURE_NORMAL) {
-+    pressureLevel = IOSMemoryPressureLevel::Value::eNormal;
-+  } else {
-+    pressureLevel = IOSMemoryPressureLevel::Value::eUnexpected;
-+  }
 +
 +  RefPtr<nsAvailableMemoryWatcherBase> watcher =
 +      nsAvailableMemoryWatcherBase::GetSingleton();
-+  watcher->OnMemoryPressureChanged(pressureLevel);
++  watcher->OnMemoryPressureChanged(aPressureLevel);
 +
-+  if (pressureLevel == IOSMemoryPressureLevel::Value::eCritical) {
++  if (aPressureLevel == IOSMemoryPressureLevel::Value::eCritical) {
 +    [[NSNotificationCenter defaultCenter]
 +        postNotificationName:@"GeckoView.DidReceiveCriticalMemoryPressure"
 +                      object:nil];
 +  }
++}
++
++static void HandleGPUMemoryPressure(IOSMemoryPressureLevel aPressureLevel) {
++  MOZ_ASSERT(NS_IsMainThread());
++
++  static bool sLowMemory = false;
++  const bool lowMemory = !aPressureLevel.IsNormal();
++  if (lowMemory && !sLowMemory) {
++    (void)gfx::GPUParent::GetSingleton()->SendFlushMemory(u"low-memory"_ns);
++  }
++  sLowMemory = lowMemory;
 +}
  
  // AppShellDelegate
@@ -106,7 +106,6 @@ index 3883f1ade00b..d71427df7648 100644
 +  BOOL mHasActiveState;
 +  BOOL mIsLowPowerModeEnabled;
 +  NSProcessInfoThermalState mThermalState;
-+  dispatch_source_t mMemoryPressureSource;
  }
  @property(strong, nonatomic) UIWindow* window;
 +- (void)handleForegroundTransition:(BOOL)isForeground;
@@ -153,15 +152,6 @@ index 3883f1ade00b..d71427df7648 100644
 +                             name:NSProcessInfoPowerStateDidChangeNotification
 +                           object:processInfo];
 +
-+  mMemoryPressureSource = dispatch_source_create(
-+      DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0,
-+      DISPATCH_MEMORYPRESSURE_NORMAL | DISPATCH_MEMORYPRESSURE_WARN |
-+          DISPATCH_MEMORYPRESSURE_CRITICAL,
-+      dispatch_get_main_queue());
-+  dispatch_source_set_event_handler(mMemoryPressureSource, ^{
-+    HandleMemoryPressure(dispatch_source_get_data(mMemoryPressureSource));
-+  });
-+  dispatch_resume(mMemoryPressureSource);
 +  RefPtr<nsAvailableMemoryWatcherBase> watcher =
 +      nsAvailableMemoryWatcherBase::GetSingleton();
 +
@@ -185,14 +175,13 @@ index 3883f1ade00b..d71427df7648 100644
 +
 +- (void)dealloc {
 +  [[NSNotificationCenter defaultCenter] removeObserver:self];
-+  dispatch_release(mMemoryPressureSource);
 +  [super dealloc];
 +}
 +
  - (void)applicationWillTerminate:(UIApplication*)application {
    ALOG("[AppShellDelegate applicationWillTerminate:]");
    ApplicationWillTerminate(/* aCallExit */ false);
-@@ -68,18 +205,166 @@ - (void)applicationWillTerminate:(UIApplication*)application {
+@@ -68,18 +194,161 @@ - (void)applicationWillTerminate:(UIApplication*)application {
  
  - (void)applicationDidBecomeActive:(UIApplication*)application {
    ALOG("[AppShellDelegate applicationDidBecomeActive:]");
@@ -213,12 +202,6 @@ index 3883f1ade00b..d71427df7648 100644
 +- (void)applicationWillEnterForeground:(UIApplication*)application {
 +  ALOG("[AppShellDelegate applicationWillEnterForeground:]");
 +  [self handleForegroundTransition:YES];
- }
- 
- - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
-   ALOG("[AppShellDelegate applicationDidReceiveMemoryWarning:]");
--  NS_NotifyOfMemoryPressure(MemoryPressureState::LowMemory);
-+  HandleMemoryPressure(DISPATCH_MEMORYPRESSURE_CRITICAL);
 +}
 +
 +- (void)applicationSignificantTimeChange:(UIApplication*)application {
@@ -314,8 +297,11 @@ index 3883f1ade00b..d71427df7648 100644
 +    NotifyObserverTopic("application-background");
 +    NotifyObserverTopic("memory-pressure", u"heap-minimize");
 +  }
-+}
-+
+ }
+ 
+-- (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
+-  ALOG("[AppShellDelegate applicationDidReceiveMemoryWarning:]");
+-  NS_NotifyOfMemoryPressure(MemoryPressureState::LowMemory);
 +- (void)handleActiveTransition:(BOOL)isActive {
 +  if (mHasActiveState && mIsActive == isActive) {
 +    return;
@@ -360,7 +346,7 @@ index 3883f1ade00b..d71427df7648 100644
  // nsAppShell implementation
  
  NS_IMETHODIMP
-@@ -112,6 +397,7 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
+@@ -112,6 +381,7 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
    }
  
    gAppShell = NULL;
@@ -368,18 +354,24 @@ index 3883f1ade00b..d71427df7648 100644
  }
  
  // Init
-@@ -154,6 +440,10 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
+@@ -154,6 +424,16 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
  
    nsresult rv = nsBaseAppShell::Init();
  
-+  if (NS_SUCCEEDED(rv) && (XRE_IsContentProcess() || XRE_IsGPUProcess())) {
-+    MemoryPressureMonitorIOS::Initialize();
++  if (NS_SUCCEEDED(rv)) {
++    if (XRE_IsParentProcess()) {
++      MemoryPressureMonitorIOS::Initialize(HandleMemoryPressure);
++    } else if (XRE_IsGPUProcess()) {
++      MemoryPressureMonitorIOS::Initialize(HandleGPUMemoryPressure);
++    } else if (XRE_IsContentProcess()) {
++      MemoryPressureMonitorIOS::Initialize(nullptr);
++    }
 +  }
 +
    nsCOMPtr<nsIObserverService> obsServ =
        mozilla::services::GetObserverService();
    if (obsServ) {
-@@ -280,8 +570,26 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
+@@ -280,8 +560,26 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
  nsAppShell::Run(void) {
    ALOG("nsAppShell::Run");
  
@@ -407,7 +399,7 @@ index 3883f1ade00b..d71427df7648 100644
      char argv[1][4] = {"app"};
      UIApplicationMain(1, (char**)argv, nil, @"AppShellDelegate");
      // UIApplicationMain doesn't exit. :-(
-@@ -289,6 +597,11 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
+@@ -289,6 +587,11 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
      rv = nsBaseAppShell::Run();
    }
  
@@ -419,7 +411,7 @@ index 3883f1ade00b..d71427df7648 100644
    return rv;
  }
  
-@@ -298,7 +611,10 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
+@@ -298,7 +601,10 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
  
    mTerminated = true;
  
@@ -431,7 +423,7 @@ index 3883f1ade00b..d71427df7648 100644
      // Dispatch a native event to the main queue to terminate. XPCOM doesn't
      // like being shut down from within an XPCOM runnable, so we cannot use
      // `NS_DispatchToMainThread` here.
-@@ -318,6 +634,11 @@ static void ApplicationWillTerminate(bool aCallExit) {
+@@ -318,6 +624,11 @@ static void ApplicationWillTerminate(bool aCallExit) {
      return;
    }
  
@@ -443,7 +435,7 @@ index 3883f1ade00b..d71427df7648 100644
    // Perform the steps which would normally happen after nsAppShell::Run, such
    // as `~ScopedXPCOMStartup`, as UIApplicationMain will never shutdown.
    if (nsCOMPtr<nsIAppStartup> appStartup = components::AppStartup::Service()) {
-@@ -330,12 +651,18 @@ static void ApplicationWillTerminate(bool aCallExit) {
+@@ -330,12 +641,18 @@ static void ApplicationWillTerminate(bool aCallExit) {
  
    gDirServiceProvider->DoShutdown();
  

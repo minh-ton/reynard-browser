@@ -1,6 +1,6 @@
 diff --git a/xpcom/base/AvailableMemoryWatcherIOS.cpp b/xpcom/base/AvailableMemoryWatcherIOS.cpp
 new file mode 100644
-index 000000000000..00997e8a02f1
+index 000000000000..a0d6e233e091
 --- /dev/null
 +++ b/xpcom/base/AvailableMemoryWatcherIOS.cpp
 @@ -0,0 +1,120 @@
@@ -21,13 +21,13 @@ index 000000000000..00997e8a02f1
 +namespace mozilla {
 +
 +/*
-+ * The iOS AvailableMemoryWatcher translates UIKit memory pressure signals into
++ * The iOS AvailableMemoryWatcher translates iOS memory pressure signals into
 + * Gecko memory-pressure notifications using a mobile-specific severity policy.
 + *
 + * iOS warning pressure is actionable: the first warning sends a full
 + * "low-memory" notification so Gecko can release caches and run low-memory
-+ * cleanup before the process reaches a critical state. Critical pressure, which
-+ * also includes UIApplication memory warnings, is treated as a stronger signal.
++ * cleanup before the process reaches a critical state. Critical pressure is
++ * treated as a stronger signal.
 + * Escalating from warning to critical forces another full "low-memory"
 + * notification even if Gecko is already under pressure.
 + *

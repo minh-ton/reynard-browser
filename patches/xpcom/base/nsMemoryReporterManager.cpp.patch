@@ -1,5 +1,5 @@
 diff --git a/xpcom/base/nsMemoryReporterManager.cpp b/xpcom/base/nsMemoryReporterManager.cpp
-index e3b1fe37a843..f66517e83c34 100644
+index e3b1fe37a843..f7a0e8c1a80a 100644
 --- a/xpcom/base/nsMemoryReporterManager.cpp
 +++ b/xpcom/base/nsMemoryReporterManager.cpp
 @@ -400,13 +400,15 @@ static void XMappingIter(int64_t& aVsize, int64_t& aResident,
@@ -32,11 +32,28 @@ index e3b1fe37a843..f66517e83c34 100644
  
  static bool InSharedRegion(mach_vm_address_t aAddr, cpu_type_t aType) {
    mach_vm_address_t base;
-@@ -599,6 +602,7 @@ static bool InSharedRegion(mach_vm_address_t aAddr, cpu_type_t aType) {
-   *aN = task_vm_info.phys_footprint;
+@@ -581,6 +584,7 @@ static bool InSharedRegion(mach_vm_address_t aAddr, cpu_type_t aType) {
+   *aN = privatePages * pageSize;
    return NS_OK;
  }
 +#  endif
  
- #elif defined(XP_WIN)
- 
+ [[nodiscard]] static nsresult PhysicalFootprintAmount(int64_t* aN,
+                                                       mach_port_t aPort = 0) {
+@@ -1043,6 +1047,16 @@ class ResidentReporter final : public nsIMemoryReporter {
+ "time.");
+       // clang-format on
+     }
++#  ifdef XP_IOS
++    if (NS_SUCCEEDED(PhysicalFootprintAmount(&amount))) {
++      // clang-format off
++      MOZ_COLLECT_REPORT(
++        "resident-phys-footprint", KIND_OTHER, UNITS_BYTES, amount,
++"Memory footprint reported by iOS's task_info API's phys_footprint field. "
++"This is the value iOS compares against the process memory limit.");
++      // clang-format on
++    }
++#  endif
+     return NS_OK;
+   }
+ };

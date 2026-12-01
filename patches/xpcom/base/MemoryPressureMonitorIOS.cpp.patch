@@ -1,9 +1,9 @@
 diff --git a/xpcom/base/MemoryPressureMonitorIOS.cpp b/xpcom/base/MemoryPressureMonitorIOS.cpp
 new file mode 100644
-index 000000000000..3139721e1cc5
+index 000000000000..ac4ece405c8f
 --- /dev/null
 +++ b/xpcom/base/MemoryPressureMonitorIOS.cpp
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,207 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -24,7 +24,7 @@ index 000000000000..3139721e1cc5
 +#include "mozilla/Assertions.h"
 +#include "mozilla/UniquePtr.h"
 +#include "nsMemoryPressure.h"
-+#include "nsXULAppAPI.h"
++#include "nsThreadUtils.h"
 +
 +namespace mozilla {
 +
@@ -32,31 +32,30 @@ index 000000000000..3139721e1cc5
 +    0x10;
 +static constexpr dispatch_source_memorypressure_flags_t kProcessLimitCritical =
 +    0x20;
-+static constexpr double kConservativeThreshold = 0.50;
-+static constexpr double kStrictThreshold = 0.65;
++static constexpr uint64_t kProcessLimitWarningPercentage = 80;
 +static constexpr uint64_t kMeasurementIntervalNanoseconds = 30 * NSEC_PER_SEC;
 +static constexpr uint32_t kFullMemoryPressureResetTimeMilliseconds = 10'000;
 +static char sQueueSpecificKey;
 +static UniquePtr<MemoryPressureMonitorIOS> sSingleton;
 +
-+void MemoryPressureMonitorIOS::Initialize() {
++void MemoryPressureMonitorIOS::Initialize(LevelHandler aLevelHandler) {
 +  MOZ_ASSERT(!sSingleton);
-+  sSingleton = std::make_unique<MemoryPressureMonitorIOS>();
++  sSingleton = std::make_unique<MemoryPressureMonitorIOS>(aLevelHandler);
 +}
 +
 +void MemoryPressureMonitorIOS::Shutdown() { sSingleton = nullptr; }
 +
-+MemoryPressureMonitorIOS::MemoryPressureMonitorIOS()
-+    : mQueue(
++MemoryPressureMonitorIOS::MemoryPressureMonitorIOS(LevelHandler aLevelHandler)
++    : mLevelHandler(aLevelHandler),
++      mQueue(
 +          dispatch_queue_create("com.minh-ton.Reynard.MemoryPressureMonitorIOS",
 +                                DISPATCH_QUEUE_SERIAL)),
 +      mCancellationGroup(dispatch_group_create()),
 +      mMemoryPressureSource(nullptr),
 +      mMeasurementTimer(nullptr),
-+      mSystemLevel(Level::Normal),
-+      mFootprintLevel(Level::Normal),
-+      mLevel(Level::Normal) {
-+  MOZ_RELEASE_ASSERT(XRE_IsContentProcess() || XRE_IsGPUProcess());
++      mSystemLevel(IOSMemoryPressureLevel::Value::eNormal),
++      mLevel(IOSMemoryPressureLevel::Value::eNormal),
++      mIsNearProcessLimit(false) {
 +  MOZ_RELEASE_ASSERT(mQueue);
 +  MOZ_RELEASE_ASSERT(mCancellationGroup);
 +
@@ -86,10 +85,8 @@ index 000000000000..3139721e1cc5
 +  dispatch_group_enter(mCancellationGroup);
 +  dispatch_source_set_cancel_handler_f(mMeasurementTimer,
 +                                       HandleSourceCancellation);
-+  dispatch_source_set_timer(
-+      mMeasurementTimer,
-+      dispatch_time(DISPATCH_TIME_NOW, kMeasurementIntervalNanoseconds),
-+      kMeasurementIntervalNanoseconds, NSEC_PER_SEC);
++  dispatch_source_set_timer(mMeasurementTimer, DISPATCH_TIME_FOREVER,
++                            DISPATCH_TIME_FOREVER, 0);
 +
 +  dispatch_resume(mMemoryPressureSource);
 +  dispatch_resume(mMeasurementTimer);
@@ -128,57 +125,67 @@ index 000000000000..3139721e1cc5
 +      dispatch_source_get_data(mMemoryPressureSource);
 +
 +  if (flags & DISPATCH_MEMORYPRESSURE_CRITICAL) {
-+    mSystemLevel = Level::Critical;
++    mSystemLevel = IOSMemoryPressureLevel::Value::eCritical;
 +  } else if (flags & DISPATCH_MEMORYPRESSURE_WARN) {
-+    mSystemLevel = Level::Warning;
++    mSystemLevel = IOSMemoryPressureLevel::Value::eWarning;
 +  } else if (flags & DISPATCH_MEMORYPRESSURE_NORMAL) {
-+    mSystemLevel = Level::Normal;
++    mSystemLevel = IOSMemoryPressureLevel::Value::eNormal;
 +  }
 +
-+  UpdateFootprintLevel();
-+  Level level = MaxLevel(mSystemLevel, mFootprintLevel);
-+  if (flags & kProcessLimitCritical) {
-+    level = Level::Critical;
-+  } else if (flags & kProcessLimitWarning) {
-+    level = MaxLevel(level, Level::Warning);
++  if (flags & (kProcessLimitWarning | kProcessLimitCritical)) {
++    mIsNearProcessLimit = true;
++    dispatch_source_set_timer(
++        mMeasurementTimer,
++        dispatch_time(DISPATCH_TIME_NOW, kMeasurementIntervalNanoseconds),
++        kMeasurementIntervalNanoseconds, NSEC_PER_SEC);
++  } else if (mIsNearProcessLimit) {
++    return;
 +  }
-+  ApplyLevel(level);
++
++  ApplyLevel(mIsNearProcessLimit ? IOSMemoryPressureLevel::Value::eCritical
++                                 : mSystemLevel);
 +}
 +
 +void MemoryPressureMonitorIOS::MeasurementTimerFired() {
 +  MOZ_ASSERT(dispatch_get_specific(&sQueueSpecificKey) == this);
 +
-+  UpdateFootprintLevel();
-+  if (mFootprintLevel != Level::Normal || mSystemLevel == Level::Normal) {
-+    ApplyLevel(MaxLevel(mSystemLevel, mFootprintLevel));
++  if (IsAboveProcessLimitWarning()) {
++    return;
 +  }
++
++  mIsNearProcessLimit = false;
++  dispatch_source_set_timer(mMeasurementTimer, DISPATCH_TIME_FOREVER,
++                            DISPATCH_TIME_FOREVER, 0);
++  ApplyLevel(mSystemLevel);
 +}
 +
-+void MemoryPressureMonitorIOS::UpdateFootprintLevel() {
++bool MemoryPressureMonitorIOS::IsAboveProcessLimitWarning() {
 +  task_vm_info_data_t information = {};
 +  mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
 +  const kern_return_t result =
 +      task_info(mach_task_self(), TASK_VM_INFO,
 +                reinterpret_cast<task_info_t>(&information), &count);
 +  if (result != KERN_SUCCESS || count < TASK_VM_INFO_REV4_COUNT) {
-+    return;
++    return false;
 +  }
 +
-+  const double footprint = static_cast<double>(information.phys_footprint);
-+  const double limit =
-+      footprint + static_cast<double>(information.limit_bytes_remaining);
-+  if (limit <= 0) {
-+    return;
-+  }
-+
-+  mFootprintLevel = LevelForFootprint(footprint / limit);
++  const uint64_t footprint = information.phys_footprint;
++  const uint64_t limit = footprint + information.limit_bytes_remaining;
++  return footprint * 100 >= limit * kProcessLimitWarningPercentage;
 +}
 +
-+void MemoryPressureMonitorIOS::ApplyLevel(Level aLevel) {
++void MemoryPressureMonitorIOS::ApplyLevel(IOSMemoryPressureLevel aLevel) {
 +  MOZ_ASSERT(dispatch_get_specific(&sQueueSpecificKey) == this);
 +
-+  if (aLevel == Level::Normal) {
-+    if (mLevel != Level::Normal) {
++  if (mLevelHandler) {
++    NS_DispatchToMainThread(NS_NewRunnableFunction(
++        "MemoryPressureMonitorIOS::ApplyLevel",
++        [levelHandler = mLevelHandler, aLevel] { levelHandler(aLevel); }));
++    return;
++  }
++
++  if (aLevel.IsNormal()) {
++    if (!mLevel.IsNormal()) {
 +      mLastFullMemoryPressure = TimeStamp();
 +      NS_NotifyOfMemoryPressure(MemoryPressureState::NoPressure);
 +    }
@@ -187,11 +194,9 @@ index 000000000000..3139721e1cc5
 +  }
 +
 +  const TimeStamp now = TimeStamp::NowLoRes();
-+  const bool isEscalating =
-+      static_cast<uint8_t>(aLevel) > static_cast<uint8_t>(mLevel);
++  const bool isEscalating = aLevel > mLevel;
 +  const bool shouldSendFullMemoryPressure =
-+      mLevel == Level::Normal || isEscalating ||
-+      mLastFullMemoryPressure.IsNull() ||
++      mLevel.IsNormal() || isEscalating || mLastFullMemoryPressure.IsNull() ||
 +      now - mLastFullMemoryPressure >=
 +          TimeDuration::FromMilliseconds(
 +              kFullMemoryPressureResetTimeMilliseconds);
@@ -203,21 +208,6 @@ index 000000000000..3139721e1cc5
 +                                ? MemoryPressureState::LowMemoryNew
 +                                : MemoryPressureState::LowMemoryOngoing);
 +  mLevel = aLevel;
-+}
-+
-+MemoryPressureMonitorIOS::Level MemoryPressureMonitorIOS::MaxLevel(
-+    Level aFirst, Level aSecond) {
-+  return static_cast<uint8_t>(aFirst) >= static_cast<uint8_t>(aSecond)
-+             ? aFirst
-+             : aSecond;
-+}
-+
-+MemoryPressureMonitorIOS::Level MemoryPressureMonitorIOS::LevelForFootprint(
-+    double aUsage) {
-+  if (aUsage >= kStrictThreshold) {
-+    return Level::Critical;
-+  }
-+  return aUsage >= kConservativeThreshold ? Level::Warning : Level::Normal;
 +}
 +
 +}  // namespace mozilla
