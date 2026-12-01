@@ -1,39 +1,8 @@
 diff --git a/dom/ipc/ContentParent.cpp b/dom/ipc/ContentParent.cpp
-index bb3ac9b7b4d3..e21c6cd357a5 100644
+index bb3ac9b7b4d3..d05a3e3c41ae 100644
 --- a/dom/ipc/ContentParent.cpp
 +++ b/dom/ipc/ContentParent.cpp
-@@ -1660,6 +1660,10 @@ bool ContentParent::ShutDownProcess(ShutDownMethod aMethod) {
-         // If we did not earlier, let's signal the shutdown to JS now.
-         SignalImpendingShutdownToContentJS();
- 
-+#ifdef XP_IOS
-+        SetProcessBackground(false);
-+#endif
-+
-         // Adjust the QoS priorities for shutdown, if they exist.
-         if (StaticPrefs::threads_use_low_power_enabled() &&
-             StaticPrefs::
-@@ -2560,6 +2564,19 @@ bool ContentParent::LaunchSubprocessResolve(bool aIsSync,
- 
-   mHangMonitorActor = ProcessHangMonitor::AddProcess(this);
- 
-+#ifdef XP_IOS
-+  const bool isBackground = aPriority == PROCESS_PRIORITY_BACKGROUND ||
-+                            aPriority == PROCESS_PRIORITY_PREALLOC;
-+  SetProcessBackground(isBackground);
-+
-+  const bool usesLowPriorityThreads =
-+      StaticPrefs::threads_use_low_power_enabled() &&
-+      StaticPrefs::threads_lower_mainthread_priority_in_background_enabled();
-+  if (isBackground && usesLowPriorityThreads) {
-+    SetMainThreadQoSPriority(nsIThread::QOS_PRIORITY_LOW);
-+  }
-+#endif
-+
-   SetReplyTimeoutMs(StaticPrefs::dom_ipc_reply_timeout());
- 
-   nsCOMPtr<nsIObserverService> obs = mozilla::services::GetObserverService();
-@@ -2971,14 +2988,15 @@ bool ContentParent::InitInternal(ProcessPriority aInitialPriority) {
+@@ -2971,14 +2971,15 @@ bool ContentParent::InitInternal(ProcessPriority aInitialPriority) {
    Endpoint<PVRManagerChild> vrBridge;
    Endpoint<PRemoteMediaManagerChild> videoManager;
    AutoTArray<uint32_t, 4> namespaces;
@@ -51,7 +20,7 @@ index bb3ac9b7b4d3..e21c6cd357a5 100644
    } else {
      // This can fail if we've already started shutting down the compositor
      // thread. See Bug 1562763 comment 8. On Android this can fail we are are
-@@ -3150,16 +3168,17 @@ void ContentParent::OnCompositorUnexpectedShutdown() {
+@@ -3150,16 +3151,17 @@ void ContentParent::OnCompositorUnexpectedShutdown() {
    Endpoint<PVRManagerChild> vrBridge;
    Endpoint<PRemoteMediaManagerChild> videoManager;
    AutoTArray<uint32_t, 4> namespaces;
@@ -71,7 +40,7 @@ index bb3ac9b7b4d3..e21c6cd357a5 100644
  }
  
  void ContentParent::OnCompositorDeviceReset() {
-@@ -3917,9 +3936,16 @@ ContentParent::Observe(nsISupports* aSubject, const char* aTopic,
+@@ -3917,9 +3919,16 @@ ContentParent::Observe(nsISupports* aSubject, const char* aTopic,
  
    // listening for memory pressure event
    if (!strcmp(aTopic, "memory-pressure")) {
@@ -89,24 +58,7 @@ index bb3ac9b7b4d3..e21c6cd357a5 100644
    } else if (!strcmp(aTopic, "application-background")) {
      (void)SendApplicationBackground();
    } else if (!strcmp(aTopic, "application-foreground")) {
-@@ -6017,6 +6043,16 @@ void ContentParent::CancelContentJSExecutionIfRunning(
-       aCancelContentJSOptions);
- }
- 
-+#ifdef XP_IOS
-+void ContentParent::SetProcessBackground(bool aIsBackground) {
-+  if (!mHangMonitorActor) {
-+    return;
-+  }
-+
-+  ProcessHangMonitor::SetProcessBackground(mHangMonitorActor, aIsBackground);
-+}
-+#endif
-+
- void ContentParent::SetMainThreadQoSPriority(
-     nsIThread::QoSPriority aQoSPriority) {
-   if (!mHangMonitorActor) {
-@@ -8246,6 +8282,17 @@ IPCResult ContentParent::RecvKillGPUProcess() {
+@@ -8246,6 +8255,17 @@ IPCResult ContentParent::RecvKillGPUProcess() {
  }
  #endif
  

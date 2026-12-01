@@ -1,5 +1,5 @@
 diff --git a/xpcom/threads/nsThread.cpp b/xpcom/threads/nsThread.cpp
-index 8aa38b819090..9bd4cb7ea8d0 100644
+index 8aa38b819090..7b8b9aa03d18 100644
 --- a/xpcom/threads/nsThread.cpp
 +++ b/xpcom/threads/nsThread.cpp
 @@ -86,10 +86,15 @@ using GetCurrentThreadStackLimitsFn = void(WINAPI*)(PULONG_PTR LowLimit,
@@ -29,32 +29,21 @@ index 8aa38b819090..9bd4cb7ea8d0 100644
 -  // normally, and the OS will ignore the QoS state of the thread.
 +#ifdef MOZ_HAS_DARWIN_THREAD_QOS
    if (aPriority == nsIThread::QOS_PRIORITY_LOW) {
--    pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND, 0);
-+    pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
+     pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND, 0);
    } else if (NS_IsMainThread()) {
 -    // MacOS documentation specifies that a main thread should be initialized at
 +    // Apple documentation specifies that a main thread should be initialized at
      // the USER_INTERACTIVE priority, so when we restore thread priorities the
      // main thread should be setting itself to this.
      pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
-@@ -1420,6 +1422,22 @@ nsThread::SetPriority(int32_t aPriority) {
+@@ -1420,6 +1422,12 @@ nsThread::SetPriority(int32_t aPriority) {
    // If chaos mode is active, retain the randomly chosen priority
    if (!ChaosMode::isActive(ChaosFeature::ThreadScheduling)) {
      PR_SetThreadPriority(mThread, pri);
 +
 +#ifdef MOZ_HAS_DARWIN_THREAD_QOS
-+    if (IsOnCurrentThread()) {
-+      if (mPriority <= PRIORITY_HIGHEST) {
-+        pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
-+      } else if (mPriority <= PRIORITY_HIGH) {
-+        pthread_set_qos_class_self_np(QOS_CLASS_USER_INITIATED, 0);
-+      } else if (mPriority >= PRIORITY_LOWEST) {
-+        pthread_set_qos_class_self_np(QOS_CLASS_BACKGROUND, 0);
-+      } else if (mPriority >= PRIORITY_LOW) {
-+        pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
-+      } else {
-+        pthread_set_qos_class_self_np(QOS_CLASS_DEFAULT, 0);
-+      }
++    if (IsOnCurrentThread() && mPriority <= PRIORITY_HIGH) {
++      pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
 +    }
 +#endif
    }
