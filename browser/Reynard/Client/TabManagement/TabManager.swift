@@ -186,6 +186,7 @@ final class TabManager: NSObject {
     private let systemMediaSession = SystemMediaSession.shared
     private let networkMonitor = NWPathMonitor()
     private var selectionCounter = 0
+    private let minimumActiveTabCount = 3
     
     private var windowID: UUID?
     
@@ -994,13 +995,7 @@ final class TabManager: NSObject {
         }
         
         let didTerminateSelectedTab = selectedTab?.session === session
-        if let sessionState = session.currentSessionState {
-            tab.state.tabSessionState = sessionState
-        }
-        
-        sessionManager.close(session)
-        prepareRestoration(for: tab)
-        tab.state.loadingState = .idle
+        suspend(tab)
         
         if !recoverAutomatically {
             tab.state.loadError = WebRequestError(kind: .contentCrashed, uri: tab.displayedURL)
@@ -1020,6 +1015,35 @@ final class TabManager: NSObject {
         } else {
             delegate?.tabManagerDidTerminateSelectedTab(self)
         }
+    }
+    
+    // MARK: - Session Suspension
+    
+    func suspendInactiveTabs() {
+        let suspendedTabs = (regularTabs + privateTabs)
+            .filter { $0 !== selectedTab && $0.session.isOpen() }
+            .sorted { $0.state.selectionOrder > $1.state.selectionOrder }
+            .dropFirst(minimumActiveTabCount)
+        
+        guard !suspendedTabs.isEmpty else {
+            return
+        }
+        
+        for tab in suspendedTabs {
+            suspend(tab)
+            notifyUpdate(for: tab, reason: .loading)
+        }
+        persistState()
+    }
+    
+    private func suspend(_ tab: Tab) {
+        if let sessionState = tab.session.currentSessionState {
+            tab.state.tabSessionState = sessionState
+        }
+        
+        sessionManager.close(tab.session)
+        prepareRestoration(for: tab)
+        tab.state.loadingState = .idle
     }
     
     // MARK: - Browsing

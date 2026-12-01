@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/nsAppShell.mm b/widget/uikit/nsAppShell.mm
-index 3883f1ade00b..56c01ccd0e50 100644
+index 3883f1ade00b..d71427df7648 100644
 --- a/widget/uikit/nsAppShell.mm
 +++ b/widget/uikit/nsAppShell.mm
 @@ -3,17 +3,25 @@
@@ -38,7 +38,7 @@ index 3883f1ade00b..56c01ccd0e50 100644
  #include "nsIRollupListener.h"
  #include "nsIWidget.h"
  #include "nsMemoryPressure.h"
-@@ -42,25 +52,146 @@
+@@ -42,25 +52,152 @@
    fprintf(stderr, "\n")
  
  static void ApplicationWillTerminate(bool aCallExit);
@@ -85,6 +85,12 @@ index 3883f1ade00b..56c01ccd0e50 100644
 +  RefPtr<nsAvailableMemoryWatcherBase> watcher =
 +      nsAvailableMemoryWatcherBase::GetSingleton();
 +  watcher->OnMemoryPressureChanged(pressureLevel);
++
++  if (pressureLevel == IOSMemoryPressureLevel::Value::eCritical) {
++    [[NSNotificationCenter defaultCenter]
++        postNotificationName:@"GeckoView.DidReceiveCriticalMemoryPressure"
++                      object:nil];
++  }
 +}
  
  // AppShellDelegate
@@ -186,7 +192,7 @@ index 3883f1ade00b..56c01ccd0e50 100644
  - (void)applicationWillTerminate:(UIApplication*)application {
    ALOG("[AppShellDelegate applicationWillTerminate:]");
    ApplicationWillTerminate(/* aCallExit */ false);
-@@ -68,18 +199,166 @@ - (void)applicationWillTerminate:(UIApplication*)application {
+@@ -68,18 +205,166 @@ - (void)applicationWillTerminate:(UIApplication*)application {
  
  - (void)applicationDidBecomeActive:(UIApplication*)application {
    ALOG("[AppShellDelegate applicationDidBecomeActive:]");
@@ -354,7 +360,7 @@ index 3883f1ade00b..56c01ccd0e50 100644
  // nsAppShell implementation
  
  NS_IMETHODIMP
-@@ -112,6 +391,7 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
+@@ -112,6 +397,7 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
    }
  
    gAppShell = NULL;
@@ -362,7 +368,7 @@ index 3883f1ade00b..56c01ccd0e50 100644
  }
  
  // Init
-@@ -154,6 +434,10 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
+@@ -154,6 +440,10 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
  
    nsresult rv = nsBaseAppShell::Init();
  
@@ -373,7 +379,7 @@ index 3883f1ade00b..56c01ccd0e50 100644
    nsCOMPtr<nsIObserverService> obsServ =
        mozilla::services::GetObserverService();
    if (obsServ) {
-@@ -280,8 +564,26 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
+@@ -280,8 +570,26 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
  nsAppShell::Run(void) {
    ALOG("nsAppShell::Run");
  
@@ -401,7 +407,7 @@ index 3883f1ade00b..56c01ccd0e50 100644
      char argv[1][4] = {"app"};
      UIApplicationMain(1, (char**)argv, nil, @"AppShellDelegate");
      // UIApplicationMain doesn't exit. :-(
-@@ -289,6 +591,11 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
+@@ -289,6 +597,11 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
      rv = nsBaseAppShell::Run();
    }
  
@@ -413,7 +419,7 @@ index 3883f1ade00b..56c01ccd0e50 100644
    return rv;
  }
  
-@@ -298,7 +605,10 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
+@@ -298,7 +611,10 @@ - (void)applicationDidReceiveMemoryWarning:(UIApplication*)application {
  
    mTerminated = true;
  
@@ -425,7 +431,7 @@ index 3883f1ade00b..56c01ccd0e50 100644
      // Dispatch a native event to the main queue to terminate. XPCOM doesn't
      // like being shut down from within an XPCOM runnable, so we cannot use
      // `NS_DispatchToMainThread` here.
-@@ -318,6 +628,11 @@ static void ApplicationWillTerminate(bool aCallExit) {
+@@ -318,6 +634,11 @@ static void ApplicationWillTerminate(bool aCallExit) {
      return;
    }
  
@@ -437,7 +443,7 @@ index 3883f1ade00b..56c01ccd0e50 100644
    // Perform the steps which would normally happen after nsAppShell::Run, such
    // as `~ScopedXPCOMStartup`, as UIApplicationMain will never shutdown.
    if (nsCOMPtr<nsIAppStartup> appStartup = components::AppStartup::Service()) {
-@@ -330,12 +645,18 @@ static void ApplicationWillTerminate(bool aCallExit) {
+@@ -330,12 +651,18 @@ static void ApplicationWillTerminate(bool aCallExit) {
  
    gDirServiceProvider->DoShutdown();
  

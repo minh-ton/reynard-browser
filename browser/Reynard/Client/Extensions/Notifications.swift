@@ -22,6 +22,7 @@ extension Notification.Name {
     static let historyStoreDidChange = Notification.Name("HistoryStore.DidChange")
     static let recentlyClosedTabsDidChange = Notification.Name("TabManagementStore.RecentlyClosedTabsDidChange")
     static let sceneSessionsDidDiscard = Notification.Name("GeckoView.DidDiscardSceneSessions")
+    static let criticalMemoryPressureDidReceive = Notification.Name("GeckoView.DidReceiveCriticalMemoryPressure")
     static let geckoRuntimeChildProcessDidStart = Notification.Name("GeckoRuntime.ChildProcessDidStart")
     static let selectionSystemUIDidDismiss = Notification.Name("Selection.SystemUIDidDismiss")
     static let jitEndpointMonitorDidFail = Notification.Name("JIT.EndpointMonitorDidFail")

@@ -25,6 +25,14 @@ final class BrowserWindowManager {
         ) { [weak self] _ in
             self?.removeDiscardedWindows()
         }
+        
+        NotificationCenter.default.addObserver(
+            forName: .criticalMemoryPressureDidReceive,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.browsers.forEach { $0.tabManager.suspendInactiveTabs() }
+        }
     }
     
     // MARK: - Window Lifecycle
