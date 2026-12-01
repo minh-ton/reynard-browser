@@ -1,14 +1,22 @@
 diff --git a/widget/uikit/GfxInfo.cpp b/widget/uikit/GfxInfo.cpp
-index 2ff40276d636..4d924a56514a 100644
+index 2ff40276d636..15f63eb219c4 100644
 --- a/widget/uikit/GfxInfo.cpp
 +++ b/widget/uikit/GfxInfo.cpp
-@@ -171,7 +171,8 @@ nsresult GfxInfo::GetFeatureStatusImpl(
-   // This early return is so we avoid potentially slow
-   // GLStrings initialization on startup when we initialize GL layers.
-   if (aFeature == nsIGfxInfo::FEATURE_OPENGL_LAYERS ||
--      aFeature == nsIGfxInfo::FEATURE_WEBGL_OPENGL) {
-+      aFeature == nsIGfxInfo::FEATURE_WEBGL_OPENGL ||
-+      aFeature == nsIGfxInfo::FEATURE_WEBGL_ANGLE_METAL) {
-     *aStatus = nsIGfxInfo::FEATURE_STATUS_OK;
+@@ -176,6 +176,17 @@ nsresult GfxInfo::GetFeatureStatusImpl(
      return NS_OK;
    }
+ 
++  if (aFeature == nsIGfxInfo::FEATURE_WEBGL_ANGLE_METAL ||
++      aFeature == nsIGfxInfo::FEATURE_WEBRENDER_ANGLE_METAL) {
++    if (__builtin_available(iOS 15.0, *)) {
++      *aStatus = nsIGfxInfo::FEATURE_STATUS_OK;
++    } else {
++      *aStatus = nsIGfxInfo::FEATURE_BLOCKED_OS_VERSION;
++      aFailureId = "FEATURE_FAILURE_METAL_ANGLE_IOS_VERSION";
++    }
++    return NS_OK;
++  }
++
+   return GfxInfoBase::GetFeatureStatusImpl(
+       aFeature, aStatus, aSuggestedDriverVersion, aDriverInfo, aFailureId, aOS);
+ }

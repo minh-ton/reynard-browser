@@ -1,8 +1,30 @@
 diff --git a/gfx/layers/SurfacePoolCA.mm b/gfx/layers/SurfacePoolCA.mm
-index b7f824686b4d..f48737454fe5 100644
+index b7f824686b4d..806e2a49ecb2 100644
 --- a/gfx/layers/SurfacePoolCA.mm
 +++ b/gfx/layers/SurfacePoolCA.mm
-@@ -250,6 +250,13 @@
+@@ -17,11 +17,6 @@
+ #include "mozilla/StaticPrefs_gfx.h"
+ #include "mozilla/gfx/MacIOSurface.h"
+ 
+-#ifdef XP_IOS
+-#  include <OpenGLES/EAGLIOSurface.h>
+-#  include "GLContextEAGL.h"
+-#endif
+-
+ #include "GLContext.h"
+ #include "MozFramebuffer.h"
+ #include "ScopedGLHelpers.h"
+@@ -34,9 +29,6 @@
+ using gfx::IntRegion;
+ using gfx::IntSize;
+ using gl::GLContext;
+-#ifdef XP_IOS
+-using gl::GLContextEAGL;
+-#endif
+ 
+ /* static */ RefPtr<SurfacePool> SurfacePool::Create(size_t aPoolSizeLimit) {
+   return new SurfacePoolCA(aPoolSizeLimit);
+@@ -250,6 +242,13 @@
        // mCheckCount.
        pendingSurf.mPreviousCheckGeneration = mCollectionGeneration;
        pendingSurf.mCheckCount++;
@@ -16,7 +38,7 @@ index b7f824686b4d..f48737454fe5 100644
        if (pendingSurf.mCheckCount >= 30) {
          // The window server has been holding on to this surface for an
          // unreasonably long time. This is known to happen sometimes, for
-@@ -259,6 +266,7 @@
+@@ -259,6 +258,7 @@
          MutateEntryStorage("Eject", IntSize(pendingSurf.mEntry.mSize),
                             [&]() { mPendingEntries.RemoveElementAt(i); });
        }
@@ -24,3 +46,29 @@ index b7f824686b4d..f48737454fe5 100644
      } else {
        // The surface has become unused!
        // Move the entry from mPendingEntries to mAvailableEntries.
+@@ -323,25 +323,10 @@
+   GLuint tex = aGL->CreateTexture();
+   {
+     const gl::ScopedBindTexture bindTex(aGL, tex, target);
+-#ifdef XP_MACOSX
+     auto surface = MakeRefPtr<MacIOSurface>(
+         entry.mIOSurface, gfx::YUVColorSpace::Identity,
+         gfx::TransferFunction::SRGB, MacIOSurface::AllowAlpha::Yes);
+     surface->BindTexImage(aGL, 0, nullptr);
+-#elif TARGET_OS_SIMULATOR
+-    // texImageIOSurface is unavailable in simulator.
+-    MOZ_CRASH("unimplemented");
+-#else
+-    RefPtr<GLContextEAGL> eagl = GLContextEAGL::Cast(aGL);
+-    [eagl->GetEAGLContext() texImageIOSurface:entry.mIOSurface.get()
+-                                       target:target
+-                               internalFormat:LOCAL_GL_RGBA
+-                                        width:entry.mSize.width
+-                                       height:entry.mSize.height
+-                                       format:LOCAL_GL_BGRA
+-                                         type:LOCAL_GL_UNSIGNED_INT_8_8_8_8_REV
+-                                        plane:0];
+-#endif
+   }
+ 
+   auto fb = CreateFramebufferForTexture(aGL, entry.mSize, tex, target,
