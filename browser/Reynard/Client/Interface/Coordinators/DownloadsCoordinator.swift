@@ -5,7 +5,6 @@
 //  Created by Minh Ton on 16/6/26.
 //
 
-import GeckoView
 import UIKit
 
 protocol DownloadsCoordinatorDelegate: AnyObject {
@@ -30,7 +29,6 @@ final class DownloadsCoordinator {
     
     init(delegate: DownloadsCoordinatorDelegate) {
         self.delegate = delegate
-        GeckoRuntime.externalResponseController.delegate = self
     }
     
     deinit {
@@ -157,30 +155,5 @@ final class DownloadsCoordinator {
         DispatchQueue.main.async { [weak self] in
             self?.presentNextConfirmationAlertIfNeeded()
         }
-    }
-}
-
-extension DownloadsCoordinator: GeckoExternalResponseDelegate {
-    @MainActor
-    func onExternalResponse(response: ExternalResponseInfo) async -> Bool {
-        guard let download = DownloadStore.shared.pendingDownload(from: response, session: nil) else {
-            return false
-        }
-        
-        return await confirm(download)
-    }
-    
-    func onExternalResponseProgress(localFilePath: String, bytesReceived: Int64) -> Bool {
-        return DownloadStore.shared.updateCapturedDownload(
-            localFilePath: localFilePath,
-            bytesReceived: bytesReceived
-        )
-    }
-    
-    func onExternalResponseComplete(localFilePath: String, succeeded: Bool) {
-        DownloadStore.shared.completeCapturedDownload(
-            localFilePath: localFilePath,
-            succeeded: succeeded
-        )
     }
 }

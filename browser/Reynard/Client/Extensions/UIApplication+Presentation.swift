@@ -28,7 +28,8 @@ extension UIApplication {
     
     func topViewController(from rootViewController: UIViewController) -> UIViewController {
         var controller = rootViewController
-        while let presentedController = controller.presentedViewController {
+        while let presentedController = controller.presentedViewController,
+              !presentedController.isBeingDismissed {
             controller = presentedController
         }
         return controller

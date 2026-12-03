@@ -20,57 +20,6 @@ public final class GeckoScreenOrientationController {
     public weak var delegate: GeckoScreenOrientationDelegate?
 }
 
-public protocol GeckoExternalResponseDelegate: AnyObject {
-    @MainActor
-    func onExternalResponse(response: ExternalResponseInfo) async -> Bool
-    func onExternalResponseProgress(localFilePath: String, bytesReceived: Int64) -> Bool
-    func onExternalResponseComplete(localFilePath: String, succeeded: Bool)
-}
-
-public final class GeckoExternalResponseController: GeckoEventListenerInternal {
-    public weak var delegate: GeckoExternalResponseDelegate?
-    private let dispatcher = GeckoEventDispatcherWrapper.lookup(byName: "GeckoViewExternalResponse")
-    
-    init() {
-        for event in [ContentEvents.externalResponse, .externalResponseProgress, .externalResponseComplete] {
-            dispatcher.addListener(type: event.rawValue, listener: self)
-        }
-    }
-    
-    @MainActor
-    func handleMessage(type: String, message: [String: Any?]?) async throws -> Any? {
-        switch ContentEvents(rawValue: type) {
-        case .externalResponse:
-            guard let response = ExternalResponseInfo(dispatcher: dispatcher, payload: message) else {
-                return false
-            }
-            return await delegate?.onExternalResponse(response: response) ?? false
-            
-        case .externalResponseProgress:
-            guard let localFilePath = message?["localFilePath"] as? String else {
-                return false
-            }
-            return delegate?.onExternalResponseProgress(
-                localFilePath: localFilePath,
-                bytesReceived: PayloadValue.int64(message?["bytesReceived"]) ?? 0
-            ) ?? false
-            
-        case .externalResponseComplete:
-            guard let localFilePath = message?["localFilePath"] as? String else {
-                return nil
-            }
-            delegate?.onExternalResponseComplete(
-                localFilePath: localFilePath,
-                succeeded: message?["succeeded"] as? Bool ?? false
-            )
-            return nil
-            
-        default:
-            throw GeckoHandlerError("unknown message \(type)")
-        }
-    }
-}
-
 class GeckoRuntimeImpl: NSObject, SwiftGeckoViewRuntime {
     func runtimeDispatcher() -> any SwiftEventDispatcher {
         return GeckoEventDispatcherWrapper.runtimeInstance
@@ -122,7 +71,6 @@ class GeckoRuntimeImpl: NSObject, SwiftGeckoViewRuntime {
 public class GeckoRuntime {
     static let runtime = GeckoRuntimeImpl()
     public static let orientationController = GeckoScreenOrientationController()
-    public static let externalResponseController = GeckoExternalResponseController()
     
     public static var version: String {
         return GeckoRuntimeBridge.version()
