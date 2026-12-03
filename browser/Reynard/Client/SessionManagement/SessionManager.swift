@@ -23,6 +23,7 @@ final class SessionManager {
     let trackingProtection: TrackingProtectionManager
     
     private var sessionsRequestedActive: [ObjectIdentifier: GeckoSession] = [:]
+    private var formDataPriorityTasks: [ObjectIdentifier: Task<Void, Never>] = [:]
     private var pageBackgroundColors: [ObjectIdentifier: UIColor] = [:]
     private var isApplicationForeground = true
     private(set) var isApplicationActive = true
@@ -108,18 +109,46 @@ final class SessionManager {
         guard session.isOpen() else {
             return
         }
+        formDataPriorityTasks.removeValue(forKey: ObjectIdentifier(session))?.cancel()
         sessionsRequestedActive[ObjectIdentifier(session)] = session
         session.setActive(isApplicationForeground)
         session.setFocused(true)
     }
     
     func deactivate(_ session: GeckoSession) {
-        sessionsRequestedActive.removeValue(forKey: ObjectIdentifier(session))
+        let wasActive = sessionsRequestedActive.removeValue(forKey: ObjectIdentifier(session)) != nil
         guard session.isOpen() else {
             return
         }
         session.setFocused(false)
         session.setActive(false)
+        
+        if wasActive {
+            prioritizeIfContainsFormData(session)
+        }
+    }
+    
+    private func prioritizeIfContainsFormData(_ session: GeckoSession) {
+        let identifier = ObjectIdentifier(session)
+        formDataPriorityTasks[identifier]?.cancel()
+        formDataPriorityTasks[identifier] = Task { @MainActor [weak self, weak session] in
+            guard let session,
+                  !Task.isCancelled,
+                  let containsFormData = try? await session.containsFormData(),
+                  !Task.isCancelled else {
+                return
+            }
+            
+            session.setPriorityHint(containsFormData)
+            if containsFormData {
+                try? await Task.sleep(nanoseconds: 180_000_000_000)
+                guard !Task.isCancelled else {
+                    return
+                }
+                session.setPriorityHint(false)
+            }
+            self?.formDataPriorityTasks.removeValue(forKey: identifier)
+        }
     }
     
     func detach(_ session: GeckoSession, forTab tabID: UUID) -> SessionHandoff {
@@ -287,6 +316,7 @@ final class SessionManager {
     
     private func closeImmediately(_ session: GeckoSession) {
         deactivate(session)
+        formDataPriorityTasks.removeValue(forKey: ObjectIdentifier(session))?.cancel()
         trackingProtection.removeSession(session)
         permissionStore.removePrivateActions(for: session)
         pageBackgroundColors.removeValue(forKey: ObjectIdentifier(session))

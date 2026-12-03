@@ -508,6 +508,15 @@ public class GeckoSession {
         dispatcher.dispatch(type: "GeckoView:SetFocused", message: ["focused": focused])
     }
     
+    public func setPriorityHint(_ highPriority: Bool) {
+        dispatcher.dispatch(type: "GeckoView:SetPriorityHint", message: ["priorityHint": highPriority])
+    }
+    
+    public func containsFormData() async throws -> Bool {
+        let response = try await dispatcher.query(type: "GeckoView:ContainsFormData")
+        return PayloadValue.bool(response) == true
+    }
+    
     public func flushSessionState() {
         dispatcher.dispatch(type: "GeckoView:FlushSessionState")
     }
