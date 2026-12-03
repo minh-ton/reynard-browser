@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/ExternalResponseService.mm b/widget/uikit/ExternalResponseService.mm
 new file mode 100644
-index 000000000000..e4858ffc0021
+index 000000000000..b2b76d4d9159
 --- /dev/null
 +++ b/widget/uikit/ExternalResponseService.mm
-@@ -0,0 +1,937 @@
+@@ -0,0 +1,929 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -25,6 +25,7 @@ index 000000000000..e4858ffc0021
 +#include "mozilla/dom/CanonicalBrowsingContext.h"
 +#include "mozilla/dom/ScriptSettings.h"
 +#include "mozilla/widget/EventDispatcher.h"
++#include "mozilla/widget/GeckoViewSupport.h"
 +#include "mozilla/widget/nsWindow.h"
 +#include "nsContentSecurityUtils.h"
 +#include "nsDirectoryServiceDefs.h"
@@ -64,6 +65,9 @@ index 000000000000..e4858ffc0021
 +    "GeckoView:ExternalResponsePause";
 +static constexpr char kExternalResponseResumeEvent[] =
 +    "GeckoView:ExternalResponseResume";
++static constexpr char kWindowlessDispatcherName[] = "GeckoViewExternalResponse";
++
++StaticRefPtr<mozilla::widget::EventDispatcher> sWindowlessDispatcher;
 +
 +bool DefineUTF8StringProperty(JSContext* aCx, JS::HandleObject aObject,
 +                              const char* aName, const nsACString& aValue) {
@@ -151,8 +155,10 @@ index 000000000000..e4858ffc0021
 +                                       public nsIChannelEventSink,
 +                                       public nsIGeckoViewEventListener {
 + public:
-+  explicit ExternalResponseListener(nsWindow* aWindow) : mWindow(aWindow) {
-+    MOZ_ASSERT(aWindow);
++  explicit ExternalResponseListener(
++      mozilla::widget::EventDispatcher* aDispatcher)
++      : mDispatcher(aDispatcher) {
++    MOZ_ASSERT(aDispatcher);
 +  }
 +
 +  NS_DECL_THREADSAFE_ISUPPORTS
@@ -195,7 +201,7 @@ index 000000000000..e4858ffc0021
 +  nsresult DispatchProgress(nsIRequest* aRequest);
 +  nsresult DispatchCompletion(bool aSucceeded);
 +
-+  RefPtr<nsWindow> mWindow;
++  RefPtr<mozilla::widget::EventDispatcher> mDispatcher;
 +  nsCOMPtr<nsIFile> mCapturedResponseFile;
 +  nsCOMPtr<nsIOutputStream> mCapturedResponseStream;
 +  nsCOMPtr<nsIRequest> mRequest;
@@ -506,11 +512,6 @@ index 000000000000..e4858ffc0021
 +    return NS_OK;
 +  }
 +
-+  mozilla::widget::EventDispatcher* dispatcher = mWindow->GetEventDispatcher();
-+  if (!dispatcher) {
-+    return NS_ERROR_ABORT;
-+  }
-+
 +  dom::AutoJSAPI jsapi;
 +  NS_ENSURE_TRUE(jsapi.Init(xpc::PrivilegedJunkScope()), NS_ERROR_FAILURE);
 +
@@ -527,21 +528,21 @@ index 000000000000..e4858ffc0021
 +  JS::RootedValue cancelValue(cx, JS::StringValue(cancelEvent));
 +  JS::RootedValue pauseValue(cx, JS::StringValue(pauseEvent));
 +  JS::RootedValue resumeValue(cx, JS::StringValue(resumeEvent));
-+  nsresult rv = dispatcher->RegisterListener(this, cancelValue, cx);
++  nsresult rv = mDispatcher->RegisterListener(this, cancelValue, cx);
 +  if (NS_FAILED(rv)) {
 +    return rv;
 +  }
 +
-+  rv = dispatcher->RegisterListener(this, pauseValue, cx);
++  rv = mDispatcher->RegisterListener(this, pauseValue, cx);
 +  if (NS_FAILED(rv)) {
-+    dispatcher->UnregisterListener(this, cancelValue, cx);
++    mDispatcher->UnregisterListener(this, cancelValue, cx);
 +    return rv;
 +  }
 +
-+  rv = dispatcher->RegisterListener(this, resumeValue, cx);
++  rv = mDispatcher->RegisterListener(this, resumeValue, cx);
 +  if (NS_FAILED(rv)) {
-+    dispatcher->UnregisterListener(this, pauseValue, cx);
-+    dispatcher->UnregisterListener(this, cancelValue, cx);
++    mDispatcher->UnregisterListener(this, pauseValue, cx);
++    mDispatcher->UnregisterListener(this, cancelValue, cx);
 +    return rv;
 +  }
 +
@@ -554,25 +555,22 @@ index 000000000000..e4858ffc0021
 +    return;
 +  }
 +
-+  mozilla::widget::EventDispatcher* dispatcher = mWindow->GetEventDispatcher();
-+  if (dispatcher) {
-+    dom::AutoJSAPI jsapi;
-+    if (jsapi.Init(xpc::PrivilegedJunkScope())) {
-+      JSContext* cx = jsapi.cx();
-+      JS::RootedString cancelEvent(
-+          cx, JS_NewStringCopyZ(cx, kExternalResponseCancelEvent));
-+      JS::RootedString pauseEvent(
-+          cx, JS_NewStringCopyZ(cx, kExternalResponsePauseEvent));
-+      JS::RootedString resumeEvent(
-+          cx, JS_NewStringCopyZ(cx, kExternalResponseResumeEvent));
-+      if (cancelEvent && pauseEvent && resumeEvent) {
-+        JS::RootedValue cancelValue(cx, JS::StringValue(cancelEvent));
-+        JS::RootedValue pauseValue(cx, JS::StringValue(pauseEvent));
-+        JS::RootedValue resumeValue(cx, JS::StringValue(resumeEvent));
-+        dispatcher->UnregisterListener(this, cancelValue, cx);
-+        dispatcher->UnregisterListener(this, pauseValue, cx);
-+        dispatcher->UnregisterListener(this, resumeValue, cx);
-+      }
++  dom::AutoJSAPI jsapi;
++  if (jsapi.Init(xpc::PrivilegedJunkScope())) {
++    JSContext* cx = jsapi.cx();
++    JS::RootedString cancelEvent(
++        cx, JS_NewStringCopyZ(cx, kExternalResponseCancelEvent));
++    JS::RootedString pauseEvent(
++        cx, JS_NewStringCopyZ(cx, kExternalResponsePauseEvent));
++    JS::RootedString resumeEvent(
++        cx, JS_NewStringCopyZ(cx, kExternalResponseResumeEvent));
++    if (cancelEvent && pauseEvent && resumeEvent) {
++      JS::RootedValue cancelValue(cx, JS::StringValue(cancelEvent));
++      JS::RootedValue pauseValue(cx, JS::StringValue(pauseEvent));
++      JS::RootedValue resumeValue(cx, JS::StringValue(resumeEvent));
++      mDispatcher->UnregisterListener(this, cancelValue, cx);
++      mDispatcher->UnregisterListener(this, pauseValue, cx);
++      mDispatcher->UnregisterListener(this, resumeValue, cx);
 +    }
 +  }
 +  mControlListenersRegistered = false;
@@ -660,13 +658,8 @@ index 000000000000..e4858ffc0021
 +nsresult ExternalResponseListener::DispatchProgress(nsIRequest* aRequest) {
 +  AssertIsOnMainThread();
 +
-+  if (mWindow->Destroyed() || !mCapturedResponseFile) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  mozilla::widget::EventDispatcher* dispatcher = mWindow->GetEventDispatcher();
-+  if (!dispatcher ||
-+      !dispatcher->HasEmbedderListener(kExternalResponseProgressEvent)) {
++  if (!mCapturedResponseFile ||
++      !mDispatcher->HasEmbedderListener(kExternalResponseProgressEvent)) {
 +    return NS_ERROR_ABORT;
 +  }
 +
@@ -695,20 +688,15 @@ index 000000000000..e4858ffc0021
 +  NS_ENSURE_SUCCESS(rv, rv);
 +
 +  JS::RootedValue payloadValue(cx, JS::ObjectValue(*payload));
-+  return dispatcher->DispatchToEmbedder(cx, kExternalResponseProgressEvent,
-+                                        payloadValue, callback);
++  return mDispatcher->DispatchToEmbedder(cx, kExternalResponseProgressEvent,
++                                         payloadValue, callback);
 +}
 +
 +nsresult ExternalResponseListener::DispatchCompletion(bool aSucceeded) {
 +  AssertIsOnMainThread();
 +
-+  if (mWindow->Destroyed() || !mCapturedResponseFile) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  mozilla::widget::EventDispatcher* dispatcher = mWindow->GetEventDispatcher();
-+  if (!dispatcher ||
-+      !dispatcher->HasEmbedderListener(kExternalResponseCompleteEvent)) {
++  if (!mCapturedResponseFile ||
++      !mDispatcher->HasEmbedderListener(kExternalResponseCompleteEvent)) {
 +    return NS_ERROR_ABORT;
 +  }
 +
@@ -730,24 +718,15 @@ index 000000000000..e4858ffc0021
 +      NS_ERROR_FAILURE);
 +
 +  JS::RootedValue payloadValue(cx, JS::ObjectValue(*payload));
-+  return dispatcher->DispatchToEmbedder(cx, kExternalResponseCompleteEvent,
-+                                        payloadValue, nullptr);
++  return mDispatcher->DispatchToEmbedder(cx, kExternalResponseCompleteEvent,
++                                         payloadValue, nullptr);
 +}
 +
 +nsresult ExternalResponseListener::DispatchExternalResponse(
 +    nsIChannel* aChannel, nsIGeckoViewEventCallback* aCallback) {
 +  AssertIsOnMainThread();
 +
-+  if (mWindow->Destroyed()) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  mozilla::widget::EventDispatcher* dispatcher = mWindow->GetEventDispatcher();
-+  if (!dispatcher) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  if (!dispatcher->HasEmbedderListener(kExternalResponseEvent)) {
++  if (!mDispatcher->HasEmbedderListener(kExternalResponseEvent)) {
 +    return NS_ERROR_ABORT;
 +  }
 +
@@ -867,8 +846,8 @@ index 000000000000..e4858ffc0021
 +                 NS_ERROR_FAILURE);
 +
 +  JS::RootedValue payloadValue(cx, JS::ObjectValue(*payload));
-+  return dispatcher->DispatchToEmbedder(cx, kExternalResponseEvent,
-+                                        payloadValue, aCallback);
++  return mDispatcher->DispatchToEmbedder(cx, kExternalResponseEvent,
++                                         payloadValue, aCallback);
 +}
 +
 +}  // namespace
@@ -904,6 +883,7 @@ index 000000000000..e4858ffc0021
 +    nsIInterfaceRequestor* aWindowContext,
 +    nsIStreamListener** aStreamListener) {
 +  MOZ_ASSERT(XRE_IsParentProcess());
++  AssertIsOnMainThread();
 +  NS_ENSURE_ARG_POINTER(aChannel);
 +  NS_ENSURE_ARG_POINTER(aContentContext);
 +  NS_ENSURE_ARG_POINTER(aStreamListener);
@@ -914,13 +894,25 @@ index 000000000000..e4858ffc0021
 +    return NS_ERROR_ABORT;
 +  }
 +
-+  RefPtr<nsWindow> window = nsWindow::From(widget);
-+  if (NS_WARN_IF(!window) || NS_WARN_IF(window->Destroyed())) {
-+    return NS_ERROR_ABORT;
++  RefPtr<mozilla::widget::EventDispatcher> dispatcher;
++  if (RefPtr<nsWindow> window = nsWindow::From(widget)) {
++    if (NS_WARN_IF(window->Destroyed())) {
++      return NS_ERROR_ABORT;
++    }
++    dispatcher = window->GetEventDispatcher();
++  } else {
++    if (!sWindowlessDispatcher) {
++      sWindowlessDispatcher = new mozilla::widget::EventDispatcher();
++      sWindowlessDispatcher->Attach([mozilla::widget::GetSwiftRuntime()
++          dispatcherByName:kWindowlessDispatcherName]);
++      sWindowlessDispatcher->Activate();
++    }
++    dispatcher = sWindowlessDispatcher;
 +  }
++  NS_ENSURE_TRUE(dispatcher, NS_ERROR_ABORT);
 +
 +  RefPtr<ExternalResponseListener> listener =
-+      new ExternalResponseListener(window);
++      new ExternalResponseListener(dispatcher);
 +  nsresult rv = aChannel->SetNotificationCallbacks(listener);
 +  NS_ENSURE_SUCCESS(rv, rv);
 +

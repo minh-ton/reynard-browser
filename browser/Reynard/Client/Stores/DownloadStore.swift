@@ -258,7 +258,7 @@ final class DownloadStore: NSObject {
     
     // MARK: - Pending Downloads
     
-    func pendingDownload(from response: ExternalResponseInfo, session: GeckoSession) -> PendingDownload? {
+    func pendingDownload(from response: ExternalResponseInfo, session: GeckoSession?) -> PendingDownload? {
         guard let sourceURL = URL(string: response.url) else {
             return nil
         }
@@ -559,7 +559,7 @@ final class DownloadStore: NSObject {
         mimeType: String?,
         expectedBytes: Int64?,
         controls: CapturedDownloadControls,
-        originatingSession: GeckoSession
+        originatingSession: GeckoSession?
     ) {
         stateQueue.sync {
             self.prepareStorageLocked()

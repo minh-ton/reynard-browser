@@ -56,7 +56,7 @@ public struct ExternalResponseInfo {
     public let statusCode: Int
     private let commandHandler: (ExternalResponseCommand) -> Void
     
-    init?(session: GeckoSession, payload: [String: Any?]?) {
+    init?(dispatcher: GeckoEventDispatcherWrapper, payload: [String: Any?]?) {
         guard let url = payload?["url"] as? String,
               let localFilePath = payload?["localFilePath"] as? String else {
             return nil
@@ -75,9 +75,9 @@ public struct ExternalResponseInfo {
             return ExternalResponseHeader(name: name, value: value)
         } ?? []
         self.statusCode = PayloadValue.int(payload?["statusCode"]) ?? 0
-        self.commandHandler = { [weak session] command in
-            DispatchQueue.main.async { [weak session] in
-                session?.dispatcher.dispatch(
+        self.commandHandler = { [weak dispatcher] command in
+            DispatchQueue.main.async { [weak dispatcher] in
+                dispatcher?.dispatch(
                     type: command.rawValue,
                     message: ["localFilePath": localFilePath]
                 )
@@ -260,7 +260,7 @@ func newContentHandler(_ session: GeckoSession) -> GeckoSessionHandler {
             return nil
             
         case .externalResponse:
-            guard let response = ExternalResponseInfo(session: session, payload: message) else {
+            guard let response = ExternalResponseInfo(dispatcher: session.dispatcher, payload: message) else {
                 return false
             }
             return await delegate?.onExternalResponse(
