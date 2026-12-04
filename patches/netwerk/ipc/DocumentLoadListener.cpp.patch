@@ -1,0 +1,45 @@
+diff --git a/netwerk/ipc/DocumentLoadListener.cpp b/netwerk/ipc/DocumentLoadListener.cpp
+index de30a83e2b89..072dab6acfa0 100644
+--- a/netwerk/ipc/DocumentLoadListener.cpp
++++ b/netwerk/ipc/DocumentLoadListener.cpp
+@@ -87,9 +87,9 @@
+ #include "nsURILoader.h"
+ #include "nsWebNavigationInfo.h"
+ 
+-#ifdef ANDROID
++#if defined(ANDROID) || defined(XP_IOS)
+ #  include "mozilla/widget/nsWindow.h"
+-#endif /* ANDROID */
++#endif /* ANDROID || XP_IOS */
+ 
+ mozilla::LazyLogModule gDocumentChannelLog("DocumentChannel");
+ #define LOG(fmt) MOZ_LOG(gDocumentChannelLog, mozilla::LogLevel::Verbose, fmt)
+@@ -3645,6 +3645,28 @@ DocumentLoadListener::AsyncOnChannelRedirect(
+   // redirect, as it can't apply anymore.
+   mRemoteTypeOverride.reset();
+ 
++#ifdef XP_IOS
++  nsCOMPtr<nsIURI> uriBeingLoaded =
++      AntiTrackingUtils::MaybeGetDocumentURIBeingLoaded(mChannel);
++  RefPtr<CanonicalBrowsingContext> bc =
++      mParentChannelListener->GetBrowsingContext();
++
++  if (bc && bc->IsTopContent() &&
++      nsContentUtils::IsExternalProtocol(uriBeingLoaded)) {
++    nsCOMPtr<nsIWidget> widget = bc->GetParentProcessWidgetContaining();
++    RefPtr<nsWindow> window = nsWindow::From(widget);
++    if (window &&
++        !nsExternalHelperAppService::ExternalProtocolIsBlockedBySandbox(
++            bc, false)) {
++      window->OnLoadRequest(uriBeingLoaded,
++                            nsIWebNavigation::LOAD_FLAGS_IS_REDIRECT);
++    }
++
++    aCallback->OnRedirectVerifyCallback(NS_ERROR_ABORT);
++    return NS_OK;
++  }
++#endif /* XP_IOS */
++
+ #ifdef ANDROID
+   nsCOMPtr<nsIURI> uriBeingLoaded =
+       AntiTrackingUtils::MaybeGetDocumentURIBeingLoaded(mChannel);

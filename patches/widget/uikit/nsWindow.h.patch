@@ -1,8 +1,8 @@
 diff --git a/widget/uikit/nsWindow.h b/widget/uikit/nsWindow.h
-index 027dbf683744..54057944fdab 100644
+index 027dbf683744..60cf1688f096 100644
 --- a/widget/uikit/nsWindow.h
 +++ b/widget/uikit/nsWindow.h
-@@ -6,8 +6,13 @@
+@@ -6,25 +6,45 @@
  #define NSWINDOW_H_
  
  #include <CoreFoundation/CoreFoundation.h>
@@ -16,8 +16,10 @@ index 027dbf683744..54057944fdab 100644
  #include "gfxPoint.h"
  #include "mozilla/widget/IOSView.h"
  #include "nsIWidget.h"
-@@ -15,16 +20,29 @@
+ #include "nsTArray.h"
  
++class nsIURI;
++
  #ifdef __OBJC__
  @class ChildView;
 +@class GeckoVideoFullscreenSupport;
@@ -47,7 +49,7 @@ index 027dbf683744..54057944fdab 100644
  class TextInputHandler;
  }  // namespace mozilla::widget
  
-@@ -54,12 +72,16 @@ class nsWindow final : public nsIWidget {
+@@ -54,12 +74,16 @@ class nsWindow final : public nsIWidget {
    LayoutDeviceIntPoint WidgetToScreenOffset() override;
  
    void SetBackgroundColor(const nscolor& aColor) override;
@@ -65,7 +67,7 @@ index 027dbf683744..54057944fdab 100644
    void Resize(const DesktopSize&, bool aRepaint) override;
    void Resize(const DesktopRect&, bool aRepaint) override;
    void DoResize(double aX, double aY, double aWidth, double aHeight,
-@@ -76,8 +98,29 @@ class nsWindow final : public nsIWidget {
+@@ -76,8 +100,29 @@ class nsWindow final : public nsIWidget {
      // XXX: terrible
      return 326.0f;
    }
@@ -95,7 +97,7 @@ index 027dbf683744..54057944fdab 100644
  
    nsresult SetTitle(const nsAString& aTitle) override { return NS_OK; }
  
-@@ -92,23 +135,49 @@ class nsWindow final : public nsIWidget {
+@@ -92,23 +137,49 @@ class nsWindow final : public nsIWidget {
    void SetInputContext(const InputContext& aContext,
                         const InputContextAction& aAction) override;
    InputContext GetInputContext() override;
@@ -153,7 +155,7 @@ index 027dbf683744..54057944fdab 100644
    void HandleMainThreadCATransaction();
  
    // Called when the main thread enters a phase during which visual changes
-@@ -128,15 +197,26 @@ class nsWindow final : public nsIWidget {
+@@ -128,15 +199,28 @@ class nsWindow final : public nsIWidget {
    // and we can start modifying CALayers from the compositor thread again.
    void UnsuspendAsyncCATransactions();
  
@@ -161,6 +163,8 @@ index 027dbf683744..54057944fdab 100644
 +
    mozilla::widget::EventDispatcher* GetEventDispatcher() const;
  
++  void OnLoadRequest(nsIURI* aUri, int32_t aFlags);
++
    static already_AddRefed<nsWindow> From(nsPIDOMWindowOuter* aDOMWindow);
    static already_AddRefed<nsWindow> From(nsIWidget* aWidget);
  
@@ -183,7 +187,7 @@ index 027dbf683744..54057944fdab 100644
  
   protected:
    virtual ~nsWindow();
-@@ -146,6 +226,9 @@ class nsWindow final : public nsIWidget {
+@@ -146,6 +230,9 @@ class nsWindow final : public nsIWidget {
    nsresult GetCurrentOffset(uint32_t& aOffset, uint32_t& aLength);
    nsresult DeleteRange(int aOffset, int aLen);
  
@@ -193,7 +197,7 @@ index 027dbf683744..54057944fdab 100644
    void TearDownView();
  
    ChildView* mNativeView;
-@@ -155,13 +238,32 @@ class nsWindow final : public nsIWidget {
+@@ -155,13 +242,32 @@ class nsWindow final : public nsIWidget {
    nsWindow* mParent;
  
    mozilla::widget::InputContext mInputContext;

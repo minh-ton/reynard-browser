@@ -1,8 +1,8 @@
 diff --git a/widget/uikit/nsWindow.mm b/widget/uikit/nsWindow.mm
-index c1c4c3deb341..c824d625549f 100644
+index c1c4c3deb341..1b64a60139f5 100644
 --- a/widget/uikit/nsWindow.mm
 +++ b/widget/uikit/nsWindow.mm
-@@ -11,12 +11,15 @@
+@@ -11,12 +11,16 @@
  #import <UIKit/UITapGestureRecognizer.h>
  #import <UIKit/UITouch.h>
  #import <UIKit/UIView.h>
@@ -16,10 +16,11 @@ index c1c4c3deb341..c824d625549f 100644
  #include "nsIAppWindow.h"
 +#include "nsIChannel.h"
 +#include "nsIDocShellTreeOwner.h"
++#include "nsIURI.h"
  #include "nsIWindowWatcher.h"
  #include "nsWindow.h"
  #ifdef ACCESSIBILITY
-@@ -24,11 +27,21 @@
+@@ -24,11 +28,21 @@
  #  include "nsAccessibilityService.h"
  #endif
  
@@ -41,7 +42,7 @@ index c1c4c3deb341..c824d625549f 100644
  #include "gfxContext.h"
  #include "gfxImageSurface.h"
  #include "gfxPlatform.h"
-@@ -42,40 +55,39 @@
+@@ -42,40 +56,39 @@
  #include "mozilla/BasicEvents.h"
  #include "mozilla/EventForwards.h"
  #include "mozilla/MacStringHelpers.h"
@@ -102,7 +103,7 @@ index c1c4c3deb341..c824d625549f 100644
  
  // Used to retain a Cocoa object for the remainder of a method's execution.
  class nsAutoRetainUIKitObject {
-@@ -88,15 +100,17 @@ static CGRect DevPixelsToUIKitPoints(const LayoutDeviceIntRect& aRect,
+@@ -88,15 +101,17 @@ static CGRect DevPixelsToUIKitPoints(const LayoutDeviceIntRect& aRect,
  };
  
  #ifdef ACCESSIBILITY
@@ -124,7 +125,7 @@ index c1c4c3deb341..c824d625549f 100644
  
    // The CALayer that wraps Gecko's rendered contents. It's a sublayer of
    // mPixelHostingView's backing layer. Always non-null.
-@@ -111,24 +125,17 @@ - (id)initWithFrame:(CGRect)inFrame geckoChild:(nsWindow*)inChild;
+@@ -111,24 +126,17 @@ - (id)initWithFrame:(CGRect)inFrame geckoChild:(nsWindow*)inChild;
  - (void)widgetDestroyed;
  // Tear down this ChildView
  - (void)delayedTearDown;
@@ -157,7 +158,7 @@ index c1c4c3deb341..c824d625549f 100644
  - (void)markLayerForDisplay;
  - (CALayer*)rootCALayer;
  - (void)updateRootCALayer;
-@@ -156,12 +163,33 @@ - (UIAccessibilityContainerType)accessibilityContainerType;
+@@ -156,12 +164,33 @@ - (UIAccessibilityContainerType)accessibilityContainerType;
  
  @end
  
@@ -191,7 +192,7 @@ index c1c4c3deb341..c824d625549f 100644
      mRootCALayer = [[CALayer layer] retain];
      mRootCALayer.position = CGPointZero;
      mRootCALayer.bounds = CGRectZero;
-@@ -169,19 +197,21 @@ - (id)initWithFrame:(CGRect)inFrame geckoChild:(nsWindow*)inChild {
+@@ -169,19 +198,21 @@ - (id)initWithFrame:(CGRect)inFrame geckoChild:(nsWindow*)inChild {
      mRootCALayer.contentsGravity = kCAGravityTopLeft;
      [[self layer] addSublayer:mRootCALayer];
    }
@@ -223,7 +224,7 @@ index c1c4c3deb341..c824d625549f 100644
  
    // This is managed with weak references by the notification center so that we
    // do not need to call removeObserver.
-@@ -201,19 +231,40 @@ - (id)initWithFrame:(CGRect)inFrame geckoChild:(nsWindow*)inChild {
+@@ -201,19 +232,40 @@ - (id)initWithFrame:(CGRect)inFrame geckoChild:(nsWindow*)inChild {
  }
  
  - (void)widgetDestroyed {
@@ -268,7 +269,7 @@ index c1c4c3deb341..c824d625549f 100644
      return;
    }
  
-@@ -223,142 +274,172 @@ - (void)activateWindow:(NSNotification*)notification {
+@@ -223,142 +275,172 @@ - (void)activateWindow:(NSNotification*)notification {
  }
  
  - (void)deactivateWindow:(NSNotification*)notification {
@@ -537,7 +538,7 @@ index c1c4c3deb341..c824d625549f 100644
  - (void)setNeedsDisplayInRect:(CGRect)aRect {
    if ([self isUsingMainThreadOpenGL]) {
      // Draw without calling drawRect. This prevent us from
-@@ -406,7 +487,6 @@ - (BOOL)isUsingMainThreadOpenGL {
+@@ -406,7 +488,6 @@ - (BOOL)isUsingMainThreadOpenGL {
  }
  
  - (void)drawUsingOpenGL {
@@ -545,7 +546,7 @@ index c1c4c3deb341..c824d625549f 100644
    AUTO_PROFILER_LABEL("ChildView::drawUsingOpenGL", OTHER);
  
    if (!mGeckoChild->IsVisible()) return;
-@@ -550,85 +630,7 @@ - (void)updateLayer {
+@@ -550,85 +631,7 @@ - (void)updateLayer {
    [(ChildView*)[self superview] updateRootCALayer];
  }
  
@@ -632,7 +633,7 @@ index c1c4c3deb341..c824d625549f 100644
  
  #ifdef ACCESSIBILITY
  // MUIRootAccessible
-@@ -739,47 +741,58 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -739,47 +742,58 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  
  NS_IMPL_ISUPPORTS_INHERITED(nsWindow, nsIWidget, nsWindow);
  
@@ -710,7 +711,7 @@ index c1c4c3deb341..c824d625549f 100644
    // Set defaults which can be overriden from aInitData in BaseCreate
    mWindowType = WindowType::TopLevel;
    mBorderStyle = BorderStyle::Default;
-@@ -808,6 +821,24 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -808,6 +822,24 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    mNativeLayerRoot =
        NativeLayerRootCA::CreateForCALayer([mNativeView rootCALayer]);
    mNativeLayerRoot->SetBackingScale(scaleFactor);
@@ -735,7 +736,7 @@ index c1c4c3deb341..c824d625549f 100644
  
    mTextInputHandler = new widget::TextInputHandler(this);
  
-@@ -827,6 +858,12 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -827,6 +859,12 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    }
    mTextInputHandler = nullptr;
  
@@ -748,7 +749,7 @@ index c1c4c3deb341..c824d625549f 100644
    [mNativeView widgetDestroyed];
  
    nsCOMPtr<nsIWidget> kungFuDeathGrip(this);
-@@ -835,14 +872,86 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -835,14 +873,86 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  
    // ReportDestroyEvent();
  
@@ -835,7 +836,7 @@ index c1c4c3deb341..c824d625549f 100644
      if (aState) {
        if (mParent) {
          [mParent->mNativeView bringSubviewToFront:mNativeView];
-@@ -853,6 +962,27 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -853,6 +963,27 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    }
  }
  
@@ -863,7 +864,7 @@ index c1c4c3deb341..c824d625549f 100644
  void nsWindow::Move(const DesktopPoint& aPoint) {
    if (!mNativeView || (mBounds.x == aPoint.x && mBounds.y == aPoint.y)) {
      return;
-@@ -941,22 +1071,28 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -941,22 +1072,28 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    ReportSizeModeEvent(aMode);
  }
  
@@ -905,7 +906,7 @@ index c1c4c3deb341..c824d625549f 100644
    }
  }
  
-@@ -983,6 +1119,10 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -983,6 +1120,10 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  void nsWindow::ReportSizeEvent() {
    LayoutDeviceIntRect innerBounds = GetClientBounds();
  
@@ -916,7 +917,7 @@ index c1c4c3deb341..c824d625549f 100644
    if (mWidgetListener) {
      mWidgetListener->WindowResized(this, innerBounds.Size());
    }
-@@ -993,45 +1133,169 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -993,45 +1134,169 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  }
  
  LayoutDeviceIntRect nsWindow::GetScreenBounds() {
@@ -959,17 +960,17 @@ index c1c4c3deb341..c824d625549f 100644
 -  CGPoint temp = [mNativeView convertPoint:temp toView:nil];
 +  return offset;
 +}
- 
--  if (!mParent && mNativeView.window) {
--    // convert to screen coords
--    temp = [mNativeView.window convertPoint:temp toWindow:nil];
++
 +// Focus and input
 +
 +void nsWindow::SetFocus(Raise, mozilla::dom::CallerType) {
 +  [[mNativeView window] makeKeyWindow];
 +  [mNativeView becomeFirstResponder];
 +}
-+
+ 
+-  if (!mParent && mNativeView.window) {
+-    // convert to screen coords
+-    temp = [mNativeView.window convertPoint:temp toWindow:nil];
 +bool nsWindow::FocusForHardwareKeyboard() {
 +  if (!mNativeView || ![mNativeView window]) {
 +    return false;
@@ -991,8 +992,8 @@ index c1c4c3deb341..c824d625549f 100644
 +void nsWindow::DismissSoftwareKeyboard() {
 +  mSoftwareKeyboardSuppressed = true;
 +  [mNativeView dismissSoftwareKeyboard];
-+}
-+
+ }
+ 
 +// Rendering
 +
 +void nsWindow::Invalidate(const LayoutDeviceIntRect& aRect) {
@@ -1007,8 +1008,8 @@ index c1c4c3deb341..c824d625549f 100644
 +  if (mWidgetListener) {
 +    mWidgetListener->PaintWindow(this);
 +  }
- }
- 
++}
++
 +// Text input
 +
  void nsWindow::SetInputContext(const InputContext& aContext,
@@ -1045,16 +1046,16 @@ index c1c4c3deb341..c824d625549f 100644
 +    [mNativeView updateTextInteractions];
 +    return;
 +  }
-+
-+  if (IsVirtualKeyboardDisabled()) {
+ 
+   if (IsVirtualKeyboardDisabled()) {
+-    [mNativeView resignFirstResponder];
 +    mSoftwareKeyboardSuppressed = true;
 +  } else if (allowsSoftwareKeyboard) {
 +    mSoftwareKeyboardSuppressed = false;
 +  }
 +  [mNativeView updateTextInteractions];
- 
-   if (IsVirtualKeyboardDisabled()) {
--    [mNativeView resignFirstResponder];
++
++  if (IsVirtualKeyboardDisabled()) {
 +    [mNativeView cancelResponderBlur];
 +
 +    const bool shouldKeepResponderForSelection =
@@ -1086,19 +1087,19 @@ index c1c4c3deb341..c824d625549f 100644
 +      hadFirstResponder || aAction.UserMightRequestOpenVKB() ||
 +      (aAction.mFocusChange == InputContextAction::GOT_FOCUS &&
 +       (focusFromPointerInput || focusFromKeyboardInput));
-+
+ 
+-  if (aAction.UserMightRequestOpenVKB() || changingEnabledState) {
 +  if (shouldBecomeFirstResponder) {
 +    [mNativeView cancelResponderBlur];
 +    [mNativeView becomeFirstResponder];
 +  }
- 
--  if (aAction.UserMightRequestOpenVKB() || changingEnabledState) {
++
 +  if (shouldBecomeFirstResponder &&
 +      (aAction.UserMightRequestOpenVKB() || changingEnabledState)) {
      // TODO(m_kato):
      // It is unnecessary to call reloadInputViews with changingEnabledState if
      // virtual keyboard is disappeared.
-@@ -1051,16 +1315,65 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1051,16 +1316,65 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return mInputContext;
  }
  
@@ -1164,7 +1165,7 @@ index c1c4c3deb341..c824d625549f 100644
  void nsWindow::SetBackgroundColor(const nscolor& aColor) {
    mNativeView.backgroundColor = [UIColor colorWithRed:NS_GET_R(aColor)
                                                  green:NS_GET_G(aColor)
-@@ -1068,6 +1381,13 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1068,6 +1382,13 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
                                                  alpha:NS_GET_A(aColor)];
  }
  
@@ -1178,7 +1179,7 @@ index c1c4c3deb341..c824d625549f 100644
  void* nsWindow::GetNativeData(uint32_t aDataType) {
    void* retVal = nullptr;
  
-@@ -1111,6 +1431,8 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1111,6 +1432,8 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return [UIScreen mainScreen].scale;
  }
  
@@ -1187,7 +1188,7 @@ index c1c4c3deb341..c824d625549f 100644
  int32_t nsWindow::RoundsWidgetCoordinatesTo() {
    if (BackingScaleFactor() == 2.0) {
      return 2;
-@@ -1118,10 +1440,238 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1118,10 +1441,238 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return 1;
  }
  
@@ -1426,7 +1427,7 @@ index c1c4c3deb341..c824d625549f 100644
  void nsWindow::HandleMainThreadCATransaction() {
    // Trigger a synchronous OMTC composite. This will call NextSurface and
    // NotifySurfaceReady on the compositor thread to update mNativeLayerRoot's
-@@ -1132,11 +1682,8 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1132,11 +1683,8 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    {
      // Apply the changes inside mNativeLayerRoot to the underlying CALayers. Now
      // is a good time to call this because we know we're currently inside a main
@@ -1440,7 +1441,7 @@ index c1c4c3deb341..c824d625549f 100644
      mNativeLayerRoot->CommitToScreen();
    }
  
-@@ -1177,6 +1724,10 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1177,6 +1725,10 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  }
  
  void nsWindow::MaybeScheduleUnsuspendAsyncCATransactions() {
@@ -1451,7 +1452,7 @@ index c1c4c3deb341..c824d625549f 100644
    if (mNativeLayerRoot->AreOffMainThreadCommitsSuspended() &&
        !mUnsuspendAsyncCATransactionsRunnable) {
      mUnsuspendAsyncCATransactionsRunnable = NewCancelableRunnableMethod(
-@@ -1199,6 +1750,21 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1199,6 +1751,21 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    }
  }
  
@@ -1473,11 +1474,28 @@ index c1c4c3deb341..c824d625549f 100644
  EventDispatcher* nsWindow::GetEventDispatcher() const {
    if (mIOSView) {
      return mIOSView->mEventDispatcher;
-@@ -1206,28 +1772,141 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1206,28 +1773,155 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return nullptr;
  }
  
 -already_AddRefed<nsIWidget> nsIWidget::CreateTopLevelWindow() {
+-  nsCOMPtr<nsIWidget> window = new nsWindow();
+-  return window.forget();
++void nsWindow::OnLoadRequest(nsIURI* aUri, int32_t aFlags) {
++  EventDispatcher* dispatcher = GetEventDispatcher();
++  if (!dispatcher) {
++    return;
++  }
++
++  nsAutoCString spec;
++  aUri->GetDisplaySpec(spec);
++  dispatcher->DispatchToEmbedder(
++      u"GeckoView:OnLoadRequest"_ns,
++      @{@"uri" : XPCOMStringToNSString(spec),
++        @"flags" : @(aFlags)});
+ }
+ 
+-already_AddRefed<nsIWidget> nsIWidget::CreateChildWindow() {
 -  nsCOMPtr<nsIWidget> window = new nsWindow();
 -  return window.forget();
 +void nsWindow::SetIOSView(already_AddRefed<IOSView> aView) {
@@ -1489,9 +1507,10 @@ index c1c4c3deb341..c824d625549f 100644
 +  [mNativeView setupAutofill];
  }
  
--already_AddRefed<nsIWidget> nsIWidget::CreateChildWindow() {
--  nsCOMPtr<nsIWidget> window = new nsWindow();
--  return window.forget();
+-/* static */
+-already_AddRefed<nsWindow> nsWindow::From(nsPIDOMWindowOuter* aDOMWindow) {
+-  nsCOMPtr<nsIWidget> widget = WidgetUtils::DOMWindowToWidget(aDOMWindow);
+-  return From(widget);
 +bool nsWindow::DispatchWindowEvent(WidgetGUIEvent& aEvent) {
 +  switch (aEvent.mMessage) {
 +    case eSwipeGestureMayStart:
@@ -1512,9 +1531,9 @@ index c1c4c3deb341..c824d625549f 100644
  }
  
 -/* static */
--already_AddRefed<nsWindow> nsWindow::From(nsPIDOMWindowOuter* aDOMWindow) {
--  nsCOMPtr<nsIWidget> widget = WidgetUtils::DOMWindowToWidget(aDOMWindow);
--  return From(widget);
+-already_AddRefed<nsWindow> nsWindow::From(nsIWidget* aWidget) {
+-  RefPtr<nsWindow> window = do_QueryObject(aWidget);
+-  return window.forget();
 +void nsWindow::DispatchPanGestureInput(PanGestureInput& aInput) {
 +  MOZ_ASSERT(NS_IsMainThread());
 +
@@ -1541,12 +1560,8 @@ index c1c4c3deb341..c824d625549f 100644
 +  }
 +
 +  ProcessUntransformedAPZEvent(&event, result);
- }
- 
--/* static */
--already_AddRefed<nsWindow> nsWindow::From(nsIWidget* aWidget) {
--  RefPtr<nsWindow> window = do_QueryObject(aWidget);
--  return window.forget();
++}
++
 +void nsWindow::DispatchTouchStart(MultiTouchInput& aInput,
 +                                  uint64_t aSequenceId) {
 +  MOZ_ASSERT(NS_IsMainThread());
@@ -1629,7 +1644,7 @@ index c1c4c3deb341..c824d625549f 100644
  NS_IMPL_ISUPPORTS(IOSView, nsIGeckoViewEventDispatcher, nsIGeckoViewView)
  
  nsresult IOSView::GetInitData(JSContext* aCx,
-@@ -1248,6 +1927,141 @@ - (UIView*)view {
+@@ -1248,6 +1942,141 @@ - (UIView*)view {
    return mWindow ? (UIView*)mWindow->GetNativeData(NS_NATIVE_WIDGET) : nil;
  }
  
@@ -1771,7 +1786,7 @@ index c1c4c3deb341..c824d625549f 100644
  - (void)close {
    if (mWindow) {
      if (IOSView* iosView = mWindow->GetIOSView()) {
-@@ -1261,6 +2075,7 @@ - (void)close {
+@@ -1261,6 +2090,7 @@ - (void)close {
      outerWin->ForceClose();
    }
  }
