@@ -1,5 +1,5 @@
 diff --git a/toolkit/xre/IOSBootstrap.h b/toolkit/xre/IOSBootstrap.h
-index 2fffb86bd6d7..14bb03224129 100644
+index 2fffb86bd6d7..34749a901a5b 100644
 --- a/toolkit/xre/IOSBootstrap.h
 +++ b/toolkit/xre/IOSBootstrap.h
 @@ -9,11 +9,14 @@
@@ -17,12 +17,14 @@ index 2fffb86bd6d7..14bb03224129 100644
  #include <xpc/xpc.h>
  
  @protocol SwiftGeckoViewRuntime;
-@@ -28,6 +31,9 @@ MOZ_EXPORT void ChildProcessInit(xpc_connection_t aXpcConnection,
+@@ -28,6 +31,11 @@ MOZ_EXPORT void ChildProcessInit(xpc_connection_t aXpcConnection,
                                   id<GeckoProcessExtension> aProcess,
                                   id<SwiftGeckoViewRuntime> aRuntime);
  
 +MOZ_EXPORT void ReportJITStatusForChild(int32_t aPid, bool aEnabled,
 +                                        JITRuntimeInfo aRuntimeInfo);
++
++MOZ_EXPORT void KillContentProcesses(void);
 +
  MOZ_END_EXTERN_C
  

@@ -1,17 +1,19 @@
 diff --git a/toolkit/xre/IOSBootstrap.mm b/toolkit/xre/IOSBootstrap.mm
-index 264320aed775..0cd53a4b53c5 100644
+index 264320aed775..9459dee3e43c 100644
 --- a/toolkit/xre/IOSBootstrap.mm
 +++ b/toolkit/xre/IOSBootstrap.mm
-@@ -8,13 +8,26 @@
+@@ -8,13 +8,28 @@
  #include "mozilla/Bootstrap.h"
  #include "mozilla/DarwinObjectPtr.h"
  #include "mozilla/GeckoArgs.h"
 +#include "mozilla/ProcInfo.h"
++#include "mozilla/dom/ContentParent.h"
 +#include "mozilla/widget/GeckoViewRuntimeSupport.h"
  #include "mozilla/widget/GeckoViewSupport.h"
  #include "nsDebug.h"
 +#include "nsIThreadManager.h"
  #include "nsPrintfCString.h"
++#include "nsThreadUtils.h"
  #include "XREChildData.h"
 +#include "js/Initialization.h"
 +#include <poll.h>
@@ -29,7 +31,7 @@ index 264320aed775..0cd53a4b53c5 100644
  static id<SwiftGeckoViewRuntime> gRuntime;
  
  id<SwiftGeckoViewRuntime> mozilla::widget::GetSwiftRuntime() {
-@@ -22,11 +35,97 @@
+@@ -22,11 +37,97 @@
  }
  
  static id<GeckoProcessExtension> gCurrentProcessExtension;
@@ -127,7 +129,7 @@ index 264320aed775..0cd53a4b53c5 100644
  int MainProcessInit(int aArgc, char** aArgv,
                      id<SwiftGeckoViewRuntime> aRuntime) {
    auto bootstrap = mozilla::GetBootstrap();
-@@ -45,6 +144,7 @@ int MainProcessInit(int aArgc, char** aArgv,
+@@ -45,6 +146,7 @@ int MainProcessInit(int aArgc, char** aArgv,
  }
  
  static void HandleBootstrapMessage(xpc_object_t aEvent);
@@ -135,19 +137,19 @@ index 264320aed775..0cd53a4b53c5 100644
  
  void ChildProcessInit(xpc_connection_t aXpcConnection,
                        id<GeckoProcessExtension> aProcess,
-@@ -77,14 +177,25 @@ void ChildProcessInit(xpc_connection_t aXpcConnection,
+@@ -77,14 +179,35 @@ void ChildProcessInit(xpc_connection_t aXpcConnection,
        HandleBootstrapMessage(aEvent);
        // Errors on the XPC channel no longer indicate we should shut down.
        geckoViewStarted = true;
 -    } else {
 -      NS_WARNING(nsPrintfCString("Unknown XPC message: %s", messageName).get());
 +      return;
-     }
++    }
 +
 +    if (!strcmp(messageName, "process-info")) {
 +      HandleProcessInfoMessage(aEvent);
 +      return;
-+    }
+     }
 +
 +    NS_WARNING(nsPrintfCString("Unknown XPC message: %s", messageName).get());
    });
@@ -160,10 +162,20 @@ index 264320aed775..0cd53a4b53c5 100644
 +  mozilla::widget::ReportJITStatusForChild(aPid, aEnabled, aRuntimeInfo);
 +}
 +
++MOZ_EXPORT __attribute__((used)) void KillContentProcesses() {
++  NS_DispatchToMainThread(
++      NS_NewRunnableFunction("KillContentProcesses", [] {
++        for (auto* cp : mozilla::dom::ContentParent::AllProcesses(
++                 mozilla::dom::ContentParent::eLive)) {
++          cp->KillHard("KillContentProcesses");
++        }
++      }));
++}
++
  static int ChildProcessInitImpl(int aArgc, char** aArgv) {
    auto bootstrap = mozilla::GetBootstrap();
    if (bootstrap.isErr()) {
-@@ -102,6 +213,8 @@ static int ChildProcessInitImpl(int aArgc, char** aArgv) {
+@@ -102,6 +225,8 @@ static int ChildProcessInitImpl(int aArgc, char** aArgv) {
    // done later in common code.
    mozilla::SetGeckoProcessType(aArgv[aArgc - 1]);
  
@@ -172,7 +184,7 @@ index 264320aed775..0cd53a4b53c5 100644
    XREChildData childData;
  
    mozilla::SetGeckoChildID(aArgv[aArgc - 2]);
-@@ -111,12 +224,76 @@ static int ChildProcessInitImpl(int aArgc, char** aArgv) {
+@@ -111,12 +236,76 @@ static int ChildProcessInitImpl(int aArgc, char** aArgv) {
        /* aRandomizeSmall */ !XRE_IsContentProcess());
  #endif
  
@@ -249,7 +261,7 @@ index 264320aed775..0cd53a4b53c5 100644
  void HandleBootstrapMessage(xpc_object_t aEvent) {
    // Set up stdout and stderr if they were provided.
    int fd = xpc_dictionary_dup_fd(aEvent, "stdout");
-@@ -132,6 +309,11 @@ void HandleBootstrapMessage(xpc_object_t aEvent) {
+@@ -132,6 +321,11 @@ void HandleBootstrapMessage(xpc_object_t aEvent) {
      close(fd);
    }
  
@@ -261,7 +273,7 @@ index 264320aed775..0cd53a4b53c5 100644
    // Immediately send a reply with our pid
    auto reply = mozilla::AdoptDarwinObject(xpc_dictionary_create_reply(aEvent));
    xpc_dictionary_set_int64(reply.get(), "pid", getpid());
-@@ -198,6 +380,36 @@ void HandleBootstrapMessage(xpc_object_t aEvent) {
+@@ -198,6 +392,36 @@ void HandleBootstrapMessage(xpc_object_t aEvent) {
    }
    argv[argc] = nullptr;
  
