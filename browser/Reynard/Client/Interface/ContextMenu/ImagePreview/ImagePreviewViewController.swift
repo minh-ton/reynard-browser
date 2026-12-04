@@ -14,16 +14,16 @@ final class ImagePreviewViewController: UIViewController {
     }
     
     private let url: URL
-    private let session: GeckoSession
+    private let sourceTab: Tab
     private var imageLoadTask: Task<Void, Never>?
     
     private let imageView = UIImageView()
     
     // MARK: - Lifecycle
     
-    init(url: URL, session: GeckoSession) {
+    init(url: URL, tab: Tab) {
         self.url = url
-        self.session = session
+        self.sourceTab = tab
         super.init(nibName: nil, bundle: nil)
     }
     
@@ -74,8 +74,8 @@ final class ImagePreviewViewController: UIViewController {
     
     private func loadImage() {
         imageView.image = nil
-        imageLoadTask = Task { [weak self, url, session] in
-            guard let image = await ImagePreviewLoader.image(from: url, in: session),
+        imageLoadTask = Task { [weak self, url, sourceTab] in
+            guard let image = await ImagePreviewLoader.image(from: url, in: sourceTab),
                   !Task.isCancelled else {
                 return
             }

@@ -224,10 +224,10 @@ extension ContextMenuCoordinator: UIContextMenuInteractionDelegate {
         : .newTab
         
         if case let .image(url, _) = context.target,
-           let session = tabManager.selectedTab?.session,
+           let tab = tabManager.selectedTab,
            let imageConfiguration = ImagePreviewMenu.configuration(
             for: context,
-            session: session,
+            tab: tab,
             showsPreview: context.allowsPreview && Prefs.BrowsingSettings.showImagePreviews,
             isPrivate: tabManager.selectedTab?.isPrivate ?? false,
             sourceView: contentView,

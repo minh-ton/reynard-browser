@@ -1,5 +1,5 @@
 diff --git a/mobile/shared/modules/geckoview/GeckoViewContent.sys.mjs b/mobile/shared/modules/geckoview/GeckoViewContent.sys.mjs
-index 635806ea1724..7f06d28942d7 100644
+index 635806ea1724..c3886e80bcc2 100644
 --- a/mobile/shared/modules/geckoview/GeckoViewContent.sys.mjs
 +++ b/mobile/shared/modules/geckoview/GeckoViewContent.sys.mjs
 @@ -3,6 +3,7 @@
@@ -10,7 +10,7 @@ index 635806ea1724..7f06d28942d7 100644
  
  export class GeckoViewContent extends GeckoViewModule {
    onInit() {
-@@ -26,6 +27,12 @@ export class GeckoViewContent extends GeckoViewModule {
+@@ -26,6 +27,11 @@ export class GeckoViewContent extends GeckoViewModule {
        "GeckoView:GetWebCompatInfo",
        "GeckoView:SendGleanBrokenSiteReport",
        "GeckoView:SendMoreWebCompatInfo",
@@ -19,11 +19,10 @@ index 635806ea1724..7f06d28942d7 100644
 +      "GeckoView:Autofill:FillOneTimeCode",
 +      "GeckoView:Autofill:FillCredentials",
 +      "GeckoView:GetFocusedInputMetrics",
-+      "GeckoView:FetchImage",
      ]);
    }
  
-@@ -173,6 +180,22 @@ export class GeckoViewContent extends GeckoViewModule {
+@@ -173,6 +179,19 @@ export class GeckoViewContent extends GeckoViewModule {
    onEvent(aEvent, aData, aCallback) {
      debug`onEvent: event=${aEvent}, data=${aData}`;
  
@@ -38,15 +37,12 @@ index 635806ea1724..7f06d28942d7 100644
 +      case "GeckoView:GetFocusedInputMetrics":
 +        this._getFocusedInputMetrics(aCallback);
 +        return;
-+      case "GeckoView:FetchImage":
-+        this._fetchImage(aData, aCallback);
-+        return;
 +    }
 +
      switch (aEvent) {
        case "GeckoViewContent:ExitFullScreen":
          this.browser.ownerDocument.exitFullscreen();
-@@ -491,6 +514,62 @@ export class GeckoViewContent extends GeckoViewModule {
+@@ -491,6 +510,54 @@ export class GeckoViewContent extends GeckoViewModule {
      aCallback.onSuccess(await this.actor.containsFormData());
    }
  
@@ -95,14 +91,6 @@ index 635806ea1724..7f06d28942d7 100644
 +      aCallback.onSuccess(actor ? await actor.sendQuery("GetFocusedInputMetrics") : null);
 +    } catch (error) {
 +      aCallback.onError(`Cannot get focused input metrics, error: ${error}`);
-+    }
-+  }
-+
-+  async _fetchImage(aData, aCallback) {
-+    try {
-+      aCallback.onSuccess(await this.actor.sendQuery("FetchImage", aData));
-+    } catch (error) {
-+      aCallback.onError(`Cannot fetch image: ${error}`);
 +    }
 +  }
 +

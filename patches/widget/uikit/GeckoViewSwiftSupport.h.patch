@@ -1,8 +1,8 @@
 diff --git a/widget/uikit/GeckoViewSwiftSupport.h b/widget/uikit/GeckoViewSwiftSupport.h
-index d91f21ba1ab2..990b42781a49 100644
+index d91f21ba1ab2..e13d28d14c8e 100644
 --- a/widget/uikit/GeckoViewSwiftSupport.h
 +++ b/widget/uikit/GeckoViewSwiftSupport.h
-@@ -23,11 +23,77 @@
+@@ -23,11 +23,99 @@
  #import <UIKit/UIKit.h>
  #import <xpc/xpc.h>
  
@@ -37,6 +37,24 @@ index d91f21ba1ab2..990b42781a49 100644
 +  GeckoOrientationLockResultSuccess,
 +  GeckoOrientationLockResultRejected,
 +  GeckoOrientationLockResultNotSupported,
++};
++
++typedef NS_OPTIONS(NSUInteger, GeckoFetchFlags) {
++  GeckoFetchFlagsNone = 0,
++  GeckoFetchFlagsAnonymous = 1 << 0,
++  GeckoFetchFlagsNoRedirects = 1 << 1,
++  GeckoFetchFlagsPrivate = 1 << 3,
++  GeckoFetchFlagsStreamFailureTest = 1 << 10,
++  GeckoFetchFlagsOhttp = 1 << 11,
++};
++
++typedef NS_ENUM(NSInteger, GeckoCacheMode) {
++  GeckoCacheModeDefault = 1,
++  GeckoCacheModeNoStore = 2,
++  GeckoCacheModeReload = 3,
++  GeckoCacheModeNoCache = 4,
++  GeckoCacheModeForceCache = 5,
++  GeckoCacheModeOnlyIfCached = 6,
 +};
 +
 +@protocol GeckoViewInteractionDelegate <NSObject>
@@ -77,10 +95,14 @@ index d91f21ba1ab2..990b42781a49 100644
 +@optional
 +- (void)childProcessDidStartWithPID:(int32_t)pid
 +                        processType:(NSString*)processType;
++@end
++
++@protocol GeckoInputStream <NSObject>
++@property(nonatomic) NSTimeInterval readTimeout;
  @end
  
  @protocol GeckoProcessExtension <NSObject>
-@@ -35,38 +101,80 @@
+@@ -35,38 +123,91 @@
  @end
  
  @protocol EventCallback <NSObject>
@@ -165,6 +187,17 @@ index d91f21ba1ab2..990b42781a49 100644
 +    NSString* _Nullable aId, id<SwiftEventDispatcher> aDispatcher,
      NSDictionary* aInitData, bool aPrivateMode);
  
++MOZ_EXPORT void GeckoViewFetch(
++    NSDictionary* aRequest, GeckoFetchFlags aFlags,
++    void (^aCompletion)(NSDictionary* _Nullable response,
++                        NSDictionary* _Nullable error));
++
++MOZ_EXPORT void GeckoViewResolve(
++    NSString* aHost,
++    void (^aCompletion)(NSArray<NSData*>* _Nullable addresses));
++
++MOZ_EXPORT void GeckoViewSpeculativeConnect(NSString* aUri);
++
  MOZ_END_EXTERN_C
  
 +NS_ASSUME_NONNULL_END

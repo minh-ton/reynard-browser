@@ -6,8 +6,9 @@
 //
 
 import Foundation
+import Security
 
-public struct WebRequestError: Equatable {
+public struct WebRequestError: Error, Equatable {
     public enum Kind: String {
         case unknown
         case securitySSL
@@ -44,6 +45,7 @@ public struct WebRequestError: Equatable {
     
     public var kind: Kind
     public let uri: String?
+    public let certificate: SecCertificate?
     private let pageID: String
     
     public var pageURI: String {
@@ -57,9 +59,10 @@ public struct WebRequestError: Equatable {
         return "data:text/html,#\(query)"
     }
     
-    public init(kind: Kind, uri: String?) {
+    public init(kind: Kind, uri: String?, certificate: SecCertificate? = nil) {
         self.kind = kind
         self.uri = uri
+        self.certificate = certificate
         pageID = UUID().uuidString
     }
     
@@ -67,7 +70,8 @@ public struct WebRequestError: Equatable {
         let code = UInt32(truncatingIfNeeded: PayloadValue.int(message?["error"] ?? nil) ?? 0)
         let errorClass = PayloadValue.int(message?["errorClass"] ?? nil) ?? 0
         let name = WebRequestErrorBridge.loadErrorName(forCode: code, errorClass: errorClass)
-        self.init(kind: Kind(rawValue: name) ?? .unknown, uri: message?["uri"] as? String)
+        let certificate = (message?["certificate"] as? Data).flatMap { SecCertificateCreateWithData(nil, $0 as CFData) }
+        self.init(kind: Kind(rawValue: name) ?? .unknown, uri: message?["uri"] as? String, certificate: certificate)
     }
     
     init?(pageURI: String) {
@@ -82,6 +86,7 @@ public struct WebRequestError: Equatable {
         
         self.kind = kind
         uri = items.first(where: { $0.name == "uri" })?.value
+        certificate = nil
         self.pageID = pageID
     }
 }

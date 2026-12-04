@@ -1,16 +1,8 @@
 diff --git a/mobile/shared/actors/GeckoViewContentChild.sys.mjs b/mobile/shared/actors/GeckoViewContentChild.sys.mjs
-index 9ca6e15bed3e..8f2cc35ead7f 100644
+index 9ca6e15bed3e..7fbd777e2d62 100644
 --- a/mobile/shared/actors/GeckoViewContentChild.sys.mjs
 +++ b/mobile/shared/actors/GeckoViewContentChild.sys.mjs
-@@ -21,6 +21,7 @@ const SCREEN_ORIENTATION_LANDSCAPE = 1;
- const lazy = {};
- 
- ChromeUtils.defineESModuleGetters(lazy, {
-+  NetUtil: "resource://gre/modules/NetUtil.sys.mjs",
-   PrivacyFilter: "resource://gre/modules/sessionstore/PrivacyFilter.sys.mjs",
- });
- 
-@@ -67,6 +68,37 @@ export class GeckoViewContentChild extends GeckoViewActorChild {
+@@ -67,6 +67,37 @@ export class GeckoViewContentChild extends GeckoViewActorChild {
      return windowUtils.SCROLL_MODE_SMOOTH;
    }
  
@@ -48,7 +40,7 @@ index 9ca6e15bed3e..8f2cc35ead7f 100644
    orientation() {
      const currentOrientationType = this.contentWindow?.screen.orientation.type;
      if (!currentOrientationType) {
-@@ -84,6 +116,14 @@ export class GeckoViewContentChild extends GeckoViewActorChild {
+@@ -84,6 +115,12 @@ export class GeckoViewContentChild extends GeckoViewActorChild {
      const { name } = message;
      debug`receiveMessage: ${name}`;
  
@@ -56,14 +48,12 @@ index 9ca6e15bed3e..8f2cc35ead7f 100644
 +    switch (name) {
 +      case "GetFocusedInputMetrics":
 +        return this.getFocusedInputMetrics();
-+      case "FetchImage":
-+        return this.fetchImage(message.data.url);
 +    }
 +
      switch (name) {
        case "GeckoView:DOMFullscreenEntered": {
          const windowUtils = this.contentWindow?.windowUtils;
-@@ -199,6 +239,128 @@ export class GeckoViewContentChild extends GeckoViewActorChild {
+@@ -199,6 +236,82 @@ export class GeckoViewContentChild extends GeckoViewActorChild {
      return false;
    }
  
@@ -141,52 +131,6 @@ index 9ca6e15bed3e..8f2cc35ead7f 100644
 +    }
 +
 +    return metrics;
-+  }
-+
-+  fetchImage(url) {
-+    const channel = lazy.NetUtil.newChannel({
-+      uri: url,
-+      loadingNode: this.document,
-+      securityFlags:
-+        Ci.nsILoadInfo.SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
-+      contentPolicyType: Ci.nsIContentPolicy.TYPE_IMAGE,
-+    });
-+
-+    if (channel instanceof Ci.nsIHttpChannel) {
-+      const referrer = Cc["@mozilla.org/referrer-info;1"].createInstance(
-+        Ci.nsIReferrerInfo
-+      );
-+      referrer.initWithDocument(this.document);
-+      channel.referrerInfo = referrer;
-+    }
-+
-+    return new Promise((resolve, reject) => {
-+      lazy.NetUtil.asyncFetch(channel, (stream, status, request) => {
-+        try {
-+          if (!Components.isSuccessCode(status)) {
-+            throw new Error(`Image request failed: ${status}`);
-+          }
-+          if (
-+            request instanceof Ci.nsIHttpChannel &&
-+            !request.requestSucceeded
-+          ) {
-+            throw new Error(
-+              `Image request returned HTTP ${request.responseStatus}`
-+            );
-+          }
-+
-+          const reader = Cc[
-+            "@mozilla.org/binaryinputstream;1"
-+          ].createInstance(Ci.nsIBinaryInputStream);
-+          reader.setInputStream(stream);
-+          resolve(btoa(reader.readBytes(reader.available())));
-+        } catch (error) {
-+          reject(error);
-+        } finally {
-+          stream.close();
-+        }
-+      });
-+    });
 +  }
 +
    // eslint-disable-next-line complexity

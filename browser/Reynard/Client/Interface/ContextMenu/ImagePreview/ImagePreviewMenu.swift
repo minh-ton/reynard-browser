@@ -11,7 +11,7 @@ import UIKit
 struct ImagePreviewMenu {
     static func configuration(
         for context: ContextMenuContext,
-        session: GeckoSession,
+        tab: Tab,
         showsPreview: Bool,
         isPrivate: Bool,
         sourceView: UIView,
@@ -25,7 +25,7 @@ struct ImagePreviewMenu {
         }
         
         let previewProvider: UIContextMenuContentPreviewProvider? = showsPreview ? {
-            ImagePreviewViewController(url: url, session: session)
+            ImagePreviewViewController(url: url, tab: tab)
         } : nil
         
         return UIContextMenuConfiguration(identifier: UUID().uuidString as NSString, previewProvider: previewProvider) { _ in
@@ -54,7 +54,7 @@ struct ImagePreviewMenu {
                         openImageInNewTab()
                     },
                     UIAction(title: NSLocalizedString("Share Image", comment: ""), image: UIImage(named: "reynard.square.and.arrow.up")) { _ in
-                        loadImage(from: url, in: session) { image in
+                        loadImage(from: url, in: tab) { image in
                             shareImage(
                                 image,
                                 sourceView,
@@ -63,12 +63,12 @@ struct ImagePreviewMenu {
                         }
                     },
                     UIAction(title: NSLocalizedString("Save to Photos", comment: ""), image: UIImage(named: "reynard.square.and.arrow.down")) { _ in
-                        loadImage(from: url, in: session) { image in
+                        loadImage(from: url, in: tab) { image in
                             UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)
                         }
                     },
                     UIAction(title: NSLocalizedString("Copy Image", comment: ""), image: UIImage(named: "reynard.document.on.document")) { _ in
-                        loadImage(from: url, in: session) { image in
+                        loadImage(from: url, in: tab) { image in
                             UIPasteboard.general.image = image
                         }
                     },
@@ -82,9 +82,9 @@ struct ImagePreviewMenu {
         }
     }
     
-    private static func loadImage(from url: URL, in session: GeckoSession, completion: @escaping @MainActor (UIImage) -> Void) {
+    private static func loadImage(from url: URL, in tab: Tab, completion: @escaping @MainActor (UIImage) -> Void) {
         Task {
-            guard let image = await ImagePreviewLoader.image(from: url, in: session),
+            guard let image = await ImagePreviewLoader.image(from: url, in: tab),
                   let cgImage = image.cgImage else {
                 return
             }
