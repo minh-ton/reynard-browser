@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/UIKitCompositorWidget.cpp b/widget/uikit/UIKitCompositorWidget.cpp
 new file mode 100644
-index 000000000000..aa55fd3ae451
+index 000000000000..319205546948
 --- /dev/null
 +++ b/widget/uikit/UIKitCompositorWidget.cpp
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,129 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -17,7 +17,8 @@ index 000000000000..aa55fd3ae451
 +
 +#include "ipc/nsGUIEventIPC.h"
 +#include "mozilla/layers/NativeLayer.h"
-+#include "mozilla/layers/NativeLayerRootRemoteMacChild.h"
++#include "mozilla/layers/NativeLayerCA.h"
++#include "mozilla/layers/NativeLayerRemoteChild.h"
 +#include "mozilla/webrender/RenderCompositor.h"
 +#include "mozilla/webrender/RenderThread.h"
 +#include "mozilla/webrender/RendererOGL.h"
@@ -39,6 +40,7 @@ index 000000000000..aa55fd3ae451
 +  CocoaCompositorWidgetInitData cocoaInitData(
 +      std::move((aInitData).get_CocoaCompositorWidgetInitData()));
 +  mClientSize = cocoaInitData.clientSize();
++  mBackingScale = cocoaInitData.backingScale();
 +  mChildEndpoint = std::move(cocoaInitData.childEndpoint());
 +}
 +
@@ -65,9 +67,12 @@ index 000000000000..aa55fd3ae451
 +  MOZ_ASSERT(!NS_IsMainThread());
 +  MOZ_ASSERT(XRE_IsGPUProcess());
 +
-+  auto root = MakeRefPtr<layers::NativeLayerRootRemoteMacChild>();
-+  auto remoteChild = root->GetRemoteChild();
-+  MOZ_ALWAYS_TRUE(mChildEndpoint.Bind(remoteChild));
++  uint32_t contextId;
++  RefPtr root = layers::NativeLayerRootCA::CreateForRemoteContext(mBackingScale,
++                                                                  contextId);
++  auto actor = MakeRefPtr<layers::NativeLayerRemoteChild>();
++  MOZ_ALWAYS_TRUE(mChildEndpoint.Bind(actor));
++  actor->HostRoot(root, contextId);
 +  mNativeLayerRoot = std::move(root);
 +}
 +
@@ -108,7 +113,7 @@ index 000000000000..aa55fd3ae451
 +      return;
 +    }
 +
-+    root->SetOnscreenCommitData(std::move(mData));
++    root->SetOnscreenCommitData(std::move(mData), nullptr);
 +  }
 +
 + private:

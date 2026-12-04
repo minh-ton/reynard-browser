@@ -1,8 +1,8 @@
 diff --git a/gfx/layers/NativeLayerRemoteChild.h b/gfx/layers/NativeLayerRemoteChild.h
-index eca4b52c8ca6..d1b2b659abe3 100644
+index eca4b52c8ca6..dd3a2c7da501 100644
 --- a/gfx/layers/NativeLayerRemoteChild.h
 +++ b/gfx/layers/NativeLayerRemoteChild.h
-@@ -6,15 +6,24 @@
+@@ -6,15 +6,36 @@
  #define mozilla_layers_NativeLayerRemoteChild_h
  
  #include "mozilla/layers/PNativeLayerRemoteChild.h"
@@ -11,6 +11,8 @@ index eca4b52c8ca6..d1b2b659abe3 100644
  namespace mozilla {
  namespace layers {
  
++class NativeLayerRootCA;
++
  class NativeLayerRemoteChild : public PNativeLayerRemoteChild {
 -  NS_INLINE_DECL_THREADSAFE_REFCOUNTING(NativeLayerRemoteChild);
 +  NS_INLINE_DECL_THREADSAFE_REFCOUNTING(NativeLayerRemoteChild, override);
@@ -18,13 +20,24 @@ index eca4b52c8ca6..d1b2b659abe3 100644
 +  mozilla::ipc::IPCResult RecvStartVideoFrames(const base::ProcessId& aPid,
 +                                               const uint64_t& aHandle);
 +  mozilla::ipc::IPCResult RecvStopVideoFrames();
++  mozilla::ipc::IPCResult RecvSetHostedWindowIsFullscreen(bool aFullscreen);
++  mozilla::ipc::IPCResult RecvSnapshot(const IntSize& aSize,
++                                       SnapshotResolver&& aResolve);
++
++#ifdef MOZ_WIDGET_UIKIT
++  void HostRoot(NativeLayerRootCA* aRoot, uint32_t aContextId);
++#endif
  
   protected:
-   ~NativeLayerRemoteChild() = default;
+-  ~NativeLayerRemoteChild() = default;
++  ~NativeLayerRemoteChild();
 +
 +  void ActorDestroy(ActorDestroyReason aWhy) override;
 +
 +  nsCOMPtr<nsITimer> mVideoFrameTimer;
++#ifdef MOZ_WIDGET_UIKIT
++  RefPtr<NativeLayerRootCA> mHostedRoot;
++#endif
  };
  
  }  // namespace layers

@@ -1,13 +1,14 @@
 diff --git a/gfx/layers/NativeLayerRootRemoteMacChild.h b/gfx/layers/NativeLayerRootRemoteMacChild.h
-index 8859d3c05f1e..4fde4d85570f 100644
+index 8859d3c05f1e..534b328e2886 100644
 --- a/gfx/layers/NativeLayerRootRemoteMacChild.h
 +++ b/gfx/layers/NativeLayerRootRemoteMacChild.h
-@@ -43,6 +43,10 @@ class NativeLayerRootRemoteMacChild final : public NativeLayerRoot {
+@@ -43,6 +43,11 @@ class NativeLayerRootRemoteMacChild final : public NativeLayerRoot {
    // commands message.
    void WaitUntilCommitToScreenHasBeenProcessed() override;
  
 +#ifdef MOZ_WIDGET_UIKIT
-+  void SetOnscreenCommitData(mozilla::ipc::ByteBuf&& aData) override;
++  void SetOnscreenCommitData(mozilla::ipc::ByteBuf&& aData,
++                             UniqueMachSendRight&& aFence) override;
 +#endif
 +
    RefPtr<NativeLayerRemoteChild> GetRemoteChild() { return mRemoteChild; }

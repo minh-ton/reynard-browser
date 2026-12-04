@@ -1,17 +1,19 @@
 diff --git a/gfx/layers/NativeLayerRootRemoteMacParent.h b/gfx/layers/NativeLayerRootRemoteMacParent.h
-index 484a45d00f59..ef280fe351c2 100644
+index 484a45d00f59..f5ab325dd6a2 100644
 --- a/gfx/layers/NativeLayerRootRemoteMacParent.h
 +++ b/gfx/layers/NativeLayerRootRemoteMacParent.h
-@@ -23,6 +23,8 @@ class NativeLayerRootRemoteMacParent final : public NativeLayerRemoteParent {
+@@ -23,6 +23,10 @@ class NativeLayerRootRemoteMacParent final : public NativeLayerRemoteParent {
    explicit NativeLayerRootRemoteMacParent(
        RefPtr<NativeLayerRootCA> aRealNativeLayerRoot);
  
 +  void Shutdown();
 +
++  mozilla::ipc::IPCResult RecvHostedContext(uint32_t aContextId) override;
++
    mozilla::ipc::IPCResult RecvCommitNativeLayerCommands(
        nsTArray<NativeLayerCommand>&& aCommands) override;
  
-@@ -31,6 +33,15 @@ class NativeLayerRootRemoteMacParent final : public NativeLayerRemoteParent {
+@@ -31,6 +35,15 @@ class NativeLayerRootRemoteMacParent final : public NativeLayerRemoteParent {
  
    mozilla::ipc::IPCResult RecvFlush() override;
  
@@ -27,7 +29,7 @@ index 484a45d00f59..ef280fe351c2 100644
   protected:
    ~NativeLayerRootRemoteMacParent() = default;
  
-@@ -50,6 +61,9 @@ class NativeLayerRootRemoteMacParent final : public NativeLayerRemoteParent {
+@@ -50,6 +63,9 @@ class NativeLayerRootRemoteMacParent final : public NativeLayerRemoteParent {
    RefPtr<NativeLayerRootCA> mRealNativeLayerRoot;
    UniquePtr<NativeLayerRootSnapshotter> mSnapshotter;
    nsTHashMap<uint64_t, RefPtr<NativeLayer>> mKnownLayers;

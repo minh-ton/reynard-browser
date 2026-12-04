@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/ipc/PNativeLayerRemote.ipdl b/gfx/layers/ipc/PNativeLayerRemote.ipdl
-index 79f9c40903a2..2729d48800a2 100644
+index 79f9c40903a2..7463108df19e 100644
 --- a/gfx/layers/ipc/PNativeLayerRemote.ipdl
 +++ b/gfx/layers/ipc/PNativeLayerRemote.ipdl
 @@ -3,6 +3,7 @@
@@ -10,15 +10,17 @@ index 79f9c40903a2..2729d48800a2 100644
  
  using struct mozilla::gfx::DeviceColor from "mozilla/gfx/2D.h";
  using mozilla::gfx::SamplingFilter from "mozilla/gfx/2D.h";
-@@ -11,6 +12,7 @@ using mozilla::gfx::IntRect from "mozilla/gfx/Point.h";
+@@ -11,7 +12,9 @@ using mozilla::gfx::IntRect from "mozilla/gfx/Point.h";
  using mozilla::gfx::RoundedRect from "mozilla/gfx/Point.h";
  using mozilla::gfx::IntSize from "mozilla/gfx/Point.h";
  using mozilla::gfx::Matrix4x4 from "mozilla/gfx/Matrix.h";
 +using base::ProcessId from "base/process.h";
  [MoveOnly] using mozilla::layers::IOSurfacePort from "mozilla/layers/IOSurfacePort.h";
++[MoveOnly] using mozilla::UniqueMachSendRight from "mozilla/UniquePtrExtensions.h";
  
  namespace mozilla {
-@@ -24,6 +26,7 @@ union NativeLayerCommand {
+ namespace layers {
+@@ -24,6 +27,7 @@ union NativeLayerCommand {
    CommandSetLayers;
    CommandLayerInfo;
    CommandChangedSurface;
@@ -26,18 +28,27 @@ index 79f9c40903a2..2729d48800a2 100644
  };
  
  union SurfaceTransfer {
-@@ -77,6 +80,10 @@ struct CommandChangedSurface {
+@@ -77,6 +81,11 @@ struct CommandChangedSurface {
    IntSize Size;
  };
  
 +struct CommandOnscreenCommitData {
 +  ByteBuf Data;
++  UniqueMachSendRight Fence;
 +};
 +
  // This protocol allows a NativeLayerRoot implementation on the GPU
  // to send layer commands to the parent process. It also allows the
  // GPU to request readback, which the parent will send as a Shmem.
-@@ -92,6 +99,17 @@ parent:
+@@ -84,6 +93,7 @@ struct CommandChangedSurface {
+ sync protocol PNativeLayerRemote
+ {
+ parent:
++  async HostedContext(uint32_t contextId);
+   async CommitNativeLayerCommands(NativeLayerCommand[] commands);
+   sync RequestReadback(IntSize size) returns (Shmem pixels);
+ 
+@@ -92,6 +102,19 @@ parent:
    // Used for synchronous widget-initiated paints, most importantly
    // during window resize or when a new window is opened.
    sync Flush();
@@ -46,6 +57,8 @@ index 79f9c40903a2..2729d48800a2 100644
 +  async VideoFrame(IOSurfacePort surface);
 +
 +child:
++  async SetHostedWindowIsFullscreen(bool fullscreen);
++  async Snapshot(IntSize size) returns (IOSurfacePort? surface);
 +  // Sends the frames of a video to the parent for the iOS native video
 +  // player, also while the page doesn't show the video. handle finds the
 +  // video's frames among those the content process pid sends to the

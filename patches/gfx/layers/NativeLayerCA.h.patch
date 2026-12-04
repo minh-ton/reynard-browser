@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/NativeLayerCA.h b/gfx/layers/NativeLayerCA.h
-index c7156fca6e5e..5fd1f3602b3c 100644
+index c7156fca6e5e..000c48666165 100644
 --- a/gfx/layers/NativeLayerCA.h
 +++ b/gfx/layers/NativeLayerCA.h
 @@ -10,6 +10,11 @@
@@ -14,18 +14,36 @@ index c7156fca6e5e..5fd1f3602b3c 100644
  #include "mozilla/Mutex.h"
  #include "mozilla/TimeStamp.h"
  
-@@ -143,6 +148,19 @@ class NativeLayerRootCA final : public NativeLayerRoot {
+@@ -24,9 +29,13 @@
+ #ifdef __OBJC__
+ @class CALayer;
+ @class CARenderer;
++@class CAContext;
++@class CALayerHost;
+ #else
+ typedef void CALayer;
+ typedef void CARenderer;
++typedef void CAContext;
++typedef void CALayerHost;
+ #endif
+ 
+ namespace mozilla {
+@@ -143,6 +152,23 @@ class NativeLayerRootCA final : public NativeLayerRoot {
  
    bool AreOffMainThreadCommitsSuspended();
  
 +#ifdef MOZ_WIDGET_UIKIT
-+  void SetOnscreenCommitData(mozilla::ipc::ByteBuf&& aData) override;
++  static already_AddRefed<NativeLayerRootCA> CreateForRemoteContext(
++      float aBackingScale, uint32_t& aContextId);
++  CFTypeRefPtr<IOSurfaceRef> Snapshot(const gfx::IntSize& aSize);
++  void SetRemoteContextId(uint32_t aContextId);
++
++  void SetOnscreenCommitData(mozilla::ipc::ByteBuf&& aData,
++                             UniqueMachSendRight&& aFence) override;
 +
 +  void SetOnscreenCommitCallback(
-+      std::function<void(mozilla::ipc::ByteBuf&&)> aCallback);
-+
-+  // Schedule a main-thread commit when onscreen commit data is pending.
-+  void SetMainThreadCommitCallback(std::function<void()> aCallback);
++      std::function<void(mozilla::ipc::ByteBuf&&, UniqueMachSendRight&&)>
++          aCallback);
 +
 +  // Prevent onscreen commits from applying an incomplete remote update batch.
 +  Mutex& LayerUpdateMutex() { return mLayerUpdateMutex; }
@@ -34,7 +52,7 @@ index c7156fca6e5e..5fd1f3602b3c 100644
    void DumpLayerTreeToFile(const char* aPath,
                             const MutexAutoLock& aProofOfLock);
  
-@@ -157,6 +175,12 @@ class NativeLayerRootCA final : public NativeLayerRoot {
+@@ -157,6 +183,12 @@ class NativeLayerRootCA final : public NativeLayerRoot {
    void SetLayers(const nsTArray<RefPtr<NativeLayer>>& aLayers) override;
    UniquePtr<NativeLayerRootSnapshotter> CreateSnapshotter() override;
  
@@ -47,35 +65,39 @@ index c7156fca6e5e..5fd1f3602b3c 100644
    void SetBackingScale(float aBackingScale);
    float BackingScale();
  
-@@ -214,7 +238,12 @@ class NativeLayerRootCA final : public NativeLayerRoot {
+@@ -214,7 +246,13 @@ class NativeLayerRootCA final : public NativeLayerRoot {
      RefPtr<NativeLayerRootCA> mLayerRoot;
    };
  
 -  Mutex mMutex MOZ_UNANNOTATED;              // protects all other fields
 +#ifdef MOZ_WIDGET_UIKIT
 +  Mutex mLayerUpdateMutex{"NativeLayerRootCA::mLayerUpdateMutex"};
-+  std::function<void(mozilla::ipc::ByteBuf&&)> mOnscreenCommitCallback;
++  std::function<void(mozilla::ipc::ByteBuf&&, UniqueMachSendRight&&)>
++      mOnscreenCommitCallback;
 +#endif
 +
 +  Mutex mMutex MOZ_UNANNOTATED;              // protects the fields below
    CALayer* mOnscreenRootCALayer = nullptr;   // strong
    CALayer* mOffscreenRootCALayer = nullptr;  // strong
    NativeLayerRootSnapshotterCA* mWeakSnapshotter = nullptr;
-@@ -234,6 +263,13 @@ class NativeLayerRootCA final : public NativeLayerRoot {
+@@ -234,6 +272,16 @@ class NativeLayerRootCA final : public NativeLayerRoot {
    // opportunity.
    bool mCommitPending = false;
  
 +#ifdef MOZ_WIDGET_UIKIT
-+  std::function<void()> mMainThreadCommitCallback;
++  CAContext* mHostedContext = nullptr;        // strong
++  CALayerHost* mRemoteContextHost = nullptr;  // strong
++  uint32_t mRemoteContextId = 0;
 +  bool mMainThreadCommitScheduled = false;
 +  Maybe<mozilla::ipc::ByteBuf> mOnscreenCommitData;
++  UniqueMachSendRight mOnscreenCommitFence;
 +  nsTArray<RefPtr<NativeLayerCA>> mLayersRetainedUntilNextScreenCommit;
 +#endif
 +
    // Updated by the layer's view's window to match the fullscreen state
    // of that window.
    bool mWindowIsFullscreen = false;
-@@ -443,6 +479,10 @@ class NativeLayerCA : public NativeLayer {
+@@ -443,6 +491,10 @@ class NativeLayerCA : public NativeLayer {
    bool ApplyChanges(WhichRepresentation aRepresentation, UpdateType aUpdate,
                      bool* aMustRebuild);
  

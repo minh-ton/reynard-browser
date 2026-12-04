@@ -1,8 +1,8 @@
 diff --git a/gfx/layers/NativeLayerRootRemoteMacParent.mm b/gfx/layers/NativeLayerRootRemoteMacParent.mm
-index 7a4614038e1d..31992358c506 100644
+index 7a4614038e1d..1b557855289d 100644
 --- a/gfx/layers/NativeLayerRootRemoteMacParent.mm
 +++ b/gfx/layers/NativeLayerRootRemoteMacParent.mm
-@@ -15,9 +15,34 @@
+@@ -15,9 +15,49 @@
    MOZ_ASSERT(mRealNativeLayerRoot);
  }
  
@@ -11,6 +11,10 @@ index 7a4614038e1d..31992358c506 100644
 +  // UIKit view backing it is torn down.
 +  if (mRealNativeLayerRoot) {
 +    mRealNativeLayerRoot->SetLayers({});
++#ifdef MOZ_WIDGET_UIKIT
++    mRealNativeLayerRoot->SetRemoteContextId(0);
++    mRealNativeLayerRoot->CommitToScreen();
++#endif
 +  }
 +
 +#ifdef MOZ_WIDGET_UIKIT
@@ -20,6 +24,17 @@ index 7a4614038e1d..31992358c506 100644
 +  mSnapshotter = nullptr;
 +  mKnownLayers.Clear();
 +  mRealNativeLayerRoot = nullptr;
++}
++
++mozilla::ipc::IPCResult NativeLayerRootRemoteMacParent::RecvHostedContext(
++    uint32_t aContextId) {
++#ifdef MOZ_WIDGET_UIKIT
++  if (mRealNativeLayerRoot) {
++    mRealNativeLayerRoot->SetRemoteContextId(aContextId);
++    mRealNativeLayerRoot->CommitToScreen();
++  }
++#endif
++  return IPC_OK();
 +}
 +
  mozilla::ipc::IPCResult
@@ -37,7 +52,7 @@ index 7a4614038e1d..31992358c506 100644
    for (auto& command : aCommands) {
      switch (command.type()) {
        case NativeLayerCommand::TCommandCreateLayer: {
-@@ -77,6 +102,15 @@
+@@ -77,6 +117,15 @@
          break;
        }
  
@@ -45,7 +60,7 @@ index 7a4614038e1d..31992358c506 100644
 +#ifdef MOZ_WIDGET_UIKIT
 +        auto& commitData = command.get_CommandOnscreenCommitData();
 +        mRealNativeLayerRoot->SetOnscreenCommitData(
-+            std::move(commitData.Data()));
++            std::move(commitData.Data()), std::move(commitData.Fence()));
 +#endif
 +        break;
 +      }
@@ -53,7 +68,7 @@ index 7a4614038e1d..31992358c506 100644
        default: {
          gfxWarning() << "Unknown NativeLayerCommand.";
          break;
-@@ -84,6 +118,9 @@
+@@ -84,6 +133,9 @@
      }
    }
  
@@ -63,7 +78,7 @@ index 7a4614038e1d..31992358c506 100644
    mRealNativeLayerRoot->CommitToScreen();
  
    return IPC_OK();
-@@ -91,6 +128,10 @@
+@@ -91,6 +143,10 @@
  
  mozilla::ipc::IPCResult NativeLayerRootRemoteMacParent::RecvRequestReadback(
      IntSize aSize, Shmem* const aPixels) {
@@ -74,7 +89,7 @@ index 7a4614038e1d..31992358c506 100644
    if (!xpc::IsInAutomation()) {
      return IPC_FAIL(this, "Should only be called from automation.");
    }
-@@ -132,6 +173,35 @@
+@@ -132,6 +188,35 @@
    return IPC_OK();
  }
  
@@ -110,7 +125,7 @@ index 7a4614038e1d..31992358c506 100644
  void NativeLayerRootRemoteMacParent::HandleCreateLayer(uint64_t aID,
                                                         IntSize aSize,
                                                         bool aOpaque) {
-@@ -154,6 +224,11 @@
+@@ -154,6 +239,11 @@
  }
  
  void NativeLayerRootRemoteMacParent::HandleLayerDestroyed(uint64_t aID) {

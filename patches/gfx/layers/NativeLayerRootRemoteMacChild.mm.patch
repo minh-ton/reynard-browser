@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/NativeLayerRootRemoteMacChild.mm b/gfx/layers/NativeLayerRootRemoteMacChild.mm
-index 2f0a0497ab13..fbbe83c6d1ac 100644
+index 2f0a0497ab13..9c5e4f43c602 100644
 --- a/gfx/layers/NativeLayerRootRemoteMacChild.mm
 +++ b/gfx/layers/NativeLayerRootRemoteMacChild.mm
 @@ -3,8 +3,13 @@
@@ -16,21 +16,22 @@ index 2f0a0497ab13..fbbe83c6d1ac 100644
  
  namespace mozilla {
  namespace layers {
-@@ -151,6 +156,13 @@
+@@ -151,6 +156,14 @@
    mRemoteChild->SendFlush();
  }
  
 +#ifdef MOZ_WIDGET_UIKIT
 +void NativeLayerRootRemoteMacChild::SetOnscreenCommitData(
-+    mozilla::ipc::ByteBuf&& aData) {
-+  mCommandQueue->AppendCommand(CommandOnscreenCommitData(std::move(aData)));
++    mozilla::ipc::ByteBuf&& aData, UniqueMachSendRight&& aFence) {
++  mCommandQueue->AppendCommand(
++      CommandOnscreenCommitData(std::move(aData), std::move(aFence)));
 +}
 +#endif
 +
  void NativeLayerRootRemoteMacChild::CommitForSnapshot(CALayer* aRootCALayer) {
    [CATransaction begin];
    [CATransaction setDisableActions:YES];  // disable cross-fade
-@@ -209,5 +221,65 @@
+@@ -209,5 +222,113 @@
  NativeLayerRootRemoteMacChild::SnapshotterDelegate::~SnapshotterDelegate() =
      default;
  
@@ -90,8 +91,56 @@ index 2f0a0497ab13..fbbe83c6d1ac 100644
 +  return IPC_OK();
 +}
 +
++NativeLayerRemoteChild::~NativeLayerRemoteChild() = default;
++
++#ifdef MOZ_WIDGET_UIKIT
++void NativeLayerRemoteChild::HostRoot(NativeLayerRootCA* aRoot,
++                                      uint32_t aContextId) {
++  mHostedRoot = aRoot;
++  mHostedRoot->SetOnscreenCommitCallback(
++      [self = RefPtr{this}](mozilla::ipc::ByteBuf&& aData,
++                            UniqueMachSendRight&& aFence) {
++        nsTArray<NativeLayerCommand> commands;
++        commands.AppendElement(
++            CommandOnscreenCommitData(std::move(aData), std::move(aFence)));
++        (void)self->SendCommitNativeLayerCommands(std::move(commands));
++      });
++  (void)SendHostedContext(aContextId);
++}
++#endif
++
++mozilla::ipc::IPCResult NativeLayerRemoteChild::RecvSetHostedWindowIsFullscreen(
++    bool aFullscreen) {
++#ifdef MOZ_WIDGET_UIKIT
++  if (mHostedRoot) {
++    mHostedRoot->SetWindowIsFullscreen(aFullscreen);
++  }
++#endif
++  return IPC_OK();
++}
++
++mozilla::ipc::IPCResult NativeLayerRemoteChild::RecvSnapshot(
++    const IntSize& aSize, SnapshotResolver&& aResolve) {
++  Maybe<IOSurfacePort> surface;
++#ifdef MOZ_WIDGET_UIKIT
++  if (mHostedRoot) {
++    if (auto snapshot = mHostedRoot->Snapshot(aSize)) {
++      surface = Some(IOSurfacePort::FromSurface(snapshot));
++    }
++  }
++#endif
++  aResolve(std::move(surface));
++  return IPC_OK();
++}
++
 +void NativeLayerRemoteChild::ActorDestroy(ActorDestroyReason aWhy) {
 +  RecvStopVideoFrames();
++#ifdef MOZ_WIDGET_UIKIT
++  if (mHostedRoot) {
++    mHostedRoot->SetOnscreenCommitCallback(nullptr);
++    mHostedRoot = nullptr;
++  }
++#endif
 +}
 +
  }  // namespace layers

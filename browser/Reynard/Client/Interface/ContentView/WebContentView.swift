@@ -273,9 +273,12 @@ final class WebContentView: UIView, UIScrollViewDelegate {
             return nil
         }
         
+        let pageSnapshot = errorView.isHidden ? webView.session?.snapshot() : nil
+        let pageFrame = webView.convert(webView.bounds, to: contentContainerView)
         let renderer = UIGraphicsImageRenderer(size: captureBounds.size)
         return renderer.image { _ in
             contentContainerView.drawHierarchy(in: captureBounds, afterScreenUpdates: false)
+            pageSnapshot?.draw(in: pageFrame)
         }
     }
     

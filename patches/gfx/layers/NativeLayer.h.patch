@@ -1,8 +1,16 @@
 diff --git a/gfx/layers/NativeLayer.h b/gfx/layers/NativeLayer.h
-index a4c85ed8fba9..921f17ccc9c1 100644
+index a4c85ed8fba9..c2c492e4fec5 100644
 --- a/gfx/layers/NativeLayer.h
 +++ b/gfx/layers/NativeLayer.h
-@@ -17,6 +17,10 @@
+@@ -9,6 +9,7 @@
+ #include "mozilla/Maybe.h"
+ #include "mozilla/Range.h"
+ #include "mozilla/UniquePtr.h"
++#include "mozilla/UniquePtrExtensions.h"
+ #include "mozilla/gfx/Types.h"
+ #include "mozilla/layers/GpuFence.h"
+ #include "mozilla/layers/ScreenshotGrabber.h"
+@@ -17,6 +18,10 @@
  
  namespace mozilla {
  
@@ -13,12 +21,13 @@ index a4c85ed8fba9..921f17ccc9c1 100644
  namespace gl {
  class GLContext;
  class MozFramebuffer;
-@@ -79,6 +83,10 @@ class NativeLayerRoot {
+@@ -79,6 +84,11 @@ class NativeLayerRoot {
    // has processed any previous commits.
    virtual void WaitUntilCommitToScreenHasBeenProcessed() {}
  
 +#ifdef MOZ_WIDGET_UIKIT
-+  virtual void SetOnscreenCommitData(mozilla::ipc::ByteBuf&& aData) {}
++  virtual void SetOnscreenCommitData(mozilla::ipc::ByteBuf&& aData,
++                                     UniqueMachSendRight&& aFence) {}
 +#endif
 +
    // Returns a new NativeLayerRootSnapshotter that can be used to read back the

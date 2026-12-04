@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoEditableSupport.mm b/widget/uikit/GeckoEditableSupport.mm
 new file mode 100644
-index 000000000000..a639a49638c7
+index 000000000000..bbf470155ef7
 --- /dev/null
 +++ b/widget/uikit/GeckoEditableSupport.mm
-@@ -0,0 +1,4339 @@
+@@ -0,0 +1,4351 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -75,6 +75,14 @@ index 000000000000..a639a49638c7
 +- (void)updateForChangedSelection;
 +- (void)replaceText:(id)aReplacement;
 +- (BOOL)autocorrectSpellingEnabled;
++@end
++
++@interface CAContext : NSObject
++- (void)setFencePort:(mach_port_t)port;
++@end
++
++@interface CALayer (CALayerPrivate)
++@property(readonly) CAContext* context;
 +@end
 +
 +typedef enum {
@@ -958,7 +966,11 @@ index 000000000000..a639a49638c7
 +}
 +
 +void nsWindow::NotifyNativeTextInputScrollUpdates(
-+    mozilla::ipc::ByteBuf&& aData) {
++    mozilla::ipc::ByteBuf&& aData, UniqueMachSendRight&& aFence) {
++  if (aFence) {
++    [mNativeView.layer.context setFencePort:aFence.get()];
++  }
++
 +  const CheckedInt<int> length(aData.mLen);
 +  if (!length.isValid() || length.value() < IPC::Message::HeaderSize()) {
 +    return;
