@@ -138,6 +138,7 @@ extension BrowserViewController: TabManagerDelegate {
             : tabOverview.reloadTabs()
             
         case .location:
+            downloadsCoordinator.cancelConfirmations(for: tab)
             if isSelectedTab {
                 contentView.keyCommandDelegate = self
                 browserChrome.addressBar.clearKeyCommandHint()
@@ -289,46 +290,16 @@ extension BrowserViewController: TabSessionHandlerDelegate {
         applyFullscreenState(fullScreen, for: session)
     }
     
-    func tabSessionHandler(_ handler: TabSessionHandler, didRequestDownload download: DownloadStore.PendingDownload) {
-        DispatchQueue.main.async { [weak self] in
-            self?.downloadsCoordinator.enqueueConfirmation(download)
-        }
-    }
-    
-    func tabSessionHandler(_ handler: TabSessionHandler, shouldStartExternalResponse response: ExternalResponseInfo, for session: GeckoSession) async -> Bool {
+    func tabSessionHandler(_ handler: TabSessionHandler, didReceiveExternalResponse response: WebResponse, for session: GeckoSession) {
         if addonCoordinator.handleExternalResponse(response) {
-            return true
-        }
-        
-        guard let download = DownloadStore.shared.pendingDownload(from: response, session: session) else {
-            return false
-        }
-        
-        return await downloadsCoordinator.confirm(download)
-    }
-    
-    func tabSessionHandler(_ handler: TabSessionHandler, shouldContinueExternalResponseAt localFilePath: String, bytesReceived: Int64) -> Bool {
-        if addonCoordinator.shouldContinueExternalResponse(localFilePath: localFilePath) {
-            return true
-        }
-        
-        return DownloadStore.shared.updateCapturedDownload(
-            localFilePath: localFilePath,
-            bytesReceived: bytesReceived
-        )
-    }
-    
-    func tabSessionHandler(_ handler: TabSessionHandler, didCompleteExternalResponseAt localFilePath: String, succeeded: Bool) {
-        if addonCoordinator.completeExternalResponse(
-            localFilePath: localFilePath,
-            succeeded: succeeded
-        ) {
             return
         }
         
-        DownloadStore.shared.completeCapturedDownload(
-            localFilePath: localFilePath,
-            succeeded: succeeded
-        )
+        guard let tab = handler.tab else {
+            response.body?.close()
+            return
+        }
+        
+        downloadsCoordinator.process(response, for: tab)
     }
 }

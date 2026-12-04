@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/EventDispatcher.h b/widget/uikit/EventDispatcher.h
-index 285e855e3d81..2200645efc1c 100644
+index 285e855e3d81..aeea2ebdb8ef 100644
 --- a/widget/uikit/EventDispatcher.h
 +++ b/widget/uikit/EventDispatcher.h
 @@ -8,6 +8,7 @@
@@ -14,7 +14,7 @@ index 285e855e3d81..2200645efc1c 100644
                                JS::Handle<JS::Value> aData,
                                nsIGeckoViewEventCallback* aCallback) override
        MOZ_REQUIRES(sMainThreadCapability);
-+  void DispatchToEmbedder(const nsAString& aEvent);
++  void DispatchToEmbedder(const nsAString& aEvent, id aMessage = nullptr);
  
 +  static nsresult BoxBundle(JSContext* aCx, JS::Handle<JSObject*> aData,
 +                            CFTypeRefPtr<CFTypeRef>& aOut);

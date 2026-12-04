@@ -12,10 +12,7 @@ import UIKit
 protocol TabSessionHandlerDelegate: AnyObject {
     func tabSessionHandler(_ handler: TabSessionHandler, didRequestContextMenuAt point: CGPoint, for element: ContextElement, in session: GeckoSession)
     func tabSessionHandler(_ handler: TabSessionHandler, didChangeFullscreen fullScreen: Bool, for session: GeckoSession)
-    func tabSessionHandler(_ handler: TabSessionHandler, didRequestDownload download: DownloadStore.PendingDownload)
-    func tabSessionHandler(_ handler: TabSessionHandler, shouldStartExternalResponse response: ExternalResponseInfo, for session: GeckoSession) async -> Bool
-    func tabSessionHandler(_ handler: TabSessionHandler, shouldContinueExternalResponseAt localFilePath: String, bytesReceived: Int64) -> Bool
-    func tabSessionHandler(_ handler: TabSessionHandler, didCompleteExternalResponseAt localFilePath: String, succeeded: Bool)
+    func tabSessionHandler(_ handler: TabSessionHandler, didReceiveExternalResponse response: WebResponse, for session: GeckoSession)
 }
 
 final class TabSessionHandler {
@@ -295,49 +292,8 @@ extension TabSessionHandler: ContentDelegate {
     
     func onCookieBannerHandled(session: GeckoSession) {}
     
-    func onExternalResponse(session: GeckoSession, response: ExternalResponseInfo) async -> Bool {
-        sessionManager.retainExternalResponse(for: session)
-        
-        let shouldStart = await delegate?.tabSessionHandler(
-            self,
-            shouldStartExternalResponse: response,
-            for: session
-        ) ?? false
-        
-        if !shouldStart {
-            sessionManager.releaseExternalResponse(for: session)
-        }
-        
-        return shouldStart
-    }
-    
-    func onExternalResponseProgress(
-        session: GeckoSession,
-        localFilePath: String,
-        bytesReceived: Int64
-    ) -> Bool {
-        return delegate?.tabSessionHandler(
-            self,
-            shouldContinueExternalResponseAt: localFilePath,
-            bytesReceived: bytesReceived
-        ) ?? false
-    }
-    
-    func onExternalResponseComplete(session: GeckoSession, localFilePath: String, succeeded: Bool) {
-        delegate?.tabSessionHandler(
-            self,
-            didCompleteExternalResponseAt: localFilePath,
-            succeeded: succeeded
-        )
-        sessionManager.releaseExternalResponse(for: session)
-    }
-    
-    func onSavePdf(session: GeckoSession, request: SavePdfInfo) {
-        guard let download = DownloadStore.shared.pendingDownload(from: request) else {
-            return
-        }
-        
-        delegate?.tabSessionHandler(self, didRequestDownload: download)
+    func onExternalResponse(session: GeckoSession, response: WebResponse) {
+        delegate?.tabSessionHandler(self, didReceiveExternalResponse: response, for: session)
     }
 }
 

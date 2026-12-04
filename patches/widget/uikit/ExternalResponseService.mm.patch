@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/ExternalResponseService.mm b/widget/uikit/ExternalResponseService.mm
 new file mode 100644
-index 000000000000..e4858ffc0021
+index 000000000000..a77cdf23603b
 --- /dev/null
 +++ b/widget/uikit/ExternalResponseService.mm
-@@ -0,0 +1,937 @@
+@@ -0,0 +1,138 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -13,865 +13,54 @@ index 000000000000..e4858ffc0021
 +
 +#include "ExternalResponseService.h"
 +
-+#include "js/Array.h"
-+#include "js/Object.h"
-+#include "js/PropertyAndElement.h"
-+#include "js/RootingAPI.h"
-+#include "js/String.h"
-+#include "js/Value.h"
-+#include "mozilla/StaticPtr.h"
-+#include "mozilla/TimeStamp.h"
++#include "GeckoViewStreamListener.h"
++#include "mozilla/MacStringHelpers.h"
 +#include "mozilla/dom/BrowsingContext.h"
 +#include "mozilla/dom/CanonicalBrowsingContext.h"
-+#include "mozilla/dom/ScriptSettings.h"
 +#include "mozilla/widget/EventDispatcher.h"
 +#include "mozilla/widget/nsWindow.h"
-+#include "nsContentSecurityUtils.h"
-+#include "nsDirectoryServiceDefs.h"
-+#include "nsIAsyncVerifyRedirectCallback.h"
 +#include "nsIChannel.h"
-+#include "nsIChannelEventSink.h"
-+#include "nsIFile.h"
-+#include "nsIHttpChannel.h"
-+#include "nsIHttpHeaderVisitor.h"
-+#include "nsIInputStream.h"
-+#include "nsIInterfaceRequestor.h"
 +#include "nsIMIMEService.h"
-+#include "nsIOutputStream.h"
-+#include "nsIRequest.h"
-+#include "nsIStreamListener.h"
-+#include "nsITransfer.h"
 +#include "nsMimeTypes.h"
-+#include "nsNetUtil.h"
-+#include "nsPrintfCString.h"
-+#include "nsStreamUtils.h"
-+#include "nsString.h"
-+#include "nsXPCOM.h"
-+#include "xpcpublic.h"
++#include "nsServiceManagerUtils.h"
 +
-+using namespace mozilla;
-+
-+namespace {
-+
-+static constexpr auto kExternalResponseEvent = u"GeckoView:ExternalResponse"_ns;
-+static constexpr auto kExternalResponseProgressEvent =
-+    u"GeckoView:ExternalResponseProgress"_ns;
-+static constexpr auto kExternalResponseCompleteEvent =
-+    u"GeckoView:ExternalResponseComplete"_ns;
-+static constexpr char kExternalResponseCancelEvent[] =
-+    "GeckoView:ExternalResponseCancel";
-+static constexpr char kExternalResponsePauseEvent[] =
-+    "GeckoView:ExternalResponsePause";
-+static constexpr char kExternalResponseResumeEvent[] =
-+    "GeckoView:ExternalResponseResume";
-+
-+bool DefineUTF8StringProperty(JSContext* aCx, JS::HandleObject aObject,
-+                              const char* aName, const nsACString& aValue) {
-+  NS_ConvertUTF8toUTF16 utf16Value(aValue);
-+  JS::RootedString string(
-+      aCx, JS_NewUCStringCopyN(aCx, utf16Value.get(), utf16Value.Length()));
-+  if (!string) {
-+    return false;
-+  }
-+
-+  JS::RootedValue value(aCx, JS::StringValue(string));
-+  return JS_DefineProperty(aCx, aObject, aName, value, JSPROP_ENUMERATE);
-+}
-+
-+bool DefineUTF16StringProperty(JSContext* aCx, JS::HandleObject aObject,
-+                               const char* aName, const nsAString& aValue) {
-+  JS::RootedString string(
-+      aCx, JS_NewUCStringCopyN(aCx, aValue.BeginReading(), aValue.Length()));
-+  if (!string) {
-+    return false;
-+  }
-+
-+  JS::RootedValue value(aCx, JS::StringValue(string));
-+  return JS_DefineProperty(aCx, aObject, aName, value, JSPROP_ENUMERATE);
-+}
-+
-+bool DefineInt64Property(JSContext* aCx, JS::HandleObject aObject,
-+                         const char* aName, int64_t aValue) {
-+  JS::RootedValue value(aCx, JS::NumberValue(static_cast<double>(aValue)));
-+  return JS_DefineProperty(aCx, aObject, aName, value, JSPROP_ENUMERATE);
-+}
-+
-+class ResponseHeaderCollector final : public nsIHttpHeaderVisitor {
++class StreamListener final : public mozilla::GeckoViewStreamListener {
 + public:
-+  NS_DECL_THREADSAFE_ISUPPORTS
-+
-+  ResponseHeaderCollector(JSContext* aCx, JS::HandleObject aHeaders)
-+      : mCx(aCx), mHeaders(aCx, aHeaders) {}
-+
-+  nsresult AppendHeader(const nsACString& aName, const nsACString& aValue) {
-+    JS::RootedObject header(mCx, JS_NewPlainObject(mCx));
-+    if (!header) {
-+      return NS_ERROR_OUT_OF_MEMORY;
-+    }
-+
-+    if (!DefineUTF8StringProperty(mCx, header, "name", aName) ||
-+        !DefineUTF8StringProperty(mCx, header, "value", aValue)) {
-+      return NS_ERROR_FAILURE;
-+    }
-+
-+    JS::RootedValue headerValue(mCx, JS::ObjectValue(*header));
-+    JS::RootedObject headers(mCx, mHeaders);
-+    if (!JS_SetElement(mCx, headers, mHeaderCount, headerValue)) {
-+      return NS_ERROR_FAILURE;
-+    }
-+
-+    ++mHeaderCount;
-+    if (aName.Equals("content-disposition"_ns,
-+                     nsCaseInsensitiveCStringComparator)) {
-+      mHasContentDisposition = true;
-+    }
-+    return NS_OK;
-+  }
-+
-+  NS_IMETHOD VisitHeader(const nsACString& aHeader,
-+                         const nsACString& aValue) override {
-+    return AppendHeader(aHeader, aValue);
-+  }
-+
-+  bool HasContentDisposition() const { return mHasContentDisposition; }
-+
-+ private:
-+  ~ResponseHeaderCollector() = default;
-+
-+  JSContext* mCx;
-+  JS::PersistentRootedObject mHeaders;
-+  uint32_t mHeaderCount = 0;
-+  bool mHasContentDisposition = false;
-+};
-+
-+NS_IMPL_ISUPPORTS(ResponseHeaderCollector, nsIHttpHeaderVisitor)
-+
-+class ExternalResponseListener final : public nsIStreamListener,
-+                                       public nsIInterfaceRequestor,
-+                                       public nsIChannelEventSink,
-+                                       public nsIGeckoViewEventListener {
-+ public:
-+  explicit ExternalResponseListener(nsWindow* aWindow) : mWindow(aWindow) {
++  StreamListener(nsWindow* aWindow, const nsAString& aFileName)
++      : GeckoViewStreamListener(), mWindow(aWindow), mFileName(aFileName) {
 +    MOZ_ASSERT(aWindow);
 +  }
 +
-+  NS_DECL_THREADSAFE_ISUPPORTS
-+  NS_DECL_NSIREQUESTOBSERVER
-+  NS_DECL_NSISTREAMLISTENER
-+  NS_DECL_NSIINTERFACEREQUESTOR
-+  NS_DECL_NSICHANNELEVENTSINK
-+  NS_DECL_NSIGECKOVIEWEVENTLISTENER
++  void AmendWebResponse(NSMutableDictionary* aResponse) override {
++    if (mFileName.IsEmpty()) {
++      return;
++    }
++    nsAutoString disposition(u"attachment; filename=\""_ns);
++    disposition.Append(mFileName);
++    disposition.Append(u'"');
++    aResponse[@"headers"][@"Content-Disposition"] =
++        mozilla::XPCOMStringToNSString(disposition);
++  }
 +
-+  enum class DecisionType {
-+    Acceptance,
-+    Progress,
-+  };
++  void SendWebResponse(NSDictionary* aResponse) override {
++    if (mozilla::widget::EventDispatcher* dispatcher =
++            mWindow->GetEventDispatcher()) {
++      dispatcher->DispatchToEmbedder(u"GeckoView:ExternalResponse"_ns,
++                                     aResponse);
++    }
++  }
 +
-+  enum class TransferState {
-+    PendingStart,
-+    AwaitingAcceptance,
-+    Transferring,
-+    Paused,
-+    Finished,
-+  };
++  void CompleteWithError(nsresult aStatus, nsIChannel* aChannel) override {
++    // Currently we don't do anything about errors here
++  }
 +
-+  void HandleDecision(nsIRequest* aRequest, DecisionType aType,
-+                      bool aShouldContinue);
++  virtual ~StreamListener() {}
 +
 + private:
-+  ~ExternalResponseListener() = default;
-+
-+  nsresult BeginCapturingResponseBody();
-+  void CloseCapturedResponseStream();
-+  void CleanupCapturedResponseBody();
-+  void AbortStartup(nsIRequest* aRequest, nsresult aStatus);
-+  nsresult RegisterControlListeners();
-+  void UnregisterControlListeners();
-+  nsresult SuspendRequest(nsIRequest* aRequest);
-+  nsresult ResumeRequest(nsIRequest* aRequest);
-+  void CancelAndResumeRequest(nsIRequest* aRequest, nsresult aStatus);
-+  nsresult DispatchExternalResponse(nsIChannel* aChannel,
-+                                    nsIGeckoViewEventCallback* aCallback);
-+  nsresult DispatchProgress(nsIRequest* aRequest);
-+  nsresult DispatchCompletion(bool aSucceeded);
-+
 +  RefPtr<nsWindow> mWindow;
-+  nsCOMPtr<nsIFile> mCapturedResponseFile;
-+  nsCOMPtr<nsIOutputStream> mCapturedResponseStream;
-+  nsCOMPtr<nsIRequest> mRequest;
-+  uint64_t mCapturedBytes = 0;
-+  TimeStamp mLastProgressReport;
-+  TransferState mTransferState = TransferState::PendingStart;
-+  bool mRequestSuspended = false;
-+  bool mControlListenersRegistered = false;
++  // Filename validated by the MIME service, or empty if none was found.
++  nsString mFileName;
 +};
-+
-+NS_IMPL_ISUPPORTS(ExternalResponseListener, nsIStreamListener,
-+                  nsIInterfaceRequestor, nsIChannelEventSink,
-+                  nsIGeckoViewEventListener)
-+
-+class ExternalResponseDecisionCallback final
-+    : public nsIGeckoViewEventCallback {
-+ public:
-+  ExternalResponseDecisionCallback(ExternalResponseListener* aListener,
-+                                   nsIRequest* aRequest,
-+                                   ExternalResponseListener::DecisionType aType)
-+      : mListener(aListener), mRequest(aRequest), mType(aType) {}
-+
-+  NS_DECL_ISUPPORTS
-+
-+  NS_IMETHOD OnSuccess(JS::Handle<JS::Value> aData, JSContext* aCx) override {
-+    mListener->HandleDecision(mRequest, mType,
-+                              aData.isBoolean() && aData.toBoolean());
-+    return NS_OK;
-+  }
-+
-+  NS_IMETHOD OnError(JS::Handle<JS::Value> aData, JSContext* aCx) override {
-+    mListener->HandleDecision(mRequest, mType, false);
-+    return NS_OK;
-+  }
-+
-+ private:
-+  ~ExternalResponseDecisionCallback() = default;
-+
-+  RefPtr<ExternalResponseListener> mListener;
-+  nsCOMPtr<nsIRequest> mRequest;
-+  ExternalResponseListener::DecisionType mType;
-+};
-+
-+NS_IMPL_ISUPPORTS(ExternalResponseDecisionCallback, nsIGeckoViewEventCallback)
-+
-+NS_IMETHODIMP ExternalResponseListener::OnStartRequest(nsIRequest* aRequest) {
-+  MOZ_ASSERT(mTransferState == TransferState::PendingStart);
-+
-+  nsresult status = NS_OK;
-+  aRequest->GetStatus(&status);
-+  if (NS_FAILED(status)) {
-+    AbortStartup(aRequest, status);
-+    return NS_OK;
-+  }
-+
-+  nsCOMPtr<nsIChannel> channel = do_QueryInterface(aRequest);
-+  if (!channel) {
-+    AbortStartup(aRequest, NS_ERROR_ABORT);
-+    return NS_OK;
-+  }
-+
-+  int32_t classification = nsContentSecurityUtils::ClassifyDownload(channel);
-+  if (classification == nsITransfer::DOWNLOAD_FORBIDDEN) {
-+    AbortStartup(aRequest, NS_ERROR_ABORT);
-+    return NS_OK;
-+  }
-+
-+  nsresult rv = BeginCapturingResponseBody();
-+  if (NS_FAILED(rv)) {
-+    AbortStartup(aRequest, rv);
-+    return rv;
-+  }
-+
-+  rv = SuspendRequest(aRequest);
-+  if (NS_FAILED(rv)) {
-+    AbortStartup(aRequest, rv);
-+    return rv;
-+  }
-+  mTransferState = TransferState::AwaitingAcceptance;
-+  mRequest = aRequest;
-+
-+  rv = RegisterControlListeners();
-+  if (NS_FAILED(rv)) {
-+    AbortStartup(aRequest, rv);
-+    return rv;
-+  }
-+
-+  RefPtr<ExternalResponseDecisionCallback> callback =
-+      new ExternalResponseDecisionCallback(this, aRequest,
-+                                           DecisionType::Acceptance);
-+  rv = DispatchExternalResponse(channel, callback);
-+  if (NS_FAILED(rv)) {
-+    AbortStartup(aRequest, rv);
-+  }
-+  return rv;
-+}
-+
-+NS_IMETHODIMP ExternalResponseListener::OnStopRequest(nsIRequest* aRequest,
-+                                                      nsresult aStatusCode) {
-+  bool succeeded = NS_SUCCEEDED(aStatusCode) &&
-+                   mTransferState == TransferState::Transferring;
-+  mTransferState = TransferState::Finished;
-+
-+  UnregisterControlListeners();
-+  ResumeRequest(aRequest);
-+  mRequest = nullptr;
-+
-+  if (!mCapturedResponseFile) {
-+    return NS_OK;
-+  }
-+
-+  CloseCapturedResponseStream();
-+
-+  nsresult rv = DispatchCompletion(succeeded);
-+  if (succeeded && NS_SUCCEEDED(rv)) {
-+    mCapturedResponseFile = nullptr;
-+  } else {
-+    CleanupCapturedResponseBody();
-+  }
-+
-+  return succeeded ? rv : NS_OK;
-+}
-+
-+NS_IMETHODIMP ExternalResponseListener::OnDataAvailable(
-+    nsIRequest* aRequest, nsIInputStream* aInputStream, uint64_t aOffset,
-+    uint32_t aCount) {
-+  if (mTransferState != TransferState::Transferring ||
-+      !mCapturedResponseStream) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  uint32_t written = 0;
-+  nsresult rv = aInputStream->ReadSegments(
-+      NS_CopySegmentToStream, mCapturedResponseStream, aCount, &written);
-+  if (NS_FAILED(rv)) {
-+    mTransferState = TransferState::Finished;
-+    CancelAndResumeRequest(aRequest, rv);
-+    return rv;
-+  }
-+
-+  mCapturedBytes += written;
-+  static const TimeDuration kProgressInterval =
-+      TimeDuration::FromMilliseconds(500);
-+  if (TimeStamp::Now() - mLastProgressReport >= kProgressInterval) {
-+    rv = DispatchProgress(aRequest);
-+    if (NS_FAILED(rv)) {
-+      mTransferState = TransferState::Finished;
-+      CancelAndResumeRequest(aRequest, rv);
-+      return rv;
-+    }
-+  }
-+  return NS_OK;
-+}
-+
-+NS_IMETHODIMP ExternalResponseListener::GetInterface(const nsIID& aIID,
-+                                                     void** aResultOut) {
-+  if (aIID.Equals(NS_GET_IID(nsIChannelEventSink))) {
-+    *aResultOut = static_cast<nsIChannelEventSink*>(this);
-+    NS_ADDREF_THIS();
-+    return NS_OK;
-+  }
-+
-+  return NS_ERROR_NO_INTERFACE;
-+}
-+
-+NS_IMETHODIMP ExternalResponseListener::AsyncOnChannelRedirect(
-+    nsIChannel* aOldChannel, nsIChannel* aNewChannel, uint32_t aFlags,
-+    nsIAsyncVerifyRedirectCallback* aCallback) {
-+  aCallback->OnRedirectVerifyCallback(NS_OK);
-+  return NS_OK;
-+}
-+
-+NS_IMETHODIMP ExternalResponseListener::OnEvent(
-+    const nsAString& aEvent, JS::Handle<JS::Value> aData,
-+    nsIGeckoViewEventCallback* aCallback) {
-+  bool isCancel = aEvent.EqualsLiteral(kExternalResponseCancelEvent);
-+  bool isPause = aEvent.EqualsLiteral(kExternalResponsePauseEvent);
-+  bool isResume = aEvent.EqualsLiteral(kExternalResponseResumeEvent);
-+  if ((!isCancel && !isPause && !isResume) || !mRequest ||
-+      !mCapturedResponseFile) {
-+    return NS_OK;
-+  }
-+
-+  if (isCancel) {
-+    if (mTransferState != TransferState::AwaitingAcceptance &&
-+        mTransferState != TransferState::Transferring &&
-+        mTransferState != TransferState::Paused) {
-+      return NS_OK;
-+    }
-+  } else if (isPause) {
-+    if (mTransferState != TransferState::Transferring) {
-+      return NS_OK;
-+    }
-+  } else if (mTransferState != TransferState::Paused) {
-+    return NS_OK;
-+  }
-+
-+  if (!aData.isObject()) {
-+    return NS_OK;
-+  }
-+
-+  dom::AutoJSAPI jsapi;
-+  NS_ENSURE_TRUE(jsapi.Init(xpc::PrivilegedJunkScope()), NS_OK);
-+
-+  JSContext* cx = jsapi.cx();
-+  JS::RootedObject data(cx, &aData.toObject());
-+  JS::RootedValue pathValue(cx);
-+  if (!JS_GetProperty(cx, data, "localFilePath", &pathValue)) {
-+    JS_ClearPendingException(cx);
-+    return NS_OK;
-+  }
-+  if (!pathValue.isString()) {
-+    return NS_OK;
-+  }
-+
-+  nsAutoJSString requestedPath;
-+  if (!requestedPath.init(cx, pathValue.toString())) {
-+    JS_ClearPendingException(cx);
-+    return NS_OK;
-+  }
-+
-+  nsAutoString capturedPath;
-+  if (NS_FAILED(mCapturedResponseFile->GetPath(capturedPath)) ||
-+      !requestedPath.Equals(capturedPath)) {
-+    return NS_OK;
-+  }
-+
-+  if (isCancel) {
-+    mTransferState = TransferState::Finished;
-+    UnregisterControlListeners();
-+    CancelAndResumeRequest(mRequest, NS_BINDING_ABORTED);
-+    mRequest = nullptr;
-+    return NS_OK;
-+  }
-+
-+  if (isPause) {
-+    if (NS_SUCCEEDED(SuspendRequest(mRequest))) {
-+      mTransferState = TransferState::Paused;
-+    }
-+    return NS_OK;
-+  }
-+
-+  mTransferState = TransferState::Transferring;
-+  nsresult rv = ResumeRequest(mRequest);
-+  if (NS_FAILED(rv)) {
-+    mTransferState = TransferState::Finished;
-+    UnregisterControlListeners();
-+    CancelAndResumeRequest(mRequest, rv);
-+    mRequest = nullptr;
-+    return NS_OK;
-+  }
-+
-+  return NS_OK;
-+}
-+
-+nsresult ExternalResponseListener::BeginCapturingResponseBody() {
-+  nsresult rv = NS_GetSpecialDirectory(NS_OS_TEMP_DIR,
-+                                       getter_AddRefs(mCapturedResponseFile));
-+  NS_ENSURE_SUCCESS(rv, rv);
-+
-+  mCapturedResponseFile->AppendNative("reynard-download.tmp"_ns);
-+  rv = mCapturedResponseFile->CreateUnique(nsIFile::NORMAL_FILE_TYPE, 0600);
-+  NS_ENSURE_SUCCESS(rv, rv);
-+
-+  rv = NS_NewLocalFileOutputStream(getter_AddRefs(mCapturedResponseStream),
-+                                   mCapturedResponseFile);
-+  NS_ENSURE_SUCCESS(rv, rv);
-+
-+  mCapturedBytes = 0;
-+  mLastProgressReport = TimeStamp::Now();
-+  return NS_OK;
-+}
-+
-+void ExternalResponseListener::CloseCapturedResponseStream() {
-+  if (!mCapturedResponseStream) {
-+    return;
-+  }
-+
-+  mCapturedResponseStream->Close();
-+  mCapturedResponseStream = nullptr;
-+}
-+
-+void ExternalResponseListener::CleanupCapturedResponseBody() {
-+  CloseCapturedResponseStream();
-+
-+  if (mCapturedResponseFile) {
-+    nsresult rv = mCapturedResponseFile->Remove(false);
-+    if (NS_FAILED(rv)) {
-+      NS_WARNING("Failed to remove captured external response file");
-+    }
-+    mCapturedResponseFile = nullptr;
-+  }
-+}
-+
-+void ExternalResponseListener::AbortStartup(nsIRequest* aRequest,
-+                                            nsresult aStatus) {
-+  mTransferState = TransferState::Finished;
-+  UnregisterControlListeners();
-+  CleanupCapturedResponseBody();
-+  if (aRequest) {
-+    CancelAndResumeRequest(aRequest, aStatus);
-+  }
-+  mRequest = nullptr;
-+}
-+
-+nsresult ExternalResponseListener::RegisterControlListeners() {
-+  if (mControlListenersRegistered) {
-+    return NS_OK;
-+  }
-+
-+  mozilla::widget::EventDispatcher* dispatcher = mWindow->GetEventDispatcher();
-+  if (!dispatcher) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  dom::AutoJSAPI jsapi;
-+  NS_ENSURE_TRUE(jsapi.Init(xpc::PrivilegedJunkScope()), NS_ERROR_FAILURE);
-+
-+  JSContext* cx = jsapi.cx();
-+  JS::RootedString cancelEvent(
-+      cx, JS_NewStringCopyZ(cx, kExternalResponseCancelEvent));
-+  JS::RootedString pauseEvent(
-+      cx, JS_NewStringCopyZ(cx, kExternalResponsePauseEvent));
-+  JS::RootedString resumeEvent(
-+      cx, JS_NewStringCopyZ(cx, kExternalResponseResumeEvent));
-+  NS_ENSURE_TRUE(cancelEvent && pauseEvent && resumeEvent,
-+                 NS_ERROR_OUT_OF_MEMORY);
-+
-+  JS::RootedValue cancelValue(cx, JS::StringValue(cancelEvent));
-+  JS::RootedValue pauseValue(cx, JS::StringValue(pauseEvent));
-+  JS::RootedValue resumeValue(cx, JS::StringValue(resumeEvent));
-+  nsresult rv = dispatcher->RegisterListener(this, cancelValue, cx);
-+  if (NS_FAILED(rv)) {
-+    return rv;
-+  }
-+
-+  rv = dispatcher->RegisterListener(this, pauseValue, cx);
-+  if (NS_FAILED(rv)) {
-+    dispatcher->UnregisterListener(this, cancelValue, cx);
-+    return rv;
-+  }
-+
-+  rv = dispatcher->RegisterListener(this, resumeValue, cx);
-+  if (NS_FAILED(rv)) {
-+    dispatcher->UnregisterListener(this, pauseValue, cx);
-+    dispatcher->UnregisterListener(this, cancelValue, cx);
-+    return rv;
-+  }
-+
-+  mControlListenersRegistered = true;
-+  return rv;
-+}
-+
-+void ExternalResponseListener::UnregisterControlListeners() {
-+  if (!mControlListenersRegistered) {
-+    return;
-+  }
-+
-+  mozilla::widget::EventDispatcher* dispatcher = mWindow->GetEventDispatcher();
-+  if (dispatcher) {
-+    dom::AutoJSAPI jsapi;
-+    if (jsapi.Init(xpc::PrivilegedJunkScope())) {
-+      JSContext* cx = jsapi.cx();
-+      JS::RootedString cancelEvent(
-+          cx, JS_NewStringCopyZ(cx, kExternalResponseCancelEvent));
-+      JS::RootedString pauseEvent(
-+          cx, JS_NewStringCopyZ(cx, kExternalResponsePauseEvent));
-+      JS::RootedString resumeEvent(
-+          cx, JS_NewStringCopyZ(cx, kExternalResponseResumeEvent));
-+      if (cancelEvent && pauseEvent && resumeEvent) {
-+        JS::RootedValue cancelValue(cx, JS::StringValue(cancelEvent));
-+        JS::RootedValue pauseValue(cx, JS::StringValue(pauseEvent));
-+        JS::RootedValue resumeValue(cx, JS::StringValue(resumeEvent));
-+        dispatcher->UnregisterListener(this, cancelValue, cx);
-+        dispatcher->UnregisterListener(this, pauseValue, cx);
-+        dispatcher->UnregisterListener(this, resumeValue, cx);
-+      }
-+    }
-+  }
-+  mControlListenersRegistered = false;
-+}
-+
-+nsresult ExternalResponseListener::SuspendRequest(nsIRequest* aRequest) {
-+  if (mRequestSuspended) {
-+    return NS_OK;
-+  }
-+
-+  nsresult rv = aRequest->Suspend();
-+  if (NS_SUCCEEDED(rv)) {
-+    mRequestSuspended = true;
-+  }
-+  return rv;
-+}
-+
-+nsresult ExternalResponseListener::ResumeRequest(nsIRequest* aRequest) {
-+  if (!mRequestSuspended) {
-+    return NS_OK;
-+  }
-+
-+  nsresult rv = aRequest->Resume();
-+  if (NS_SUCCEEDED(rv)) {
-+    mRequestSuspended = false;
-+  } else {
-+    NS_WARNING("Failed to resume external response request");
-+  }
-+  return rv;
-+}
-+
-+void ExternalResponseListener::CancelAndResumeRequest(nsIRequest* aRequest,
-+                                                      nsresult aStatus) {
-+  aRequest->Cancel(aStatus);
-+  ResumeRequest(aRequest);
-+}
-+
-+void ExternalResponseListener::HandleDecision(nsIRequest* aRequest,
-+                                              DecisionType aType,
-+                                              bool aShouldContinue) {
-+  AssertIsOnMainThread();
-+
-+  if (aType == DecisionType::Acceptance) {
-+    if (mTransferState != TransferState::AwaitingAcceptance) {
-+      return;
-+    }
-+
-+    if (!aShouldContinue) {
-+      mTransferState = TransferState::Finished;
-+      UnregisterControlListeners();
-+      CleanupCapturedResponseBody();
-+      CancelAndResumeRequest(aRequest, NS_BINDING_ABORTED);
-+      mRequest = nullptr;
-+      return;
-+    }
-+
-+    mTransferState = TransferState::Transferring;
-+    nsresult rv = ResumeRequest(aRequest);
-+    if (NS_FAILED(rv)) {
-+      mTransferState = TransferState::Finished;
-+      CancelAndResumeRequest(aRequest, rv);
-+    }
-+    return;
-+  }
-+
-+  if (mTransferState != TransferState::Transferring) {
-+    return;
-+  }
-+
-+  if (!aShouldContinue) {
-+    mTransferState = TransferState::Finished;
-+    UnregisterControlListeners();
-+    CancelAndResumeRequest(aRequest, NS_BINDING_ABORTED);
-+    mRequest = nullptr;
-+    return;
-+  }
-+
-+  nsresult rv = ResumeRequest(aRequest);
-+  if (NS_FAILED(rv)) {
-+    mTransferState = TransferState::Finished;
-+    CancelAndResumeRequest(aRequest, rv);
-+  }
-+}
-+
-+nsresult ExternalResponseListener::DispatchProgress(nsIRequest* aRequest) {
-+  AssertIsOnMainThread();
-+
-+  if (mWindow->Destroyed() || !mCapturedResponseFile) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  mozilla::widget::EventDispatcher* dispatcher = mWindow->GetEventDispatcher();
-+  if (!dispatcher ||
-+      !dispatcher->HasEmbedderListener(kExternalResponseProgressEvent)) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  dom::AutoJSAPI jsapi;
-+  NS_ENSURE_TRUE(jsapi.Init(xpc::PrivilegedJunkScope()), NS_ERROR_FAILURE);
-+
-+  JSContext* cx = jsapi.cx();
-+  JS::RootedObject payload(cx, JS_NewPlainObject(cx));
-+  NS_ENSURE_TRUE(payload, NS_ERROR_OUT_OF_MEMORY);
-+
-+  nsAutoString localFilePath;
-+  nsresult rv = mCapturedResponseFile->GetPath(localFilePath);
-+  NS_ENSURE_SUCCESS(rv, rv);
-+  NS_ENSURE_TRUE(
-+      DefineUTF16StringProperty(cx, payload, "localFilePath", localFilePath),
-+      NS_ERROR_FAILURE);
-+  NS_ENSURE_TRUE(DefineInt64Property(cx, payload, "bytesReceived",
-+                                     static_cast<int64_t>(mCapturedBytes)),
-+                 NS_ERROR_FAILURE);
-+
-+  mLastProgressReport = TimeStamp::Now();
-+  RefPtr<ExternalResponseDecisionCallback> callback =
-+      new ExternalResponseDecisionCallback(this, aRequest,
-+                                           DecisionType::Progress);
-+  rv = SuspendRequest(aRequest);
-+  NS_ENSURE_SUCCESS(rv, rv);
-+
-+  JS::RootedValue payloadValue(cx, JS::ObjectValue(*payload));
-+  return dispatcher->DispatchToEmbedder(cx, kExternalResponseProgressEvent,
-+                                        payloadValue, callback);
-+}
-+
-+nsresult ExternalResponseListener::DispatchCompletion(bool aSucceeded) {
-+  AssertIsOnMainThread();
-+
-+  if (mWindow->Destroyed() || !mCapturedResponseFile) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  mozilla::widget::EventDispatcher* dispatcher = mWindow->GetEventDispatcher();
-+  if (!dispatcher ||
-+      !dispatcher->HasEmbedderListener(kExternalResponseCompleteEvent)) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  dom::AutoJSAPI jsapi;
-+  NS_ENSURE_TRUE(jsapi.Init(xpc::PrivilegedJunkScope()), NS_ERROR_FAILURE);
-+
-+  JSContext* cx = jsapi.cx();
-+  JS::RootedObject payload(cx, JS_NewPlainObject(cx));
-+  NS_ENSURE_TRUE(payload, NS_ERROR_OUT_OF_MEMORY);
-+
-+  nsAutoString localFilePath;
-+  nsresult rv = mCapturedResponseFile->GetPath(localFilePath);
-+  NS_ENSURE_SUCCESS(rv, rv);
-+  NS_ENSURE_TRUE(
-+      DefineUTF16StringProperty(cx, payload, "localFilePath", localFilePath),
-+      NS_ERROR_FAILURE);
-+  NS_ENSURE_TRUE(
-+      JS_DefineProperty(cx, payload, "succeeded", aSucceeded, JSPROP_ENUMERATE),
-+      NS_ERROR_FAILURE);
-+
-+  JS::RootedValue payloadValue(cx, JS::ObjectValue(*payload));
-+  return dispatcher->DispatchToEmbedder(cx, kExternalResponseCompleteEvent,
-+                                        payloadValue, nullptr);
-+}
-+
-+nsresult ExternalResponseListener::DispatchExternalResponse(
-+    nsIChannel* aChannel, nsIGeckoViewEventCallback* aCallback) {
-+  AssertIsOnMainThread();
-+
-+  if (mWindow->Destroyed()) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  mozilla::widget::EventDispatcher* dispatcher = mWindow->GetEventDispatcher();
-+  if (!dispatcher) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  if (!dispatcher->HasEmbedderListener(kExternalResponseEvent)) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  dom::AutoJSAPI jsapi;
-+  NS_ENSURE_TRUE(jsapi.Init(xpc::PrivilegedJunkScope()), NS_ERROR_FAILURE);
-+
-+  JSContext* cx = jsapi.cx();
-+  JS::RootedObject payload(cx, JS_NewPlainObject(cx));
-+  NS_ENSURE_TRUE(payload, NS_ERROR_OUT_OF_MEMORY);
-+
-+  JS::RootedObject headers(cx, JS::NewArrayObject(cx, 0));
-+  NS_ENSURE_TRUE(headers, NS_ERROR_OUT_OF_MEMORY);
-+
-+  nsCOMPtr<nsIURI> uri;
-+  nsresult rv = aChannel->GetURI(getter_AddRefs(uri));
-+  NS_ENSURE_SUCCESS(rv, rv);
-+
-+  nsAutoCString uriSpec;
-+  rv = uri->GetSpec(uriSpec);
-+  NS_ENSURE_SUCCESS(rv, rv);
-+
-+  NS_ENSURE_TRUE(DefineUTF8StringProperty(cx, payload, "url", uriSpec),
-+                 NS_ERROR_FAILURE);
-+
-+  NS_ENSURE_TRUE(mCapturedResponseFile, NS_ERROR_FAILURE);
-+  nsAutoString localFilePath;
-+  rv = mCapturedResponseFile->GetPath(localFilePath);
-+  NS_ENSURE_SUCCESS(rv, rv);
-+  NS_ENSURE_TRUE(
-+      DefineUTF16StringProperty(cx, payload, "localFilePath", localFilePath),
-+      NS_ERROR_FAILURE);
-+
-+  JS::RootedValue headersValue(cx, JS::ObjectValue(*headers));
-+  NS_ENSURE_TRUE(
-+      JS_DefineProperty(cx, payload, "headers", headersValue, JSPROP_ENUMERATE),
-+      NS_ERROR_FAILURE);
-+
-+  nsCString mimeType;
-+  aChannel->GetContentType(mimeType);
-+  if (!mimeType.IsEmpty()) {
-+    NS_ENSURE_TRUE(DefineUTF8StringProperty(cx, payload, "mimeType", mimeType),
-+                   NS_ERROR_FAILURE);
-+  }
-+
-+  uint32_t filenameFlags = nsIMIMEService::VALIDATE_DEFAULT;
-+  if (mimeType.IsEmpty()) {
-+    filenameFlags = nsIMIMEService::VALIDATE_SANITIZE_ONLY;
-+  } else if (mimeType.Equals(APPLICATION_GUESS_FROM_EXT,
-+                             nsCaseInsensitiveCStringComparator)) {
-+    filenameFlags = nsIMIMEService::VALIDATE_GUESS_FROM_EXTENSION;
-+  }
-+
-+  nsCOMPtr<nsIMIMEService> mimeService = do_GetService("@mozilla.org/mime;1");
-+  NS_ENSURE_TRUE(mimeService, NS_ERROR_FAILURE);
-+
-+  nsString filename;
-+  nsresult filenameRv = mimeService->GetValidFileName(
-+      aChannel, mimeType, nullptr, filenameFlags, filename);
-+  NS_ENSURE_SUCCESS(filenameRv, filenameRv);
-+  if (!filename.IsEmpty()) {
-+    NS_ENSURE_TRUE(DefineUTF16StringProperty(cx, payload, "filename", filename),
-+                   NS_ERROR_FAILURE);
-+  }
-+
-+  int64_t contentLength = 0;
-+  bool hasContentLength =
-+      NS_SUCCEEDED(aChannel->GetContentLength(&contentLength)) &&
-+      contentLength >= 0;
-+  if (hasContentLength) {
-+    NS_ENSURE_TRUE(
-+        DefineInt64Property(cx, payload, "contentLength", contentLength),
-+        NS_ERROR_FAILURE);
-+  }
-+
-+  uint32_t statusCode = 0;
-+  nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(aChannel);
-+  RefPtr<ResponseHeaderCollector> headerCollector =
-+      new ResponseHeaderCollector(cx, headers);
-+  if (httpChannel) {
-+    rv = httpChannel->GetResponseStatus(&statusCode);
-+    NS_ENSURE_SUCCESS(rv, rv);
-+
-+    rv = httpChannel->VisitOriginalResponseHeaders(headerCollector);
-+    NS_ENSURE_SUCCESS(rv, rv);
-+  } else {
-+    nsCString contentType;
-+    if (NS_SUCCEEDED(aChannel->GetContentType(contentType))) {
-+      rv = headerCollector->AppendHeader("content-type"_ns, contentType);
-+      NS_ENSURE_SUCCESS(rv, rv);
-+    }
-+
-+    int64_t nonHttpContentLength = 0;
-+    if (NS_SUCCEEDED(aChannel->GetContentLength(&nonHttpContentLength))) {
-+      nsAutoCString contentLengthString;
-+      contentLengthString.AppendInt(nonHttpContentLength);
-+      rv = headerCollector->AppendHeader("content-length"_ns,
-+                                         contentLengthString);
-+      NS_ENSURE_SUCCESS(rv, rv);
-+    }
-+  }
-+
-+  if (!headerCollector->HasContentDisposition()) {
-+    nsString contentDispositionFilename;
-+    if (NS_SUCCEEDED(aChannel->GetContentDispositionFilename(
-+            contentDispositionFilename))) {
-+      nsPrintfCString contentDisposition(
-+          "attachment; filename=\"%s\"",
-+          NS_ConvertUTF16toUTF8(contentDispositionFilename).get());
-+      rv = headerCollector->AppendHeader("content-disposition"_ns,
-+                                         contentDisposition);
-+      NS_ENSURE_SUCCESS(rv, rv);
-+    }
-+  }
-+
-+  NS_ENSURE_TRUE(JS_DefineProperty(cx, payload, "statusCode", statusCode,
-+                                   JSPROP_ENUMERATE),
-+                 NS_ERROR_FAILURE);
-+
-+  JS::RootedValue payloadValue(cx, JS::ObjectValue(*payload));
-+  return dispatcher->DispatchToEmbedder(cx, kExternalResponseEvent,
-+                                        payloadValue, aCallback);
-+}
-+
-+}  // namespace
 +
 +mozilla::StaticRefPtr<ExternalResponseService>
 +    ExternalResponseService::sService;
@@ -905,8 +94,6 @@ index 000000000000..e4858ffc0021
 +    nsIStreamListener** aStreamListener) {
 +  MOZ_ASSERT(XRE_IsParentProcess());
 +  NS_ENSURE_ARG_POINTER(aChannel);
-+  NS_ENSURE_ARG_POINTER(aContentContext);
-+  NS_ENSURE_ARG_POINTER(aStreamListener);
 +
 +  nsCOMPtr<nsIWidget> widget =
 +      aContentContext->Canonical()->GetParentProcessWidgetContaining();
@@ -919,9 +106,22 @@ index 000000000000..e4858ffc0021
 +    return NS_ERROR_ABORT;
 +  }
 +
-+  RefPtr<ExternalResponseListener> listener =
-+      new ExternalResponseListener(window);
-+  nsresult rv = aChannel->SetNotificationCallbacks(listener);
++  nsAutoString fileName;
++  nsCOMPtr<nsIMIMEService> mimeService = do_GetService("@mozilla.org/mime;1");
++  if (mimeService) {
++    uint32_t flags = nsIMIMEService::VALIDATE_ALLOW_EMPTY;
++    if (aMimeContentType.Equals(APPLICATION_GUESS_FROM_EXT,
++                                nsCaseInsensitiveCStringComparator)) {
++      flags |= nsIMIMEService::VALIDATE_GUESS_FROM_EXTENSION;
++    }
++    mimeService->GetValidFileName(aChannel, aMimeContentType, nullptr, flags,
++                                  fileName);
++  }
++
++  RefPtr<StreamListener> listener = new StreamListener(window, fileName);
++
++  nsresult rv;
++  rv = aChannel->SetNotificationCallbacks(listener);
 +  NS_ENSURE_SUCCESS(rv, rv);
 +
 +  listener.forget(aStreamListener);
@@ -931,6 +131,7 @@ index 000000000000..e4858ffc0021
 +NS_IMETHODIMP ExternalResponseService::ApplyDecodingForExtension(
 +    const nsACString& aExtension, const nsACString& aEncodingType,
 +    bool* aApplyDecoding) {
++  // This currently doesn't matter, because we never read the stream.
 +  *aApplyDecoding = true;
 +  return NS_OK;
 +}

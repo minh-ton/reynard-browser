@@ -72,6 +72,28 @@
         }
       }
     },
+    "\"%@\" can’t be downloaded because there isn’t enough storage available." : {
+      "comment" : "File name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" can’t be downloaded because there isn’t enough storage available."
+          }
+        }
+      }
+    },
+    "\"%@\" has already been downloaded." : {
+      "comment" : "File name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" has already been downloaded."
+          }
+        }
+      }
+    },
     "%@ · Opened Tab" : {
       "comment" : "Website host",
       "localizations" : {
@@ -14118,6 +14140,26 @@
         }
       }
     },
+    "Download Again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download Again"
+          }
+        }
+      }
+    },
+    "Download Again?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download Again?"
+          }
+        }
+      }
+    },
     "Download Failed" : {
       "localizations" : {
         "cs" : {
@@ -22390,6 +22432,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不允許在私密瀏覽中使用"
+          }
+        }
+      }
+    },
+    "Not Enough Storage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Enough Storage"
           }
         }
       }
@@ -31094,6 +31146,16 @@
         }
       }
     },
+    "Show in Files" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Files"
+          }
+        }
+      }
+    },
     "Show in Private Browsing" : {
       "localizations" : {
         "cs" : {
@@ -35718,6 +35780,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "追蹤保護"
+          }
+        }
+      }
+    },
+    "Try Again" : {
+      "comment" : "Download action",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
           }
         }
       }

@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/WebExecutorSupport.mm b/widget/uikit/WebExecutorSupport.mm
 new file mode 100644
-index 000000000000..6462e96697b2
+index 000000000000..0b8a232c5c5b
 --- /dev/null
 +++ b/widget/uikit/WebExecutorSupport.mm
-@@ -0,0 +1,1132 @@
+@@ -0,0 +1,709 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -13,9 +13,9 @@ index 000000000000..6462e96697b2
 +
 +#import "GeckoViewSwiftSupport.h"
 +
-+#include <algorithm>
 +#include <functional>
 +
++#include "GeckoViewStreamListener.h"
 +#include "ReferrerInfo.h"
 +#include "mozilla/BasePrincipal.h"
 +#include "mozilla/ClearOnShutdown.h"
@@ -25,7 +25,6 @@ index 000000000000..6462e96697b2
 +#include "mozilla/StaticPtr.h"
 +#include "mozilla/net/CookieJarSettings.h"
 +#include "mozilla/net/DNS.h"
-+#include "nsContentSecurityUtils.h"
 +#include "nsContentUtils.h"
 +#include "nsIAsyncVerifyRedirectCallback.h"
 +#include "nsICancelable.h"
@@ -35,21 +34,14 @@ index 000000000000..6462e96697b2
 +#include "nsIDNSService.h"
 +#include "nsIHttpChannel.h"
 +#include "nsIHttpChannelInternal.h"
-+#include "nsIHttpHeaderVisitor.h"
-+#include "nsIInterfaceRequestor.h"
 +#include "nsINSSErrorsService.h"
 +#include "nsIObliviousHttp.h"
 +#include "nsIPrivateBrowsingChannel.h"
 +#include "nsISpeculativeConnect.h"
 +#include "nsIStreamListener.h"
-+#include "nsITransfer.h"
-+#include "nsITransportSecurityInfo.h"
 +#include "nsIURIFixup.h"
 +#include "nsIUploadChannel2.h"
-+#include "nsIWebProgressListener.h"
-+#include "nsIX509Cert.h"
 +#include "nsNetUtil.h"
-+#include "nsProxyRelease.h"
 +#include "nsStringStream.h"
 +#include "nsThreadUtils.h"
 +
@@ -58,40 +50,6 @@ index 000000000000..6462e96697b2
 +
 +using FetchCompletion = void (^)(NSDictionary* _Nullable,
 +                                 NSDictionary* _Nullable);
-+
-+static NSString* ToNSString(const nsACString& aString) {
-+  return [[[NSString alloc] initWithBytes:aString.BeginReading()
-+                                   length:aString.Length()
-+                                 encoding:NSUTF8StringEncoding] autorelease];
-+}
-+
-+static std::tuple<NSData*, bool> CertificateFromChannel(nsIChannel* aChannel) {
-+  MOZ_ASSERT(aChannel);
-+
-+  nsCOMPtr<nsITransportSecurityInfo> securityInfo;
-+  aChannel->GetSecurityInfo(getter_AddRefs(securityInfo));
-+  if (!securityInfo) {
-+    return std::make_tuple(nil, false);
-+  }
-+
-+  uint32_t securityState = 0;
-+  securityInfo->GetSecurityState(&securityState);
-+  bool isSecure = securityState == nsIWebProgressListener::STATE_IS_SECURE;
-+
-+  nsCOMPtr<nsIX509Cert> cert;
-+  securityInfo->GetServerCert(getter_AddRefs(cert));
-+  if (!cert) {
-+    return std::make_tuple(nil, false);
-+  }
-+
-+  nsTArray<uint8_t> derBytes;
-+  nsresult rv = cert->GetRawDER(derBytes);
-+  NS_ENSURE_SUCCESS(rv, std::make_tuple(nil, false));
-+
-+  return std::make_tuple([NSData dataWithBytes:derBytes.Elements()
-+                                        length:derBytes.Length()],
-+                         isSecure);
-+}
 +
 +static void CompleteWithError(FetchCompletion aCompletion, nsresult aStatus,
 +                              nsIChannel* aChannel = nullptr) {
@@ -110,446 +68,65 @@ index 000000000000..6462e96697b2
 +    @"errorClass" : @(errorClass),
 +  }];
 +  if (aChannel) {
-+    error[@"certificate"] = std::get<0>(CertificateFromChannel(aChannel));
++    error[@"certificate"] =
++        std::get<0>(GeckoViewStreamListener::CertificateFromChannel(aChannel));
 +  }
 +
 +  aCompletion(nil, error);
 +}
 +
-+@interface GeckoInputStreamImpl : NSInputStream <GeckoInputStream>
-+- (instancetype)initWithRequest:(nsIRequest*)aRequest;
-+- (BOOL)appendBuffer:(NSData*)aBuffer;
-+- (void)sendEof;
-+- (void)sendError;
-+@end
-+
-+@implementation GeckoInputStreamImpl {
-+  nsMainThreadPtrHandle<nsIRequest> mRequest;
-+  NSCondition* mCondition;
-+  NSMutableArray<NSData*>* mBuffers;
-+  NSUInteger mBufferOffset;
-+  NSError* mError;
-+  BOOL mOpened;
-+  BOOL mEOF;
-+  BOOL mClosed;
-+  BOOL mHaveError;
-+  BOOL mResumed;
-+}
-+
-+@synthesize readTimeout = mReadTimeout;
-+
-+- (instancetype)initWithRequest:(nsIRequest*)aRequest {
-+  if ((self = [super init])) {
-+    mRequest = new nsMainThreadPtrHolder<nsIRequest>(
-+        "GeckoInputStreamImpl::mRequest", aRequest);
-+    mCondition = [[NSCondition alloc] init];
-+    mBuffers = [[NSMutableArray alloc] init];
-+    mReadTimeout = 30;
-+  }
-+  return self;
-+}
-+
-+- (void)dealloc {
-+  [mCondition release];
-+  [mBuffers release];
-+  [mError release];
-+  [super dealloc];
-+}
-+
-+- (void)open {
-+  [mCondition lock];
-+  mOpened = YES;
-+  [mCondition unlock];
-+}
-+
-+- (void)close {
-+  [mCondition lock];
-+  if (mClosed) {
-+    [mCondition unlock];
-+    return;
-+  }
-+  mClosed = YES;
-+  [mCondition unlock];
-+
-+  nsMainThreadPtrHandle<nsIRequest> request = mRequest;
-+  NS_DispatchToMainThread(
-+      NS_NewRunnableFunction("GeckoInputStreamImpl::Close", [request]() {
-+        request->Cancel(NS_ERROR_ABORT);
-+        request->Resume();
-+      }));
-+}
-+
-+- (id<NSStreamDelegate>)delegate {
-+  return nil;
-+}
-+
-+- (void)setDelegate:(id<NSStreamDelegate>)aDelegate {
-+}
-+
-+- (id)propertyForKey:(NSStreamPropertyKey)aKey {
-+  return nil;
-+}
-+
-+- (BOOL)setProperty:(id)aProperty forKey:(NSStreamPropertyKey)aKey {
-+  return NO;
-+}
-+
-+- (void)scheduleInRunLoop:(NSRunLoop*)aRunLoop forMode:(NSRunLoopMode)aMode {
-+}
-+
-+- (void)removeFromRunLoop:(NSRunLoop*)aRunLoop forMode:(NSRunLoopMode)aMode {
-+}
-+
-+- (NSStreamStatus)streamStatus {
-+  [mCondition lock];
-+  NSStreamStatus status = NSStreamStatusNotOpen;
-+  if (mClosed) {
-+    status = NSStreamStatusClosed;
-+  } else if (mError) {
-+    status = NSStreamStatusError;
-+  } else if (mEOF && mBuffers.count == 0) {
-+    status = NSStreamStatusAtEnd;
-+  } else if (mOpened) {
-+    status = NSStreamStatusOpen;
-+  }
-+  [mCondition unlock];
-+  return status;
-+}
-+
-+- (NSError*)streamError {
-+  [mCondition lock];
-+  NSError* error = [[mError retain] autorelease];
-+  [mCondition unlock];
-+  return error;
-+}
-+
-+- (BOOL)hasBytesAvailable {
-+  [mCondition lock];
-+  BOOL hasBytesAvailable = !mClosed && (!mEOF || mBuffers.count > 0);
-+  [mCondition unlock];
-+  return hasBytesAvailable;
-+}
-+
-+- (BOOL)getBuffer:(uint8_t**)aBuffer length:(NSUInteger*)aLength {
-+  return NO;
-+}
-+
-+- (NSInteger)read:(uint8_t*)aBuffer maxLength:(NSUInteger)aLength {
-+  NSCondition* condition = mCondition;
-+  [condition lock];
-+  auto unlock = MakeScopeExit([condition] { [condition unlock]; });
-+
-+  if (mClosed) {
-+    return -1;
-+  }
-+
-+  NSDate* deadline = mReadTimeout > 0
-+                         ? [NSDate dateWithTimeIntervalSinceNow:mReadTimeout]
-+                         : [NSDate distantFuture];
-+  while (!mEOF && mBuffers.count == 0) {
-+    // The underlying channel is suspended, so resume that before waiting for
-+    // a buffer.
-+    if (!mResumed) {
-+      nsMainThreadPtrHandle<nsIRequest> request = mRequest;
-+      NS_DispatchToMainThread(NS_NewRunnableFunction(
-+          "GeckoInputStreamImpl::Resume", [request]() { request->Resume(); }));
-+      mResumed = YES;
-+    }
-+
-+    if (![mCondition waitUntilDate:deadline]) {
-+      [mError release];
-+      mError = [[NSError alloc] initWithDomain:NSPOSIXErrorDomain
-+                                          code:ETIMEDOUT
-+                                      userInfo:nil];
-+      return -1;
-+    }
-+  }
-+
-+  if (mEOF && mBuffers.count == 0) {
-+    if (mHaveError) {
-+      [mError release];
-+      mError = [[NSError alloc] initWithDomain:NSPOSIXErrorDomain
-+                                          code:EIO
-+                                      userInfo:nil];
-+      return -1;
-+    }
-+
-+    return 0;
-+  }
-+
-+  NSData* buffer = mBuffers.firstObject;
-+  NSUInteger readCount = std::min(aLength, buffer.length - mBufferOffset);
-+  memcpy(aBuffer, static_cast<const uint8_t*>(buffer.bytes) + mBufferOffset,
-+         readCount);
-+  mBufferOffset += readCount;
-+
-+  if (mBufferOffset == buffer.length) {
-+    [mBuffers removeObjectAtIndex:0];
-+    mBufferOffset = 0;
-+  }
-+
-+  return readCount;
-+}
-+
-+- (BOOL)appendBuffer:(NSData*)aBuffer {
-+  NSCondition* condition = mCondition;
-+  [condition lock];
-+  auto unlock = MakeScopeExit([condition] { [condition unlock]; });
-+
-+  if (mClosed || mEOF) {
-+    return NO;
-+  }
-+
-+  [mBuffers addObject:aBuffer];
-+  [mCondition broadcast];
-+  return YES;
-+}
-+
-+- (void)sendEof {
-+  [mCondition lock];
-+  mEOF = YES;
-+  [mCondition broadcast];
-+  [mCondition unlock];
-+}
-+
-+- (void)sendError {
-+  [mCondition lock];
-+  mEOF = YES;
-+  mHaveError = YES;
-+  [mCondition broadcast];
-+  [mCondition unlock];
-+}
-+
-+@end
-+
-+class HeaderVisitor final : public nsIHttpHeaderVisitor {
++class LoaderListener final : public GeckoViewStreamListener {
 + public:
-+  NS_DECL_ISUPPORTS
-+
-+  explicit HeaderVisitor(NSMutableDictionary<NSString*, NSString*>* aHeaders)
-+      : mHeaders(aHeaders) {}
-+
-+  NS_IMETHOD
-+  VisitHeader(const nsACString& aHeader, const nsACString& aValue) override {
-+    mHeaders[ToNSString(aHeader)] = ToNSString(aValue);
-+    return NS_OK;
-+  }
-+
-+ private:
-+  ~HeaderVisitor() = default;
-+
-+  NSMutableDictionary<NSString*, NSString*>* mHeaders;
-+};
-+
-+NS_IMPL_ISUPPORTS(HeaderVisitor, nsIHttpHeaderVisitor)
-+
-+class LoaderListener final : public nsIStreamListener,
-+                             public nsIInterfaceRequestor,
-+                             public nsIChannelEventSink {
-+ public:
-+  NS_DECL_ISUPPORTS
-+  NS_DECL_NSIREQUESTOBSERVER
-+  NS_DECL_NSISTREAMLISTENER
-+  NS_DECL_NSIINTERFACEREQUESTOR
-+  NS_DECL_NSICHANNELEVENTSINK
-+
 +  LoaderListener(FetchCompletion aCompletion, bool aAllowRedirects,
 +                 bool aTestStreamFailure)
-+      : mCompletion([aCompletion copy]),
-+        mAllowRedirects(aAllowRedirects),
-+        mTestStreamFailure(aTestStreamFailure) {}
++      : GeckoViewStreamListener(),
++        mCompletion([aCompletion copy]),
++        mTestStreamFailure(aTestStreamFailure),
++        mAllowRedirects(aAllowRedirects) {}
 +
-+ private:
-+  ~LoaderListener() {
-+    [mCompletion release];
-+    [mStream release];
++  NS_IMETHOD
++  OnDataAvailable(nsIRequest* aRequest, nsIInputStream* aInputStream,
++                  uint64_t aOffset, uint32_t aCount) override {
++    MOZ_ASSERT(mStream);
++
++    if (mTestStreamFailure) {
++      return NS_ERROR_UNEXPECTED;
++    }
++
++    // We only need this for the ReadSegments call, the value is unused.
++    uint32_t countRead;
++    nsresult rv =
++        aInputStream->ReadSegments(WriteSegment, this, aCount, &countRead);
++    NS_ENSURE_SUCCESS(rv, rv);
++    return rv;
 +  }
 +
-+  static nsresult WriteSegment(nsIInputStream* aInputStream, void* aClosure,
-+                               const char* aFromSegment, uint32_t aToOffset,
-+                               uint32_t aCount, uint32_t* aWriteCount);
++  NS_IMETHOD
++  AsyncOnChannelRedirect(nsIChannel* aOldChannel, nsIChannel* aNewChannel,
++                         uint32_t flags,
++                         nsIAsyncVerifyRedirectCallback* callback) override {
++    if (!mAllowRedirects) {
++      return NS_ERROR_ABORT;
++    }
 +
-+  nsresult HandleWebResponse(nsIRequest* aRequest);
++    callback->OnRedirectVerifyCallback(NS_OK);
++    return NS_OK;
++  }
++
++  void SendWebResponse(NSDictionary* aResponse) override {
++    mCompletion(aResponse, nil);
++  }
++
++  void CompleteWithError(nsresult aStatus, nsIChannel* aChannel) override {
++    ::CompleteWithError(mCompletion, aStatus, aChannel);
++  }
++
++  virtual ~LoaderListener() { [mCompletion release]; }
 +
 +  FetchCompletion mCompletion;
-+  GeckoInputStreamImpl* mStream = nil;
-+  const bool mAllowRedirects;
 +  const bool mTestStreamFailure;
++  bool mAllowRedirects;
 +};
-+
-+NS_IMPL_ISUPPORTS(LoaderListener, nsIStreamListener, nsIInterfaceRequestor,
-+                  nsIChannelEventSink)
-+
-+NS_IMETHODIMP
-+LoaderListener::OnStartRequest(nsIRequest* aRequest) {
-+  MOZ_ASSERT(!mStream);
-+
-+  nsresult status;
-+  aRequest->GetStatus(&status);
-+  if (NS_FAILED(status)) {
-+    nsCOMPtr<nsIChannel> channel = do_QueryInterface(aRequest);
-+    CompleteWithError(mCompletion, status, channel);
-+    return NS_OK;
-+  }
-+
-+  nsCOMPtr<nsIChannel> channel = do_QueryInterface(aRequest);
-+  if (channel) {
-+    int32_t classification = nsContentSecurityUtils::ClassifyDownload(channel);
-+    if (classification == nsITransfer::DOWNLOAD_FORBIDDEN) {
-+      channel->Cancel(NS_ERROR_ABORT);
-+      CompleteWithError(mCompletion, NS_ERROR_ABORT, channel);
-+      return NS_OK;
-+    }
-+  }
-+
-+  mStream = [[GeckoInputStreamImpl alloc] initWithRequest:aRequest];
-+
-+  // Suspend the request immediately. It will be resumed when (if) someone
-+  // tries to read the stream.
-+  aRequest->Suspend();
-+
-+  nsresult rv = HandleWebResponse(aRequest);
-+  if (NS_FAILED(rv)) {
-+    CompleteWithError(mCompletion, rv, channel);
-+    return NS_OK;
-+  }
-+
-+  return NS_OK;
-+}
-+
-+NS_IMETHODIMP
-+LoaderListener::OnStopRequest(nsIRequest* aRequest, nsresult aStatusCode) {
-+  if (mStream) {
-+    if (NS_FAILED(aStatusCode)) {
-+      [mStream sendError];
-+    } else {
-+      [mStream sendEof];
-+    }
-+  }
-+  return NS_OK;
-+}
-+
-+NS_IMETHODIMP
-+LoaderListener::OnDataAvailable(nsIRequest* aRequest,
-+                                nsIInputStream* aInputStream, uint64_t aOffset,
-+                                uint32_t aCount) {
-+  MOZ_ASSERT(mStream);
-+
-+  if (mTestStreamFailure) {
-+    return NS_ERROR_UNEXPECTED;
-+  }
-+
-+  // We only need this for the ReadSegments call, the value is unused.
-+  uint32_t countRead;
-+  nsresult rv =
-+      aInputStream->ReadSegments(WriteSegment, this, aCount, &countRead);
-+  NS_ENSURE_SUCCESS(rv, rv);
-+  return rv;
-+}
-+
-+NS_IMETHODIMP
-+LoaderListener::GetInterface(const nsIID& aIID, void** aResultOut) {
-+  if (aIID.Equals(NS_GET_IID(nsIChannelEventSink))) {
-+    *aResultOut = static_cast<nsIChannelEventSink*>(this);
-+    NS_ADDREF_THIS();
-+    return NS_OK;
-+  }
-+
-+  return NS_ERROR_NO_INTERFACE;
-+}
-+
-+NS_IMETHODIMP
-+LoaderListener::AsyncOnChannelRedirect(
-+    nsIChannel* aOldChannel, nsIChannel* aNewChannel, uint32_t aFlags,
-+    nsIAsyncVerifyRedirectCallback* aCallback) {
-+  if (!mAllowRedirects) {
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  aCallback->OnRedirectVerifyCallback(NS_OK);
-+  return NS_OK;
-+}
-+
-+/* static */
-+nsresult LoaderListener::WriteSegment(nsIInputStream* aInputStream,
-+                                      void* aClosure, const char* aFromSegment,
-+                                      uint32_t aToOffset, uint32_t aCount,
-+                                      uint32_t* aWriteCount) {
-+  LoaderListener* self = static_cast<LoaderListener*>(aClosure);
-+  MOZ_ASSERT(self);
-+  MOZ_ASSERT(self->mStream);
-+
-+  *aWriteCount = aCount;
-+
-+  NSData* buffer = [NSData dataWithBytes:aFromSegment length:aCount];
-+  if (![self->mStream appendBuffer:buffer]) {
-+    // The stream was closed or something, abort reading this channel.
-+    return NS_ERROR_ABORT;
-+  }
-+
-+  return NS_OK;
-+}
-+
-+nsresult LoaderListener::HandleWebResponse(nsIRequest* aRequest) {
-+  nsresult rv;
-+
-+  nsCOMPtr<nsIChannel> channel = do_QueryInterface(aRequest, &rv);
-+  NS_ENSURE_SUCCESS(rv, rv);
-+
-+  nsCOMPtr<nsIURI> uri;
-+  rv = channel->GetURI(getter_AddRefs(uri));
-+  NS_ENSURE_SUCCESS(rv, rv);
-+
-+  nsAutoCString uriSpec;
-+  rv = uri->GetSpec(uriSpec);
-+  NS_ENSURE_SUCCESS(rv, rv);
-+
-+  NSMutableDictionary* response = [NSMutableDictionary dictionary];
-+  NSMutableDictionary<NSString*, NSString*>* headers =
-+      [NSMutableDictionary dictionary];
-+  response[@"uri"] = ToNSString(uriSpec);
-+  response[@"headers"] = headers;
-+  response[@"body"] = mStream;
-+
-+  nsString filename;
-+  if (NS_SUCCEEDED(channel->GetContentDispositionFilename(filename))) {
-+    headers[@"Content-Disposition"] =
-+        [NSString stringWithFormat:@"attachment; filename=\"%s\"",
-+                                   NS_ConvertUTF16toUTF8(filename).get()];
-+  }
-+
-+  nsCOMPtr<nsILoadInfo> loadInfo = channel->LoadInfo();
-+  response[@"redirected"] = @(!loadInfo->RedirectChain().IsEmpty());
-+
-+  auto [certificate, isSecure] = CertificateFromChannel(channel);
-+  response[@"isSecure"] = @(isSecure);
-+  response[@"certificate"] = certificate;
-+
-+  nsCOMPtr<nsIHttpChannel> httpChannel(do_QueryInterface(channel, &rv));
-+  if (httpChannel) {
-+    uint32_t statusCode;
-+    rv = httpChannel->GetResponseStatus(&statusCode);
-+    NS_ENSURE_SUCCESS(rv, rv);
-+    response[@"statusCode"] = @(statusCode);
-+
-+    RefPtr<HeaderVisitor> visitor = new HeaderVisitor(headers);
-+    rv = httpChannel->VisitResponseHeaders(visitor);
-+    NS_ENSURE_SUCCESS(rv, rv);
-+  } else {
-+    nsCString contentType;
-+    if (NS_SUCCEEDED(channel->GetContentType(contentType))) {
-+      headers[@"Content-Type"] = ToNSString(contentType);
-+    }
-+
-+    int64_t contentLength = 0;
-+    if (NS_SUCCEEDED(channel->GetContentLength(&contentLength))) {
-+      headers[@"Content-Length"] = @(contentLength).stringValue;
-+    }
-+  }
-+
-+  mCompletion(response, nil);
-+  return NS_OK;
-+}
 +
 +class DNSListener final : public nsIDNSListener {
 + public:

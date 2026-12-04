@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/EventDispatcher.mm b/widget/uikit/EventDispatcher.mm
-index db8380bd78c2..9ba37cb1a04e 100644
+index db8380bd78c2..30f1a1dec1ad 100644
 --- a/widget/uikit/EventDispatcher.mm
 +++ b/widget/uikit/EventDispatcher.mm
 @@ -6,6 +6,7 @@
@@ -32,14 +32,14 @@ index db8380bd78c2..9ba37cb1a04e 100644
    return NS_OK;
  }
  
-+void EventDispatcher::DispatchToEmbedder(const nsAString& aEvent) {
++void EventDispatcher::DispatchToEmbedder(const nsAString& aEvent, id aMessage) {
 +  AssertIsOnMainThread();
 +  if (!mDispatcher) {
 +    return;
 +  }
 +  id<SwiftEventDispatcher> dispatcher = (id<SwiftEventDispatcher>)mDispatcher;
 +  [dispatcher dispatchToSwift:XPCOMStringToNSString(aEvent)
-+                      message:nil
++                      message:aMessage
 +                     callback:nil];
 +}
 +

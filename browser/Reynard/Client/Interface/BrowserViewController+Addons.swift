@@ -63,14 +63,8 @@ extension BrowserViewController: AddonCoordinatorDelegate {
     func confirmAddonDownload(
         _ coordinator: AddonCoordinator,
         options: [String: Any?]
-    ) async -> DownloadStore.WebExtensionDownloadItem? {
-        guard let pendingDownload = DownloadStore.shared.pendingDownload(
-            from: options
-        ) else {
-            return nil
-        }
-        
-        return await downloadsCoordinator.confirmWebExtensionDownload(pendingDownload)
+    ) async -> DownloadManager.WebExtensionDownloadItem? {
+        return await downloadsCoordinator.confirmWebExtensionDownload(options)
     }
     
     func restoreAddonTabInteraction(_ coordinator: AddonCoordinator) {

@@ -17,7 +17,7 @@ protocol AddonCoordinatorDelegate: AnyObject {
     func presentAddonAlert(_ coordinator: AddonCoordinator, title: String?, message: String)
     func dismissAddonModal(_ coordinator: AddonCoordinator, completion: (() -> Void)?) -> Bool
     @MainActor
-    func confirmAddonDownload(_ coordinator: AddonCoordinator, options: [String: Any?]) async -> DownloadStore.WebExtensionDownloadItem?
+    func confirmAddonDownload(_ coordinator: AddonCoordinator, options: [String: Any?]) async -> DownloadManager.WebExtensionDownloadItem?
     func restoreAddonTabInteraction(_ coordinator: AddonCoordinator)
 }
 
@@ -34,8 +34,7 @@ final class AddonCoordinator: NSObject, AddonEmbedderDelegate {
     private let iconCache = NSCache<NSString, UIImage>()
     private let iconLoadingQueue = DispatchQueue(label: "com.minh-ton.Reynard.AddonCoordinator.IconLoadingQueue", qos: .utility)
     private var loadingIconIDs = Set<String>()
-    private var pendingAddonDownloadPaths = Set<String>()
-    private var pendingWebExtensionDownloadsByPath: [String: DownloadStore.WebExtensionDownloadItem] = [:]
+    private var pendingWebExtensionDownloadsByPath: [String: DownloadManager.WebExtensionDownloadItem] = [:]
     private let updateCoordinator = AddonUpdateCoordinator.shared
     
     init(
@@ -59,33 +58,21 @@ final class AddonCoordinator: NSObject, AddonEmbedderDelegate {
         delegate?.refreshAddonChrome(self)
     }
     
-    func handleExternalResponse(_ response: ExternalResponseInfo) -> Bool {
-        guard shouldInterceptAMOInstall(response) else {
+    func handleExternalResponse(_ response: WebResponse) -> Bool {
+        guard shouldInterceptAMOInstall(response),
+              let body = response.body else {
             return false
         }
         
-        pendingAddonDownloadPaths.insert(response.localFilePath)
-        return true
-    }
-    
-    func shouldContinueExternalResponse(localFilePath: String) -> Bool {
-        return pendingAddonDownloadPaths.contains(localFilePath)
-    }
-    
-    func completeExternalResponse(localFilePath: String, succeeded: Bool) -> Bool {
-        guard pendingAddonDownloadPaths.remove(localFilePath) != nil else {
-            return false
-        }
-        
-        let packageFileURL = URL(fileURLWithPath: localFilePath)
-        guard succeeded else {
-            try? FileManager.default.removeItem(at: packageFileURL)
-            return true
-        }
-        
+        let packageFileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).xpi", isDirectory: false)
         Task { @MainActor [weak self] in
             defer {
                 try? FileManager.default.removeItem(at: packageFileURL)
+            }
+            
+            guard let data = await Task.detached(operation: { body.readData() }).value,
+                  (try? data.write(to: packageFileURL)) != nil else {
+                return
             }
             
             do {
@@ -331,7 +318,7 @@ final class AddonCoordinator: NSObject, AddonEmbedderDelegate {
             fileSize = 0
         }
         
-        DownloadStore.shared.completeCapturedDownload(
+        DownloadManager.shared.completeCapturedDownload(
             localFilePath: localFilePath,
             succeeded: succeeded
         )
@@ -429,8 +416,8 @@ final class AddonCoordinator: NSObject, AddonEmbedderDelegate {
         return pageActionsBySession[key]?[addon.id] ?? addon.pageAction
     }
     
-    private func shouldInterceptAMOInstall(_ response: ExternalResponseInfo) -> Bool {
-        guard let url = URL(string: response.url),
+    private func shouldInterceptAMOInstall(_ response: WebResponse) -> Bool {
+        guard let url = URL(string: response.uri),
               url.host?.lowercased() == "addons.mozilla.org" else {
             return false
         }

@@ -1,8 +1,8 @@
 diff --git a/widget/uikit/moz.build b/widget/uikit/moz.build
-index 3f86e230427a..8f5531946e95 100644
+index 3f86e230427a..ab38941cc5d4 100644
 --- a/widget/uikit/moz.build
 +++ b/widget/uikit/moz.build
-@@ -8,36 +8,64 @@ with Files("**"):
+@@ -8,36 +8,65 @@ with Files("**"):
  with Files("*TextInput*"):
      BUG_COMPONENT = ("Core", "DOM: UI Events & Focus Handling")
  
@@ -45,6 +45,7 @@ index 3f86e230427a..8f5531946e95 100644
 +    "GeckoTouchSupport.mm",
 +    "GeckoVideoFullscreenSupport.mm",
 +    "GeckoViewPrintSupport.mm",
++    "GeckoViewStreamListener.mm",
      "GfxInfo.cpp",
      "IOSBridge.mm",
      "MediaKeysEventSourceFactory.cpp",
@@ -67,7 +68,7 @@ index 3f86e230427a..8f5531946e95 100644
  ]
  
  include("/ipc/chromium/chromium-config.mozbuild")
-@@ -55,6 +83,10 @@ XPCOM_MANIFESTS += [
+@@ -55,6 +84,10 @@ XPCOM_MANIFESTS += [
  ]
  
  OS_LIBS += [

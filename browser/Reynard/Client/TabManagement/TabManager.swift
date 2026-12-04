@@ -987,9 +987,6 @@ final class TabManager: NSObject {
     }
     
     func handleSessionTermination(_ session: GeckoSession, recoverAutomatically: Bool) {
-        DownloadStore.shared.failCapturedDownloads(for: session)
-        sessionManager.clearExternalResponseRetention(for: session)
-        
         guard let tab = tab(for: session) else {
             return
         }

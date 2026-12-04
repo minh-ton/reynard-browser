@@ -18,7 +18,7 @@ public class GeckoWebExecutor {
         
         return try await withCheckedThrowingContinuation { continuation in
             GeckoViewFetch(request.payload, flags) { response, error in
-                if let response {
+                if let response = response as? [String: Any?] {
                     continuation.resume(returning: WebResponse(response: response))
                 } else {
                     continuation.resume(throwing: WebRequestError(message: error as? [String: Any?]))
