@@ -29,7 +29,7 @@ final class JITController {
         getEntitlementValue("com.apple.private.security.no-sandbox")
     }
     
-    func startBackgroundAudioIfNeeded() {
+    @objc private func startBackgroundAudio() {
         guard !usePtraceJIT(),
               Prefs.JITSettings.isJITEnabled,
               hasTXMSupport(),
@@ -41,6 +41,13 @@ final class JITController {
     }
     
     func start() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(startBackgroundAudio),
+            name: UIApplication.didFinishLaunchingNotification,
+            object: nil
+        )
+        
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleApplicationDidBecomeActive),
