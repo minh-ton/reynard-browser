@@ -1,9 +1,12 @@
 diff --git a/widget/uikit/nsLookAndFeel.mm b/widget/uikit/nsLookAndFeel.mm
-index f487a519ce44..3b201adfc217 100644
+index f487a519ce44..7c74868c8534 100644
 --- a/widget/uikit/nsLookAndFeel.mm
 +++ b/widget/uikit/nsLookAndFeel.mm
-@@ -4,20 +4,58 @@
+@@ -2,22 +2,75 @@
+  * License, v. 2.0. If a copy of the MPL was not distributed with this
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
  
++#import <GameController/GameController.h>
  #import <UIKit/UIColor.h>
  #import <UIKit/UIInterface.h>
 +#import <UIKit/UIScreen.h>
@@ -20,6 +23,7 @@ index f487a519ce44..3b201adfc217 100644
  
  using namespace mozilla;
  
+-nsLookAndFeel::nsLookAndFeel() : mInitialized(false) {}
 +static bool sSystemUsesDarkTheme;
 +static bool sSystemUsesDarkThemeInitialized;
 +
@@ -40,7 +44,21 @@ index f487a519ce44..3b201adfc217 100644
 +  return [UITraitCollection traitCollectionWithUserInterfaceStyle:style];
 +}
 +
- nsLookAndFeel::nsLookAndFeel() : mInitialized(false) {}
++nsLookAndFeel::nsLookAndFeel() : mInitialized(false) {
++  if (@available(iOS 14.0, *)) {
++    for (NSNotificationName name in
++         @[ GCMouseDidConnectNotification, GCMouseDidDisconnectNotification ]) {
++      [[NSNotificationCenter defaultCenter]
++          addObserverForName:name
++                      object:nil
++                       queue:[NSOperationQueue mainQueue]
++                  usingBlock:^(NSNotification* aNotification) {
++                    LookAndFeel::NotifyChangedAllWindows(
++                        widget::ThemeChangeKind::StyleAndLayout);
++                  }];
++    }
++  }
++}
  
  nsLookAndFeel::~nsLookAndFeel() {}
  
@@ -61,7 +79,7 @@ index f487a519ce44..3b201adfc217 100644
  static nscolor GetColorFromUIColor(UIColor* aColor) {
    CGColorRef cgColor = [aColor CGColor];
    CGColorSpaceModel model = CGColorSpaceGetModel(CGColorGetColorSpace(cgColor));
-@@ -34,6 +72,11 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
+@@ -34,6 +87,11 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
    return 0;
  }
  
@@ -73,7 +91,7 @@ index f487a519ce44..3b201adfc217 100644
  void nsLookAndFeel::NativeInit() { EnsureInit(); }
  
  void nsLookAndFeel::RefreshImpl() {
-@@ -49,9 +92,13 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
+@@ -49,9 +107,13 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
    nsresult res = NS_OK;
  
    switch (aID) {
@@ -89,7 +107,7 @@ index f487a519ce44..3b201adfc217 100644
      case ColorID::MozMenuhover:
        aResult = NS_RGB(0xee, 0xee, 0xee);
        break;
-@@ -92,7 +139,7 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
+@@ -92,7 +154,7 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
      case ColorID::Menutext:
      case ColorID::Infotext:
      case ColorID::Windowtext:
@@ -98,7 +116,7 @@ index f487a519ce44..3b201adfc217 100644
        break;
      case ColorID::Activecaption:
        aResult = NS_RGB(0xff, 0xff, 0xff);
-@@ -101,14 +148,15 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
+@@ -101,14 +163,15 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
        aResult = NS_RGB(0x00, 0x00, 0x00);
        break;
      case ColorID::Appworkspace:
@@ -116,7 +134,7 @@ index f487a519ce44..3b201adfc217 100644
        break;
      case ColorID::Buttonhighlight:
        aResult = NS_RGB(0xFF, 0xFF, 0xFF);
-@@ -117,7 +165,7 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
+@@ -117,7 +180,7 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
        aResult = NS_RGB(0xDC, 0xDC, 0xDC);
        break;
      case ColorID::Graytext:
@@ -125,7 +143,7 @@ index f487a519ce44..3b201adfc217 100644
        break;
      case ColorID::Inactiveborder:
        aResult = NS_RGB(0xff, 0xff, 0xff);
-@@ -147,7 +195,7 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
+@@ -147,7 +210,7 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
        aResult = NS_RGB(0xDA, 0xDA, 0xDA);
        break;
      case ColorID::Menu:
@@ -134,7 +152,7 @@ index f487a519ce44..3b201adfc217 100644
        break;
      case ColorID::Infobackground:
        aResult = NS_RGB(0xFF, 0xFF, 0xC7);
-@@ -158,21 +206,22 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
+@@ -158,21 +221,22 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
      case ColorID::Window:
      case ColorID::Field:
      case ColorID::MozCombobox:
@@ -161,7 +179,7 @@ index f487a519ce44..3b201adfc217 100644
        break;
      case ColorID::MozMacFocusring:
        aResult = NS_RGB(0x3F, 0x98, 0xDD);
-@@ -196,6 +245,7 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
+@@ -196,6 +260,7 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
        break;
      case ColorID::Linktext:
      case ColorID::Activetext:
@@ -169,17 +187,31 @@ index f487a519ce44..3b201adfc217 100644
      case ColorID::TargetTextBackground:
      case ColorID::TargetTextForeground:
        aResult = GetStandinForNativeColor(aID, aColorScheme);
-@@ -293,6 +343,9 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
+@@ -293,6 +358,23 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
      case IntID::SpellCheckerUnderlineStyle:
        aResult = static_cast<int32_t>(StyleTextDecorationStyle::Dotted);
        break;
 +    case IntID::TouchDeviceSupportPresent:
 +      aResult = 1;
 +      break;
++    case IntID::PrimaryPointerCapabilities:
++      aResult = static_cast<int32_t>(PointerCapabilities::Coarse);
++      break;
++    case IntID::AllPointerCapabilities: {
++      PointerCapabilities capabilities = PointerCapabilities::Coarse;
++      if (@available(iOS 14.0, *)) {
++        if ([GCMouse mice].count > 0) {
++          capabilities |=
++              PointerCapabilities::Fine | PointerCapabilities::Hover;
++        }
++      }
++      aResult = static_cast<int32_t>(capabilities);
++      break;
++    }
      case IntID::ContextMenuOffsetVertical:
      case IntID::ContextMenuOffsetHorizontal:
        aResult = 2;
-@@ -301,6 +354,11 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
+@@ -301,6 +383,11 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
        aResult = 0;
        res = NS_ERROR_FAILURE;
    }
@@ -191,7 +223,7 @@ index f487a519ce44..3b201adfc217 100644
    return res;
  }
  
-@@ -325,20 +383,10 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
+@@ -325,20 +412,10 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
  
  bool nsLookAndFeel::NativeGetFont(FontID aID, nsString& aFontName,
                                    gfxFontStyle& aFontStyle) {
@@ -216,7 +248,7 @@ index f487a519ce44..3b201adfc217 100644
  }
  
  void nsLookAndFeel::EnsureInit() {
-@@ -347,7 +395,7 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
+@@ -347,7 +424,7 @@ static nscolor GetColorFromUIColor(UIColor* aColor) {
    }
    mInitialized = true;
  
