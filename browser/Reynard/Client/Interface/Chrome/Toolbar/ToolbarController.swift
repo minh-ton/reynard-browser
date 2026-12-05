@@ -23,6 +23,7 @@ final class ToolbarController {
     
     private enum UX {
         static let toolbarScrollFactor: CGFloat = 0.8
+        static let scrollThreshold: CGFloat = 50
         static let maximumTransitionSpeed: CGFloat = 600
         static let manualCollapseSpeedMultiplier: CGFloat = 2
         static let maxTextCenterDuration: TimeInterval = 0.2
@@ -41,6 +42,7 @@ final class ToolbarController {
     private var maxToolbarOffset: CGFloat = 0
     private var maxTopToolbarOffset: CGFloat = 0
     private var scrollPosition: CGFloat = 0
+    private var scrollDistance: CGFloat = 0
     private var snapOrigin: CGFloat = 0
     private var targetOffset: CGFloat = 0
     private var snapStartTime: CFTimeInterval?
@@ -213,6 +215,14 @@ final class ToolbarController {
             return
         }
         
+        if delta * scrollDistance < 0 {
+            scrollDistance = 0
+        }
+        scrollDistance += delta
+        guard abs(scrollDistance) > UX.scrollThreshold else {
+            return
+        }
+        
         // Resume from the visible position when scrolling takes over or changes direction.
         if animationDisplayLink == nil || snapStartTime != nil || delta * (targetOffset - transitionOffset) < 0 {
             targetOffset = transitionOffset
@@ -241,6 +251,7 @@ final class ToolbarController {
     
     private func beginSnap(to destination: CGFloat? = nil) {
         pendingSnap = nil
+        scrollDistance = 0
         snapOrigin = transitionOffset
         let shouldExpand = scrollPosition < maxTopToolbarOffset || targetOffset < maxTransitionOffset / 2
         targetOffset = destination ?? (shouldExpand ? 0 : maxTransitionOffset)
