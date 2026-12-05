@@ -194,7 +194,10 @@ final class ToolbarController {
     // MARK: - Locking
     
     func lock(for reason: LockReason) {
-        guard lockReasons.insert(reason).inserted else { return }
+        guard lockReasons.insert(reason).inserted,
+              reason != .inputRelocation else {
+            return
+        }
         reset(
             preserveManualCollapse: reason == .pageNavigation || reason == .historyNavigation
         )
