@@ -1,6 +1,6 @@
 diff --git a/ipc/glue/NSExtensionProcessPriority.mm b/ipc/glue/NSExtensionProcessPriority.mm
 new file mode 100644
-index 000000000000..81820301b4e9
+index 000000000000..db409809794d
 --- /dev/null
 +++ b/ipc/glue/NSExtensionProcessPriority.mm
 @@ -0,0 +1,276 @@
@@ -102,11 +102,11 @@ index 000000000000..81820301b4e9
 +// iOS 15-18 has one combined attribute per tier:
 +//   Workspace-ForegroundFocal        UI focal CPU and GPU, band 100, active
 +//                                    memory limit.
-+//   Workspace-ForegroundSuspendable  Band 100, active memory limit, no CPU
-+//                                    role.
++//   Workspace-BackgroundActive       Non-interactive CPU and background GPU,
++//                                    band 40, keeps the current memory limit.
 +//   Workspace-BackgroundUtility      Background CPU, band 40, keeps the
 +//                                    current memory limit.
-+// iOS 15 uses an older band scale (10, 10 and 4) and has no memory limit
++// iOS 15 uses an older band scale (10, 4 and 4) and has no memory limit
 +// grants in these attributes.
 +//
 +// iOS 14 has no com.apple.frontboard domain.
@@ -138,7 +138,7 @@ index 000000000000..81820301b4e9
 +      case ProcessTier::Foreground:
 +        return @[ @"Workspace-ForegroundFocal" ];
 +      case ProcessTier::NonInteractive:
-+        return @[ @"Workspace-ForegroundSuspendable" ];
++        return @[ @"Workspace-BackgroundActive" ];
 +      case ProcessTier::Background:
 +        return @[ @"Workspace-BackgroundUtility" ];
 +      case ProcessTier::Idle:
