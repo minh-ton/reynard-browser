@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoEditableSupport.mm b/widget/uikit/GeckoEditableSupport.mm
 new file mode 100644
-index 000000000000..bbf470155ef7
+index 000000000000..ac06a71e788f
 --- /dev/null
 +++ b/widget/uikit/GeckoEditableSupport.mm
-@@ -0,0 +1,4351 @@
+@@ -0,0 +1,4363 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -4299,10 +4299,22 @@ index 000000000000..bbf470155ef7
 +    return nil;
 +  }
 +
++  BOOL acceptsLoginCredentials =
++      [mEditable.mAutofillField[@"acceptsLoginCredentials"] boolValue];
++  if (@available(iOS 15.0, *)) {
++    // iOS 15+ supports the v2 _autofillContext contract where non-login fields
++    // can provide _WebViewURL without triggering password autofill.
++  } else if (!acceptsLoginCredentials) {
++    // Prior to iOS 15, UIKit treats any non-nil _autofillContext as a login
++    // credential field and forces third-party keyboards to fall back to the
++    // system keyboard.
++    return nil;
++  }
++
 +  // https://github.com/WebKit/WebKit/blob/f82ca57ad9b7224c783cac937d15415af50d380f/Source/WebKit/UIProcess/ios/WKContentViewInteraction.mm#L11803
 +  NSMutableDictionary* context = [NSMutableDictionary
 +      dictionaryWithDictionary:@{@"_WKAutofillContextVersion" : @2}];
-+  if ([mEditable.mAutofillField[@"acceptsLoginCredentials"] boolValue]) {
++  if (acceptsLoginCredentials) {
 +    context[@"_acceptsLoginCredentials"] = @YES;
 +  }
 +
