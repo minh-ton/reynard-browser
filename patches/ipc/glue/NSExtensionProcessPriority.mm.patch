@@ -1,9 +1,9 @@
 diff --git a/ipc/glue/NSExtensionProcessPriority.mm b/ipc/glue/NSExtensionProcessPriority.mm
 new file mode 100644
-index 000000000000..baa15d613858
+index 000000000000..81820301b4e9
 --- /dev/null
 +++ b/ipc/glue/NSExtensionProcessPriority.mm
-@@ -0,0 +1,312 @@
+@@ -0,0 +1,276 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -15,8 +15,6 @@ index 000000000000..baa15d613858
 +
 +#import <Foundation/Foundation.h>
 +#import <UIKit/UIKit.h>
-+
-+#include "mozilla/Hal.h"
 +
 +using namespace mozilla::hal;
 +
@@ -31,13 +29,12 @@ index 000000000000..baa15d613858
 +- (BOOL)acquireWithError:(NSError* _Nullable*)error;
 +@end
 +
-+enum class ProcessTier { Idle, Background, Media, Foreground };
++enum class ProcessTier { Idle, Background, NonInteractive, Foreground };
 +
 +static NSMutableDictionary<NSNumber*, NSNumber*>* sContentPriorities;
 +static NSMutableSet<NSNumber*>* sNonContentPids;
 +static NSMutableDictionary<NSNumber*, id>* sAssertions;
 +static bool sForeground = true;
-+static bool sAudioPlaying = false;
 +
 +static dispatch_queue_t ProcessPriorityQueue() {
 +  static dispatch_queue_t queue;
@@ -56,26 +53,18 @@ index 000000000000..baa15d613858
 +
 +static ProcessTier TierForProcess(NSNumber* aPid) {
 +  if ([sNonContentPids containsObject:aPid]) {
-+    if (sForeground) {
-+      return ProcessTier::Foreground;
-+    }
-+    return sAudioPlaying ? ProcessTier::Media : ProcessTier::Idle;
++    return sForeground ? ProcessTier::Foreground : ProcessTier::NonInteractive;
 +  }
 +
 +  switch (sContentPriorities[aPid].intValue) {
 +    case PROCESS_PRIORITY_FOREGROUND_HIGH:
 +    case PROCESS_PRIORITY_FOREGROUND:
-+      if (sForeground) {
-+        return ProcessTier::Foreground;
-+      }
-+      return sAudioPlaying ? ProcessTier::Media : ProcessTier::Idle;
++      return sForeground ? ProcessTier::Foreground
++                         : ProcessTier::NonInteractive;
 +    case PROCESS_PRIORITY_FOREGROUND_KEYBOARD:
 +    case PROCESS_PRIORITY_PREALLOC:
 +    case PROCESS_PRIORITY_BACKGROUND_PERCEIVABLE:
-+      if (sForeground || sAudioPlaying) {
-+        return ProcessTier::Background;
-+      }
-+      return ProcessTier::Idle;
++      return ProcessTier::Background;
 +    default:
 +      return ProcessTier::Idle;
 +  }
@@ -89,11 +78,11 @@ index 000000000000..baa15d613858
 +//
 +// The tiers match the ones WebKit uses for its BrowserEngineKit processes.
 +// Higher jetsam bands are killed later.
-+//   Foreground  UI focal CPU and GPU, band 100, active memory limit.
-+//   Media       non-interactive CPU, background GPU, band 100, active memory
-+//               limit.
-+//   Background  background CPU, band 40, keeps the current memory limit.
-+//   Idle        no assertion, so the process can be suspended.
++//   Foreground      UI focal CPU and GPU, band 100, active memory limit.
++//   NonInteractive  non-interactive CPU, background GPU, band 100, active
++//                   memory limit.
++//   Background      background CPU, band 40, keeps the current memory limit.
++//   Idle            no assertion, so the process can be suspended.
 +//
 +// The parent app sits at band 101 when focal, 100 while playing media in the
 +// background and 40 while finishing a background task, so children never rank
@@ -129,7 +118,7 @@ index 000000000000..baa15d613858
 +          @"SuspendableRole-UIFocal", @"SuspendableJetsamPriority-Foreground",
 +          @"SuspendableJetsamLimit-ActiveUI"
 +        ];
-+      case ProcessTier::Media:
++      case ProcessTier::NonInteractive:
 +        return @[
 +          @"SuspendableRole-NonUI", @"SuspendableJetsamPriority-Foreground",
 +          @"SuspendableJetsamLimit-ActiveUI"
@@ -148,7 +137,7 @@ index 000000000000..baa15d613858
 +    switch (aTier) {
 +      case ProcessTier::Foreground:
 +        return @[ @"Workspace-ForegroundFocal" ];
-+      case ProcessTier::Media:
++      case ProcessTier::NonInteractive:
 +        return @[ @"Workspace-ForegroundSuspendable" ];
 +      case ProcessTier::Background:
 +        return @[ @"Workspace-BackgroundUtility" ];
@@ -212,26 +201,6 @@ index 000000000000..baa15d613858
 +  });
 +}
 +
-+static void SetAudioPlaying(bool aAudioPlaying) {
-+  dispatch_async(ProcessPriorityQueue(), ^{
-+    if (sAudioPlaying == aAudioPlaying) {
-+      return;
-+    }
-+
-+    sAudioPlaying = aAudioPlaying;
-+    UpdateAllAssertions();
-+  });
-+}
-+
-+class AudioPlayingObserver final : public WakeLockObserver {
-+ public:
-+  void Notify(const WakeLockInformation& aInfo) override {
-+    if (aInfo.topic().EqualsLiteral("audio-playing")) {
-+      SetAudioPlaying(aInfo.numLocks() > 0);
-+    }
-+  }
-+};
-+
 +static bool HasForegroundScene() {
 +  for (UIScene* scene in UIApplication.sharedApplication.connectedScenes) {
 +    if (scene.activationState == UISceneActivationStateForegroundActive ||
@@ -263,11 +232,6 @@ index 000000000000..baa15d613858
 +                }];
 +  }
 +
-+  RegisterWakeLockObserver(new AudioPlayingObserver());
-+
-+  WakeLockInformation audioInfo;
-+  GetWakeLockInfo(u"audio-playing"_ns, &audioInfo);
-+  SetAudioPlaying(audioInfo.numLocks() > 0);
 +  SetForeground(HasForegroundScene());
 +}
 +
