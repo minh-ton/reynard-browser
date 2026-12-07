@@ -149,7 +149,7 @@ BOOL sendDebugCommand(DebugProxyHandle *debugProxy, NSString *commandString, NSS
     debugserver_command_free(command);
     
     if (ffiError) {
-        if (error) *error = MakeError(DebugCommandSendFailed);
+        if (error) *error = MakeFFIError(DebugCommandSendFailed, ffiError);
         
         idevice_error_free(ffiError);
         if (response) idevice_string_free(response);
@@ -192,7 +192,7 @@ BOOL connectDebugSession(DeviceProvider *provider, DebugSession *session, NSStri
     RpPairingFileHandle *rpPairingFile = NULL;
     ffiError = rp_pairing_file_read(resolvedPairingFilePath.fileSystemRepresentation, &rpPairingFile);
     if (ffiError) {
-        if (error) *error = MakeError(PairingFileReadFailed);
+        if (error) *error = MakeFFIError(PairingFileReadFailed, ffiError);
         idevice_error_free(ffiError);
         return NO;
     }
@@ -214,7 +214,7 @@ BOOL connectDebugSession(DeviceProvider *provider, DebugSession *session, NSStri
     rp_pairing_file_free(rpPairingFile);
     
     if (ffiError || !session->adapter || !session->handshake) {
-        if (error) *error = MakeError(TunnelCreateFailed);
+        if (error) *error = MakeFFIError(TunnelCreateFailed, ffiError);
         if (ffiError) idevice_error_free(ffiError);
         freeDebugSession(session);
         return NO;
@@ -222,7 +222,7 @@ BOOL connectDebugSession(DeviceProvider *provider, DebugSession *session, NSStri
     
     ffiError = remote_server_connect_rsd(session->adapter, session->handshake, &session->remoteServer);
     if (ffiError) {
-        if (error) *error = MakeError(RemoteServerConnectFailed);
+        if (error) *error = MakeFFIError(RemoteServerConnectFailed, ffiError);
         idevice_error_free(ffiError);
         freeDebugSession(session);
         return NO;
@@ -230,7 +230,7 @@ BOOL connectDebugSession(DeviceProvider *provider, DebugSession *session, NSStri
     
     ffiError = debug_proxy_connect_rsd(session->adapter, session->handshake, &session->debugProxy);
     if (ffiError) {
-        if (error) *error = MakeError(DebugProxyConnectFailed);
+        if (error) *error = MakeFFIError(DebugProxyConnectFailed, ffiError);
         idevice_error_free(ffiError);
         freeDebugSession(session);
         return NO;
@@ -258,7 +258,7 @@ static BOOL prepareMemoryRegion(DebugProxyHandle *debugProxy, uint64_t startAddr
         
         IdeviceFfiError *ffiError = debug_proxy_send_raw(debugProxy, packets.bytes, packets.length);
         if (ffiError) {
-            if (error) *error = MakeError(DebugCommandSendFailed);
+            if (error) *error = MakeFFIError(DebugCommandSendFailed, ffiError);
             idevice_error_free(ffiError);
             return NO;
         }
@@ -269,7 +269,7 @@ static BOOL prepareMemoryRegion(DebugProxyHandle *debugProxy, uint64_t startAddr
             if (response) idevice_string_free(response);
             
             if (ffiError) {
-                if (error) *error = MakeError(DebugCommandSendFailed);
+                if (error) *error = MakeFFIError(DebugCommandSendFailed, ffiError);
                 idevice_error_free(ffiError);
                 return NO;
             }
@@ -382,7 +382,7 @@ DeviceProvider *createDeviceProvider(NSString *pairingFilePath, NSString *target
     RpPairingFileHandle *rpPairingFile = NULL;
     IdeviceFfiError *ffiError = rp_pairing_file_read(pairingFilePath.fileSystemRepresentation, &rpPairingFile);
     if (ffiError) {
-        if (error) *error = MakeError(PairingFileReadFailed);
+        if (error) *error = MakeFFIError(PairingFileReadFailed, ffiError);
         idevice_error_free(ffiError);
         return NULL;
     }
@@ -404,7 +404,7 @@ DeviceProvider *createDeviceProvider(NSString *pairingFilePath, NSString *target
     rp_pairing_file_free(rpPairingFile);
     
     if (ffiError || !adapter || !handshake) {
-        if (error) *error = MakeError(TunnelCreateFailed);
+        if (error) *error = MakeFFIError(TunnelCreateFailed, ffiError);
         if (ffiError) idevice_error_free(ffiError);
         if (handshake) rsd_handshake_free(handshake);
         if (adapter) adapter_free(adapter);
@@ -414,7 +414,7 @@ DeviceProvider *createDeviceProvider(NSString *pairingFilePath, NSString *target
     HeartbeatClientHandle *heartbeatClient = NULL;
     ffiError = heartbeat_connect_rsd(adapter, handshake, &heartbeatClient);
     if (ffiError) {
-        if (error) *error = MakeError(HeartbeatConnectFailed);
+        if (error) *error = MakeFFIError(HeartbeatConnectFailed, ffiError);
         idevice_error_free(ffiError);
         rsd_handshake_free(handshake);
         adapter_free(adapter);
@@ -479,14 +479,14 @@ static BOOL isLegacyDDIMounted(DeviceProvider *provider, BOOL *mountedOut, NSErr
     size_t deviceCount = 0;
     IdeviceFfiError *ffiError = image_mounter_connect_rsd(provider->adapter, provider->handshake, &mounterClient);
     if (ffiError) {
-        if (error) *error = MakeError(ImageMounterConnectFailed);
+        if (error) *error = MakeFFIError(ImageMounterConnectFailed, ffiError);
         idevice_error_free(ffiError);
         return NO;
     }
     
     ffiError = image_mounter_copy_devices(mounterClient, &devices, &deviceCount);
     if (ffiError) {
-        if (error) *error = MakeError(DDIMountStateQueryFailed);
+        if (error) *error = MakeFFIError(DDIMountStateQueryFailed, ffiError);
         idevice_error_free(ffiError);
         image_mounter_free(mounterClient);
         return NO;
@@ -532,13 +532,13 @@ static BOOL mountPersonalizedDDI(DeviceProvider *provider, NSURL *ddiDirectory, 
     
     IdeviceFfiError *ffiError = lockdownd_connect_rsd(provider->adapter, provider->handshake, &lockdownClient);
     if (ffiError) {
-        if (error) *error = MakeError(LockdowndConnectFailed);
+        if (error) *error = MakeFFIError(LockdowndConnectFailed, ffiError);
         goto cleanup;
     }
     
     ffiError = lockdownd_get_value(lockdownClient, "UniqueChipID", NULL, &chipIDNode);
     if (ffiError) {
-        if (error) *error = MakeError(UniqueChipIDReadFailed);
+        if (error) *error = MakeFFIError(UniqueChipIDReadFailed, ffiError);
         goto cleanup;
     }
     
@@ -550,13 +550,13 @@ static BOOL mountPersonalizedDDI(DeviceProvider *provider, NSURL *ddiDirectory, 
     
     ffiError = image_mounter_connect_rsd(provider->adapter, provider->handshake, &mounterClient);
     if (ffiError) {
-        if (error) *error = MakeError(ImageMounterConnectFailed);
+        if (error) *error = MakeFFIError(ImageMounterConnectFailed, ffiError);
         goto cleanup;
     }
     
     ffiError = image_mounter_mount_personalized_rsd(mounterClient, provider->adapter, provider->handshake, imageData.bytes, imageData.length, trustCacheData.bytes, trustCacheData.length, manifestData.bytes, manifestData.length, NULL, uniqueChipID);
     if (ffiError) {
-        if (error) *error = MakeError(ModernDDIMountFailed);
+        if (error) *error = MakeFFIError(ModernDDIMountFailed, ffiError);
         goto cleanup;
     }
     
@@ -602,7 +602,7 @@ BOOL ensureDDIMounted(DeviceProvider *provider, NSError **error) {
             goto cleanup;
         }
     } else if (!cryptexQuerySucceeded) {
-        if (error) *error = queryError ? MakeError(DDIMountStateQueryFailed) : legacyError;
+        if (error) *error = queryError ? MakeFFIError(DDIMountStateQueryFailed, queryError) : legacyError;
         goto cleanup;
     }
     
@@ -616,7 +616,7 @@ BOOL ensureDDIMounted(DeviceProvider *provider, NSError **error) {
     
     IdeviceFfiError *ffiError = cryptex1_assets_load(ddiDirectory.fileSystemRepresentation, &assets);
     if (ffiError) {
-        if (error) *error = MakeError(DDIFileReadFailed);
+        if (error) *error = MakeFFIError(DDIFileReadFailed, ffiError);
         idevice_error_free(ffiError);
         goto cleanup;
     }
@@ -628,7 +628,7 @@ BOOL ensureDDIMounted(DeviceProvider *provider, NSError **error) {
     
     ffiError = cryptexd_install_ddi(provider->adapter, provider->handshake, assets, NULL);
     if (ffiError) {
-        if (error) *error = MakeError(ModernDDIMountFailed);
+        if (error) *error = MakeFFIError(ModernDDIMountFailed, ffiError);
         idevice_error_free(ffiError);
         goto cleanup;
     }

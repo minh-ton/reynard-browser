@@ -6,6 +6,7 @@
 //
 
 #import "JITErrors.h"
+#import "IdeviceFFI.h"
 
 NSErrorDomain const ErrorDomain = @"Reynard.JIT";
 NSString *const ErrorCategory = @"ErrorCategory";
@@ -108,10 +109,17 @@ ErrorGroup ErrorGroupForCode(ErrorCode code) {
 }
 
 NSError *MakeError(ErrorCode code) {
+    return MakeFFIError(code, NULL);
+}
+
+NSError *MakeFFIError(ErrorCode code, IdeviceFfiError *ffiError) {
+    NSString *description = ErrorDescription(code);
+    if (ffiError && ffiError->message) description = [NSString stringWithFormat:@"%@ (%s)", description, ffiError->message];
+    
     return [NSError errorWithDomain:ErrorDomain
                                code:code
                            userInfo:@{
-        NSLocalizedDescriptionKey: ErrorDescription(code),
+        NSLocalizedDescriptionKey: description,
         ErrorCategory: @(ErrorGroupForCode(code)),
     }];
 }

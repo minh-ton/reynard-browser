@@ -135,7 +135,7 @@
         ProcessControlHandle *processControl = NULL;
         ffiError = process_control_new(session.remoteServer, &processControl);
         if (ffiError) {
-            if (error) *error = MakeError(ProcessControlCreateFailed);
+            if (error) *error = MakeFFIError(ProcessControlCreateFailed, ffiError);
             idevice_error_free(ffiError);
             freeDebugSession(&session);
             return NO;

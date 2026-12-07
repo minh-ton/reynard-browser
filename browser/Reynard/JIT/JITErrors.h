@@ -13,6 +13,8 @@ FOUNDATION_EXPORT NSErrorDomain const ErrorDomain;
 
 FOUNDATION_EXPORT NSString *const ErrorCategory;
 
+typedef struct IdeviceFfiError IdeviceFfiError;
+
 typedef NS_ENUM(NSInteger, ErrorGroup) {
     ErrorGroupUnknown = 0,
     ErrorGroupSharedSetup = 1,
@@ -69,5 +71,6 @@ typedef NS_ERROR_ENUM(ErrorDomain, ErrorCode){
 NSString *ErrorDescription(ErrorCode code);
 ErrorGroup ErrorGroupForCode(ErrorCode code);
 NSError *MakeError(ErrorCode code);
+NSError *MakeFFIError(ErrorCode code, IdeviceFfiError *_Nullable ffiError);
 
 NS_ASSUME_NONNULL_END
