@@ -1,8 +1,8 @@
 diff --git a/widget/uikit/moz.build b/widget/uikit/moz.build
-index 3f86e230427a..ab38941cc5d4 100644
+index 3f86e230427a..bf6e1cc3c680 100644
 --- a/widget/uikit/moz.build
 +++ b/widget/uikit/moz.build
-@@ -8,36 +8,65 @@ with Files("**"):
+@@ -8,36 +8,66 @@ with Files("**"):
  with Files("*TextInput*"):
      BUG_COMPONENT = ("Core", "DOM: UI Events & Focus Handling")
  
@@ -62,13 +62,14 @@ index 3f86e230427a..ab38941cc5d4 100644
      "nsWindow.mm",
      "ScreenHelperUIKit.mm",
      "TextInputHandler.mm",
++    "UIKitAlerts.mm",
 +    "UIKitCompositorWidget.cpp",
      "UIKitUtils.mm",
 +    "WebExecutorSupport.mm",
  ]
  
  include("/ipc/chromium/chromium-config.mozbuild")
-@@ -55,6 +84,10 @@ XPCOM_MANIFESTS += [
+@@ -55,6 +85,10 @@ XPCOM_MANIFESTS += [
  ]
  
  OS_LIBS += [
@@ -79,3 +80,10 @@ index 3f86e230427a..ab38941cc5d4 100644
      "-framework UIKit",
  ]
  
+@@ -68,5 +102,6 @@ SOURCE_HEADERS += [
+     "nsWidgetFactory.h",
+     "ScreenHelperUIKit.h",
+     "TextInputHandler.h",
++    "UIKitAlerts.h",
+     "UIKitUtils.h",
+ ]

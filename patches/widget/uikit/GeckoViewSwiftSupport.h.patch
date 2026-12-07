@@ -1,8 +1,8 @@
 diff --git a/widget/uikit/GeckoViewSwiftSupport.h b/widget/uikit/GeckoViewSwiftSupport.h
-index d91f21ba1ab2..2fa6aa3628db 100644
+index d91f21ba1ab2..5b2259c064eb 100644
 --- a/widget/uikit/GeckoViewSwiftSupport.h
 +++ b/widget/uikit/GeckoViewSwiftSupport.h
-@@ -23,11 +23,99 @@
+@@ -23,11 +23,111 @@
  #import <UIKit/UIKit.h>
  #import <xpc/xpc.h>
  
@@ -37,6 +37,12 @@ index d91f21ba1ab2..2fa6aa3628db 100644
 +  GeckoOrientationLockResultSuccess,
 +  GeckoOrientationLockResultRejected,
 +  GeckoOrientationLockResultNotSupported,
++};
++
++typedef NS_ENUM(NSUInteger, GeckoAlertEvent) {
++  GeckoAlertEventShow,
++  GeckoAlertEventClick,
++  GeckoAlertEventFinished,
 +};
 +
 +typedef NS_OPTIONS(NSUInteger, GeckoFetchFlags) {
@@ -92,6 +98,12 @@ index d91f21ba1ab2..2fa6aa3628db 100644
 +                   completion:
 +                       (void (^)(GeckoOrientationLockResult result))completion;
 +- (void)unlockScreenOrientation;
++- (void)showNotificationWithTag:(NSString*)tag
++                          title:(NSString*)title
++                           text:(NSString*)text
++                         source:(NSString*)source
++                         silent:(BOOL)silent;
++- (void)closeNotificationWithTag:(NSString*)tag;
 +@optional
 +- (void)childProcessDidStartWithPID:(int32_t)pid
 +                        processType:(NSString*)processType;
@@ -102,7 +114,7 @@ index d91f21ba1ab2..2fa6aa3628db 100644
  @end
  
  @protocol GeckoProcessExtension <NSObject>
-@@ -35,38 +123,92 @@
+@@ -35,38 +135,95 @@
  @end
  
  @protocol EventCallback <NSObject>
@@ -198,6 +210,9 @@ index d91f21ba1ab2..2fa6aa3628db 100644
 +    void (^aCompletion)(NSArray<NSData*>* _Nullable addresses));
 +
 +MOZ_EXPORT void GeckoViewSpeculativeConnect(NSString* aUri);
++
++MOZ_EXPORT void GeckoViewNotifyAlertListener(NSString* aName,
++                                             GeckoAlertEvent aEvent);
 +
  MOZ_END_EXTERN_C
  

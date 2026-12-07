@@ -22816,6 +22816,16 @@
         }
       }
     },
+    "Notifications" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        }
+      }
+    },
     "Number of Rows" : {
       "localizations" : {
         "cs" : {
@@ -24919,6 +24929,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇性權限"
+          }
+        }
+      }
+    },
+    "Other" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
           }
         }
       }

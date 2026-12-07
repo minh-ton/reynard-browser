@@ -1,0 +1,151 @@
+diff --git a/widget/uikit/UIKitAlerts.mm b/widget/uikit/UIKitAlerts.mm
+new file mode 100644
+index 000000000000..6c69f91bf227
+--- /dev/null
++++ b/widget/uikit/UIKitAlerts.mm
+@@ -0,0 +1,145 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/* This source code is introduced during the work of an iOS 13+ browser
++ * https://github.com/minh-ton/reynard-browser in Feb 2026. */
++
++#include "UIKitAlerts.h"
++
++#include "mozilla/MacStringHelpers.h"
++#include "mozilla/StaticPtr.h"
++#include "mozilla/widget/GeckoViewSupport.h"
++#include "nsTHashMap.h"
++#include "nsThreadUtils.h"
++
++namespace mozilla::widget {
++
++NS_IMPL_ISUPPORTS(UIKitAlerts, nsIAlertsService)
++
++using NotificationMap =
++    nsTHashMap<nsStringHashKey, nsCOMPtr<nsIAlertCallbacks>>;
++static StaticAutoPtr<NotificationMap> sNotificationMap;
++
++NS_IMETHODIMP UIKitAlerts::ShowAlert(nsIAlertNotification* aAlert,
++                                     nsIObserver* aAlertListener) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP UIKitAlerts::ShowAlertWithCallbacks(
++    nsIAlertNotification* aAlert, nsIAlertCallbacks* aAlertCallbacks) {
++  nsAutoString name;
++  MOZ_TRY(aAlert->GetName(name));
++
++  nsAutoString title;
++  MOZ_TRY(aAlert->GetTitle(title));
++
++  nsAutoString text;
++  MOZ_TRY(aAlert->GetText(text));
++
++  nsAutoString source;
++  MOZ_TRY(aAlert->GetSource(source));
++
++  bool silent;
++  MOZ_TRY(aAlert->GetSilent(&silent));
++
++  if (!sNotificationMap) {
++    sNotificationMap = new NotificationMap();
++  } else if (Maybe<nsCOMPtr<nsIAlertCallbacks>> callbacks =
++                 sNotificationMap->Extract(name)) {
++    if (*callbacks) {
++      (*callbacks)->OnAlertClosed();
++    }
++  }
++
++  sNotificationMap->InsertOrUpdate(name, aAlertCallbacks);
++
++  if (id<SwiftGeckoViewRuntime> runtime = GetSwiftRuntime()) {
++    [runtime showNotificationWithTag:XPCOMStringToNSString(name)
++                               title:XPCOMStringToNSString(title)
++                                text:XPCOMStringToNSString(text)
++                              source:XPCOMStringToNSString(source)
++                              silent:silent];
++  }
++
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++UIKitAlerts::CloseAlert(const nsAString& aAlertName, bool aContextClosed) {
++  if (!sNotificationMap) {
++    return NS_OK;
++  }
++
++  Maybe<nsCOMPtr<nsIAlertCallbacks>> callbacks =
++      sNotificationMap->Extract(aAlertName);
++  if (!callbacks) {
++    return NS_OK;
++  }
++
++  if (*callbacks) {
++    (*callbacks)->OnAlertClosed();
++  }
++
++  if (id<SwiftGeckoViewRuntime> runtime = GetSwiftRuntime()) {
++    [runtime closeNotificationWithTag:XPCOMStringToNSString(aAlertName)];
++  }
++
++  return NS_OK;
++}
++
++NS_IMETHODIMP UIKitAlerts::GetHistory(nsTArray<nsString>& aResult) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP UIKitAlerts::Teardown() {
++  sNotificationMap = nullptr;
++  return NS_OK;
++}
++
++NS_IMETHODIMP UIKitAlerts::PbmTeardown() { return NS_ERROR_NOT_IMPLEMENTED; }
++
++NS_IMETHODIMP UIKitAlerts::IsFullscreen(bool* aRetVal) {
++  *aRetVal = false;
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++}  // namespace mozilla::widget
++
++using namespace mozilla;
++using namespace mozilla::widget;
++
++void GeckoViewNotifyAlertListener(NSString* aName, GeckoAlertEvent aEvent) {
++  MOZ_ASSERT(NS_IsMainThread());
++
++  if (!sNotificationMap) {
++    return;
++  }
++
++  nsAutoString name;
++  CopyNSStringToXPCOMString(aName, name);
++
++  nsCOMPtr<nsIAlertCallbacks> callbacks;
++  if (aEvent == GeckoAlertEventFinished) {
++    callbacks = sNotificationMap->Extract(name).valueOr(nullptr);
++  } else {
++    callbacks = sNotificationMap->Get(name);
++  }
++
++  if (!callbacks) {
++    return;
++  }
++
++  switch (aEvent) {
++    case GeckoAlertEventShow:
++      callbacks->OnAlertShow();
++      break;
++    case GeckoAlertEventClick:
++      callbacks->OnAlertClick(nullptr,
++                              nsIAlertCallbacks::ApplicationState::UNKNOWN);
++      break;
++    case GeckoAlertEventFinished:
++      callbacks->OnAlertFinished();
++      break;
++  }
++}

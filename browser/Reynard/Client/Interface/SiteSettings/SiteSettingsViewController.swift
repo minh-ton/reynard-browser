@@ -27,6 +27,7 @@ final class SiteSettingsViewController: UITableViewController, UINavigationContr
         case camera
         case microphone
         case location
+        case notification
         case persistentStorage
         case crossOriginStorageAccess
         case localDeviceAccess
@@ -50,6 +51,8 @@ final class SiteSettingsViewController: UITableViewController, UINavigationContr
                 return NSLocalizedString("Local Network Devices", comment: "")
             case .autoplay:
                 return NSLocalizedString("Autoplay", comment: "")
+            case .notification:
+                return NSLocalizedString("Notifications", comment: "")
             }
         }
         
@@ -71,6 +74,8 @@ final class SiteSettingsViewController: UITableViewController, UINavigationContr
                 return .localNetworkAccess
             case .autoplay:
                 return .autoplay
+            case .notification:
+                return .notification
             }
         }
     }
@@ -85,6 +90,7 @@ final class SiteSettingsViewController: UITableViewController, UINavigationContr
         .camera,
         .microphone,
         .location,
+        .notification,
     ]
     private let host: String
     private let origin: String

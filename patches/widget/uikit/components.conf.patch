@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/components.conf b/widget/uikit/components.conf
-index 452a255c7c70..7fdcc75af7e5 100644
+index 452a255c7c70..437211c4bbb2 100644
 --- a/widget/uikit/components.conf
 +++ b/widget/uikit/components.conf
 @@ -8,6 +8,13 @@ InitFunc = 'nsWidgetUIKitModuleCtor'
@@ -16,7 +16,7 @@ index 452a255c7c70..7fdcc75af7e5 100644
      {
          'cid': '{49f428e8-baf9-4ba3-b1b0-7d2fd3abbcea}',
          'contract_ids': ['@mozilla.org/widget/parent/clipboard;1'],
-@@ -31,6 +38,15 @@ Classes = [
+@@ -31,6 +38,22 @@ Classes = [
          'type': 'nsIOSBridge',
          'headers': ['/widget/uikit/IOSBridge.h'],
      },
@@ -29,10 +29,17 @@ index 452a255c7c70..7fdcc75af7e5 100644
 +        'constructor': 'ExternalResponseService::GetSingleton',
 +        'processes': ProcessSelector.MAIN_PROCESS_ONLY,
 +    },
++    {
++        'cid': '{84e11f80-ca55-11dd-ad8b-0800200c9a66}',
++        'contract_ids': ['@mozilla.org/system-alerts-service;1'],
++        'type': 'mozilla::widget::UIKitAlerts',
++        'headers': ['/widget/uikit/UIKitAlerts.h'],
++        'processes': ProcessSelector.MAIN_PROCESS_ONLY,
++    },
      {
          'cid': '{2d96b3df-c051-11d1-a827-0040959a28c9}',
          'contract_ids': ['@mozilla.org/widget/appshell/uikit;1'],
-@@ -44,6 +60,19 @@ Classes = [
+@@ -44,6 +67,19 @@ Classes = [
          'type': 'nsTransferable',
          'headers': ['/widget/nsTransferable.h'],
      },

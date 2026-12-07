@@ -26,6 +26,10 @@ enum SiteSettingsUtils {
         return status == .restricted || status == .denied
     }
     
+    static func isNotificationPermissionDisabled() -> Bool {
+        return WebNotificationController.shared.authorizationStatus == .denied
+    }
+    
     static func isSystemDisabled(_ permission: SitePermission) -> Bool {
         switch permission {
         case .camera:
@@ -34,6 +38,8 @@ enum SiteSettingsUtils {
             return isMicrophonePermissionDisabled()
         case .location:
             return isLocationPermissionDisabled()
+        case .notification:
+            return isNotificationPermissionDisabled()
         default:
             return false
         }
@@ -50,6 +56,9 @@ enum SiteSettingsUtils {
         }
         if isLocationPermissionDisabled() {
             permissions.append(NSLocalizedString("Location", comment: ""))
+        }
+        if isNotificationPermissionDisabled() {
+            permissions.append(NSLocalizedString("Notifications", comment: ""))
         }
         
         return permissions
@@ -122,7 +131,7 @@ enum SiteSettingsUtils {
         case .midi:
             return Prefs.SitePermissionSettings.defaultMidiPermission
         case .notification:
-            return .askToAllow
+            return Prefs.SitePermissionSettings.defaultNotificationPermission
         case .mediaKeySystemAccess:
             return .askToAllow
         }
@@ -149,7 +158,7 @@ enum SiteSettingsUtils {
         case .midi:
             Prefs.SitePermissionSettings.defaultMidiPermission = action
         case .notification:
-            return
+            Prefs.SitePermissionSettings.defaultNotificationPermission = action
         case .mediaKeySystemAccess:
             return
         }
@@ -202,6 +211,7 @@ enum SiteSettingsUtils {
             .camera,
             .microphone,
             .location,
+            .notification,
             .persistentStorage,
             .crossOriginStorageAccess,
             .localDeviceAccess,

@@ -12,7 +12,7 @@ final class SitePermissionsViewController: SettingsTableViewController {
         case availability
         case media
         case access
-        case advanced
+        case other
         case websiteActions
         
         var text: SettingsSectionText {
@@ -23,8 +23,8 @@ final class SitePermissionsViewController: SettingsTableViewController {
                 return SettingsSectionText(headerTitle: NSLocalizedString("Media", comment: ""))
             case .access:
                 return SettingsSectionText(headerTitle: NSLocalizedString("Access", comment: ""))
-            case .advanced:
-                return SettingsSectionText(headerTitle: NSLocalizedString("Advanced", comment: ""))
+            case .other:
+                return SettingsSectionText(headerTitle: NSLocalizedString("Other", comment: ""))
             case .websiteActions:
                 return SettingsSectionText()
             }
@@ -45,6 +45,7 @@ final class SitePermissionsViewController: SettingsTableViewController {
         case camera
         case microphone
         case location
+        case notification
         case persistentStorage
         case crossOriginStorageAccess
         case localDeviceAccess
@@ -61,6 +62,8 @@ final class SitePermissionsViewController: SettingsTableViewController {
                 return NSLocalizedString("Microphone", comment: "")
             case .location:
                 return NSLocalizedString("Location", comment: "")
+            case .notification:
+                return NSLocalizedString("Notifications", comment: "")
             case .persistentStorage:
                 return NSLocalizedString("Persistent Storage", comment: "")
             case .crossOriginStorageAccess:
@@ -84,6 +87,8 @@ final class SitePermissionsViewController: SettingsTableViewController {
                 return .microphone
             case .location:
                 return .location
+            case .notification:
+                return .notification
             case .persistentStorage:
                 return .persistentStorage
             case .crossOriginStorageAccess:
@@ -103,7 +108,8 @@ final class SitePermissionsViewController: SettingsTableViewController {
         .microphone,
         .location,
     ]
-    private let advancedPermissionOptions: [Row] = [
+    private let otherPermissionOptions: [Row] = [
+        .notification,
         .persistentStorage,
         .crossOriginStorageAccess,
         .localDeviceAccess,
@@ -120,7 +126,7 @@ final class SitePermissionsViewController: SettingsTableViewController {
         
         sections.append(.media)
         sections.append(.access)
-        sections.append(.advanced)
+        sections.append(.other)
         sections.append(.websiteActions)
         return sections
     }
@@ -155,8 +161,8 @@ final class SitePermissionsViewController: SettingsTableViewController {
             return 1
         case .access:
             return accessPermissionOptions.count
-        case .advanced:
-            return advancedPermissionOptions.count
+        case .other:
+            return otherPermissionOptions.count
         case .websiteActions:
             return WebsiteActionRow.allCases.count
         }
@@ -184,7 +190,7 @@ final class SitePermissionsViewController: SettingsTableViewController {
                 cell.accessoryType = .none
                 return cell
             }
-        case .media, .access, .advanced:
+        case .media, .access, .other:
             guard let row = permissionOption(at: indexPath) else {
                 return UITableViewCell()
             }
@@ -241,7 +247,7 @@ final class SitePermissionsViewController: SettingsTableViewController {
             if AvailabilityRow.allCases[indexPath.row] == .openSettings {
                 SiteSettingsUtils.openAppSettings()
             }
-        case .media, .access, .advanced:
+        case .media, .access, .other:
             guard let row = permissionOption(at: indexPath) else {
                 return
             }
@@ -284,7 +290,7 @@ final class SitePermissionsViewController: SettingsTableViewController {
         guard displayedSections.indices.contains(indexPath.section),
               displayedSections[indexPath.section] == .media
                 || displayedSections[indexPath.section] == .access
-                || displayedSections[indexPath.section] == .advanced else {
+                || displayedSections[indexPath.section] == .other else {
             return nil
         }
         
@@ -295,8 +301,8 @@ final class SitePermissionsViewController: SettingsTableViewController {
             return indexPath.row == 0 ? .autoplay : nil
         case .access:
             return accessPermissionOptions[safe: indexPath.row]
-        case .advanced:
-            return advancedPermissionOptions[safe: indexPath.row]
+        case .other:
+            return otherPermissionOptions[safe: indexPath.row]
         }
     }
     

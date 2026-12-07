@@ -20,6 +20,15 @@ public final class GeckoScreenOrientationController {
     public weak var delegate: GeckoScreenOrientationDelegate?
 }
 
+public protocol GeckoWebNotificationDelegate: AnyObject {
+    func showNotification(_ notification: WebNotification)
+    func closeNotification(withTag tag: String)
+}
+
+public final class GeckoWebNotificationController {
+    public weak var delegate: GeckoWebNotificationDelegate?
+}
+
 class GeckoRuntimeImpl: NSObject, SwiftGeckoViewRuntime {
     func runtimeDispatcher() -> any SwiftEventDispatcher {
         return GeckoEventDispatcherWrapper.runtimeInstance
@@ -66,11 +75,29 @@ class GeckoRuntimeImpl: NSObject, SwiftGeckoViewRuntime {
             GeckoRuntime.orientationController.delegate?.unlockScreenOrientation()
         }
     }
+    
+    func showNotification(withTag tag: String, title: String, text: String, source: String, silent: Bool) {
+        let notification = WebNotification(tag: tag, title: title, text: text, source: source, silent: silent)
+        DispatchQueue.main.async {
+            guard let delegate = GeckoRuntime.webNotificationController.delegate else {
+                notification.dismiss()
+                return
+            }
+            delegate.showNotification(notification)
+        }
+    }
+    
+    func closeNotification(withTag tag: String) {
+        DispatchQueue.main.async {
+            GeckoRuntime.webNotificationController.delegate?.closeNotification(withTag: tag)
+        }
+    }
 }
 
 public class GeckoRuntime {
     static let runtime = GeckoRuntimeImpl()
     public static let orientationController = GeckoScreenOrientationController()
+    public static let webNotificationController = GeckoWebNotificationController()
     
     public static var version: String {
         return GeckoRuntimeBridge.version()
