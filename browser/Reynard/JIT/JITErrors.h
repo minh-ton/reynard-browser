@@ -38,37 +38,32 @@ typedef NS_ERROR_ENUM(ErrorDomain, ErrorCode){
     ProcessControlCreateFailed = -8,
     RemoteServerConnectFailed = -9,
     DebugProxyConnectFailed = -10,
-    NoAckConfigureFailed = -11,
-    AttachDebugProxyFailed = -12,
-    SessionAllocationFailed = -13,
+    AttachDebugProxyFailed = -11,
+    SessionAllocationFailed = -12,
     
     // Protocol handling and command execution
-    DebugCommandCreateFailed = -14,
-    DebugCommandSendFailed = -15,
-    UnexpectedRegisterWriteResponse = -16,
-    UnexpectedNoAckResponse = -17,
-    MemoryPrepareReadFailed = -18,
-    UnexpectedPrepareRegionResponse = -19,
+    DebugCommandCreateFailed = -13,
+    DebugCommandSendFailed = -14,
     
     // Developer Disk Image mounting
-    DDIMountPathResolveFailed = -20,
-    DDIFileReadFailed = -21,
-    ImageMounterConnectFailed = -22,
-    DDIMountStateQueryFailed = -23,
-    UniqueChipIDReadFailed = -24,
-    UniqueChipIDInvalid = -25,
-    ModernDDIMountFailed = -26,
+    DDIMountPathResolveFailed = -15,
+    DDIFileReadFailed = -16,
+    ImageMounterConnectFailed = -17,
+    DDIMountStateQueryFailed = -18,
+    UniqueChipIDReadFailed = -19,
+    UniqueChipIDInvalid = -20,
+    ModernDDIMountFailed = -21,
     
     // Runtime connectivity monitoring
-    EndpointConnectivityLost = -27,
+    EndpointConnectivityLost = -22,
     
     // RPPairing tunnel
-    TunnelCreateFailed = -28,
+    TunnelCreateFailed = -23,
     
     // TrollStore ptrace attach path
-    TSPtraceHelperMissing = -29,
-    TSPtraceHelperAttachFailed = -30,
-    TSPtraceHelperTerminated = -31,
+    TSPtraceHelperMissing = -24,
+    TSPtraceHelperAttachFailed = -25,
+    TSPtraceHelperTerminated = -26,
 };
 
 NSString *ErrorDescription(ErrorCode code);

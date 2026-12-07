@@ -32,8 +32,6 @@ NSString *ErrorDescription(ErrorCode code) {
             return @"Failed to connect remote server.";
         case DebugProxyConnectFailed:
             return @"Failed to connect debug proxy.";
-        case NoAckConfigureFailed:
-            return @"Failed to configure no-ack mode.";
         case AttachDebugProxyFailed:
             return @"Failed to attach debug proxy.";
         case SessionAllocationFailed:
@@ -42,14 +40,6 @@ NSString *ErrorDescription(ErrorCode code) {
             return @"Failed to create debug command.";
         case DebugCommandSendFailed:
             return @"Failed to send debug command.";
-        case UnexpectedRegisterWriteResponse:
-            return @"Unexpected register write response.";
-        case UnexpectedNoAckResponse:
-            return @"Unexpected no-ack response.";
-        case MemoryPrepareReadFailed:
-            return @"Failed to read source memory for prepare-region.";
-        case UnexpectedPrepareRegionResponse:
-            return @"Unexpected prepare-region response.";
         case DDIMountPathResolveFailed:
             return @"Unable to resolve the DDI directory path.";
         case DDIFileReadFailed:
@@ -97,7 +87,6 @@ ErrorGroup ErrorGroupForCode(ErrorCode code) {
         case ProcessControlCreateFailed:
         case RemoteServerConnectFailed:
         case DebugProxyConnectFailed:
-        case NoAckConfigureFailed:
         case AttachDebugProxyFailed:
         case SessionAllocationFailed:
         case UniqueChipIDReadFailed:
@@ -111,10 +100,6 @@ ErrorGroup ErrorGroupForCode(ErrorCode code) {
             return ErrorGroupTrollStore;
         case DebugCommandCreateFailed:
         case DebugCommandSendFailed:
-        case UnexpectedRegisterWriteResponse:
-        case UnexpectedNoAckResponse:
-        case MemoryPrepareReadFailed:
-        case UnexpectedPrepareRegionResponse:
         case DDIMountStateQueryFailed:
             return ErrorGroupProtocol;
     }

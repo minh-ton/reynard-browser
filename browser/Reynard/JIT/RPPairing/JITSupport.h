@@ -34,9 +34,7 @@ BOOL ensureDDIMounted(DeviceProvider *provider,
 BOOL sendDebugCommand(DebugProxyHandle *debugProxy, NSString *commandString,
                       NSString *_Nullable *_Nullable responseOut,
                       NSError *_Nullable *_Nullable error);
-BOOL configureNoAckMode(DebugProxyHandle *debugProxy,
-                        NSString *_Nullable *_Nullable responseOut,
-                        NSError *_Nullable *_Nullable error);
+NSString *_Nullable configureNoAckMode(DebugProxyHandle *debugProxy);
 BOOL connectDebugSession(DeviceProvider *provider, DebugSession *session,
                          NSString *targetAddress,
                          NSError *_Nullable *_Nullable error);
