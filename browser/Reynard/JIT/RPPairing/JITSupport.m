@@ -120,16 +120,13 @@ static void startHeartbeat(DeviceProvider *provider) {
             
             if (ffiError) {
                 idevice_error_free(ffiError);
-                currentInterval = 2;
-                continue;
+                break;
             }
-            
-            currentInterval = MIN(MAX(newInterval, 1), 3);
             
             ffiError = heartbeat_send_polo(provider->heartbeatClient);
             if (ffiError) {
                 idevice_error_free(ffiError);
-                currentInterval = 2;
+                break;
             }
         }
     });
