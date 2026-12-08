@@ -1,6 +1,6 @@
 diff --git a/ipc/glue/NSExtensionProcessPriority.mm b/ipc/glue/NSExtensionProcessPriority.mm
 new file mode 100644
-index 000000000000..db409809794d
+index 000000000000..af33ca874948
 --- /dev/null
 +++ b/ipc/glue/NSExtensionProcessPriority.mm
 @@ -0,0 +1,276 @@
@@ -82,7 +82,7 @@ index 000000000000..db409809794d
 +//   NonInteractive  non-interactive CPU, background GPU, band 100, active
 +//                   memory limit.
 +//   Background      background CPU, band 40, keeps the current memory limit.
-+//   Idle            no assertion, so the process can be suspended.
++//   Idle            no additional Gecko assertion.
 +//
 +// The parent app sits at band 101 when focal, 100 while playing media in the
 +// background and 40 while finishing a background task, so children never rank

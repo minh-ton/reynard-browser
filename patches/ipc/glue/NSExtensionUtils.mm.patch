@@ -1,9 +1,9 @@
 diff --git a/ipc/glue/NSExtensionUtils.mm b/ipc/glue/NSExtensionUtils.mm
 new file mode 100644
-index 000000000000..9bbdcaf88989
+index 000000000000..b29ced132d1a
 --- /dev/null
 +++ b/ipc/glue/NSExtensionUtils.mm
-@@ -0,0 +1,369 @@
+@@ -0,0 +1,361 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -31,7 +31,6 @@ index 000000000000..9bbdcaf88989
 +    beginExtensionRequestWithInputItems:(NSArray<NSExtensionItem*>*)items
 +                                  error:(NSError* _Nullable*)error;
 +- (void)cancelExtensionRequestWithIdentifier:(NSUUID*)requestIdentifier;
-+- (void)_dropAssertion;
 +- (void)setRequestInterruptionBlock:
 +    (void (^_Nonnull)(NSUUID* requestIdentifier))block;
 +@end
@@ -190,18 +189,11 @@ index 000000000000..9bbdcaf88989
 +        return;
 +      }
 +
++      // Keep the extension session assertion until cancellation. UIKit
++      // sends synchronous lifecycle notifications to outstanding requests,
++      // and suspending a Helper can leave the host waiting for its reply.
 +      mozilla::ipc::NSExtensionProcessPriority::Register(
 +          connection.processIdentifier, aIsContent);
-+
-+      // NSExtension holds a com.apple.extension.session assertion on the
-+      // child for the whole request. RunningBoard gives it the
-+      // UserInteractiveNonFocal CPU role and jetsam band 100, and it stops the
-+      // child from being suspended, whatever our own assertions ask for. We
-+      // drop it so only our assertions decide the child's priority. Register
-+      // must run first so the child always holds one of ours.
-+      if (__builtin_available(iOS 15.0, *)) {
-+        [process->mExtension _dropAssertion];
-+      }
 +    }];
 +
 +    [mListener setDelegate:mListenerDelegate];
