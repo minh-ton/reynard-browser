@@ -697,7 +697,7 @@ final class SiteSettingsViewController: UITableViewController, UINavigationContr
             
             do {
                 try await GeckoStorageController.clearData(
-                    forHost: host,
+                    forSite: host,
                     flags: GeckoStorageClearFlags.cookies
                     | GeckoStorageClearFlags.authSessions
                     | GeckoStorageClearFlags.domStorages
