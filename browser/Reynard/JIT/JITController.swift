@@ -29,25 +29,7 @@ final class JITController {
         getEntitlementValue("com.apple.private.security.no-sandbox")
     }
     
-    @objc private func startBackgroundAudio() {
-        guard !usePtraceJIT(),
-              Prefs.JITSettings.isJITEnabled,
-              hasTXMSupport(),
-              !hasHandledFailure else {
-            return
-        }
-        
-        BackgroundAudioManager.shared.start()
-    }
-    
     func start() {
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(startBackgroundAudio),
-            name: UIApplication.didFinishLaunchingNotification,
-            object: nil
-        )
-        
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(handleApplicationDidBecomeActive),
@@ -343,7 +325,6 @@ final class JITController {
         }
         
         DispatchQueue.main.async {
-            BackgroundAudioManager.shared.stop()
             NotificationCenter.default.post(name: .jitlessModeDidActivate, object: nil)
         }
     }
