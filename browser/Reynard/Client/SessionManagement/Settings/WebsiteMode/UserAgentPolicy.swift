@@ -82,7 +82,8 @@ struct UserAgentPolicy {
         let mobileUserAgent = "Mozilla/5.0 (Android 15; Mobile; rv:\(geckoMajorVersion).0) Gecko/\(geckoMajorVersion).0 Firefox/\(geckoMajorVersion).0"
         let desktopUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:\(geckoMajorVersion).0) Gecko/20100101 Firefox/\(geckoMajorVersion).0"
         let mobilePlatform = "Linux armv81"
-        let desktopPlatform = "Intel Mac OS X 10.15"
+        let desktopPlatform = "MacIntel"
+        let desktopOscpu = "Intel Mac OS X 10.15"
         let mobileAppVersion = "5.0 (Android 15)"
         let desktopAppVersion = "5.0 (Macintosh)"
         
@@ -93,7 +94,7 @@ struct UserAgentPolicy {
             override: userAgent,
             platformOverride: platform,
             appVersionOverride: appVersion,
-            oscpuOverride: platform,
+            oscpuOverride: prefersDesktopMode ? desktopOscpu : mobilePlatform,
             buildIDOverride: nil,
             forcesMobileMode: forcesMobileMode
         )
