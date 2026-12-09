@@ -116,7 +116,7 @@ Download Gecko and apply patches.
 Build dependencies and the Gecko engine.
 
 ```bash
-./tools/development/build-idevice.sh
+./tools/development/build-deps.sh
 ./tools/development/build-gecko.sh
 ```
 
