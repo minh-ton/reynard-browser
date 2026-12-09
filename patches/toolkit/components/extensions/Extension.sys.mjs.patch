@@ -1,8 +1,8 @@
 diff --git a/toolkit/components/extensions/Extension.sys.mjs b/toolkit/components/extensions/Extension.sys.mjs
-index 41f7c5f7bf53..674bcdc47a40 100644
+index 971576aee47f..7dae54d22cc2 100644
 --- a/toolkit/components/extensions/Extension.sys.mjs
 +++ b/toolkit/components/extensions/Extension.sys.mjs
-@@ -200,12 +200,23 @@ const PRIVILEGED_PERMS_ANDROID_ONLY = new Set([
+@@ -201,12 +201,23 @@ const PRIVILEGED_PERMS_ANDROID_ONLY = new Set([
    "nativeMessaging",
  ]);
  
@@ -27,7 +27,7 @@ index 41f7c5f7bf53..674bcdc47a40 100644
  // Permissions that are not available in manifest version 2.
  const PERMS_NOT_IN_MV2 = new Set([
    // MV2 had a userScripts API, tied to "user_scripts" manifest key. In MV3 the
-@@ -699,8 +710,8 @@ export var ExtensionProcessCrashObserver = {
+@@ -700,8 +711,8 @@ export var ExtensionProcessCrashObserver = {
    // foreground for the first time then onPause/onResumed LifecycleListener
    // are called, the application-foreground/-background topics will be
    // notified to Gecko and this flag will be updated accordingly.

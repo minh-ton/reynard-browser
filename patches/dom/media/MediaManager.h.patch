@@ -1,8 +1,8 @@
 diff --git a/dom/media/MediaManager.h b/dom/media/MediaManager.h
-index 3dac2943b391..14762133f9f1 100644
+index 820e07f8cc1b..8d06ffa6b64f 100644
 --- a/dom/media/MediaManager.h
 +++ b/dom/media/MediaManager.h
-@@ -88,7 +88,8 @@ class MediaDevice final {
+@@ -89,7 +89,8 @@ class MediaDevice final {
    MediaDevice(MediaEngine* aEngine, dom::MediaSourceEnum aMediaSource,
                const nsString& aRawName, const nsString& aRawID,
                const nsString& aRawGroupID, IsScary aIsScary,
@@ -12,7 +12,7 @@ index 3dac2943b391..14762133f9f1 100644
  
    MediaDevice(MediaEngine* aEngine,
                const RefPtr<AudioDeviceInfo>& aAudioDeviceInfo,
-@@ -114,6 +115,7 @@ class MediaDevice final {
+@@ -115,6 +116,7 @@ class MediaDevice final {
    const nsString mRawID;
    const nsString mRawGroupID;
    const nsString mRawName;

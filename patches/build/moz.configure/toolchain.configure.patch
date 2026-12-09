@@ -1,5 +1,5 @@
 diff --git a/build/moz.configure/toolchain.configure b/build/moz.configure/toolchain.configure
-index 4799b2cbba93..d7d7a141ab18 100644
+index 49f12437463c..568b95a3e62a 100644
 --- a/build/moz.configure/toolchain.configure
 +++ b/build/moz.configure/toolchain.configure
 @@ -443,6 +443,17 @@ with only_when(target_is_ios):

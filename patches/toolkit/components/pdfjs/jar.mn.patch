@@ -1,10 +1,10 @@
 diff --git a/toolkit/components/pdfjs/jar.mn b/toolkit/components/pdfjs/jar.mn
-index 523c84874696..2519d5d23991 100644
+index 07d098ea49f6..80b07cdcbf88 100644
 --- a/toolkit/components/pdfjs/jar.mn
 +++ b/toolkit/components/pdfjs/jar.mn
-@@ -20,7 +20,7 @@ pdfjs.jar:
-  content/web/wasm/jbig2.wasm (content/web/wasm/jbig2.wasm)
-  content/web/wasm/jbig2_nowasm_fallback.js (content/web/wasm/jbig2_nowasm_fallback.js)
+@@ -22,7 +22,7 @@ pdfjs.jar:
+  content/web/wasm/hellbox_bg.wasm (content/web/wasm/hellbox_bg.wasm)
+  content/web/wasm/hellbox_nowasm_fallback.js.br (content/web/wasm/hellbox_nowasm_fallback.js.br)
   content/web/iccs/ (content/web/iccs/*.icc)
 -#ifdef ANDROID
 +#if defined(ANDROID) || defined(XP_IOS)

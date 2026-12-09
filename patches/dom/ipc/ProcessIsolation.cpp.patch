@@ -1,8 +1,8 @@
 diff --git a/dom/ipc/ProcessIsolation.cpp b/dom/ipc/ProcessIsolation.cpp
-index d0ebeda7e92f..85a4731e3b0a 100644
+index b5ba80ff4afd..230808fa3e90 100644
 --- a/dom/ipc/ProcessIsolation.cpp
 +++ b/dom/ipc/ProcessIsolation.cpp
-@@ -717,8 +717,8 @@ Result<NavigationIsolationOptions, nsresult> IsolationOptionsForNavigation(
+@@ -733,8 +733,8 @@ Result<NavigationIsolationOptions, nsresult> IsolationOptionsForNavigation(
      }
    }
  

@@ -1,5 +1,5 @@
 diff --git a/layout/base/PresShell.cpp b/layout/base/PresShell.cpp
-index 1e82a46f424e..b042de7f64d7 100644
+index 3a6a549057d7..f735b2d0a71b 100644
 --- a/layout/base/PresShell.cpp
 +++ b/layout/base/PresShell.cpp
 @@ -48,6 +48,7 @@
@@ -10,7 +10,7 @@ index 1e82a46f424e..b042de7f64d7 100644
  #include "mozilla/MemoryReporting.h"
  #include "mozilla/MouseEvents.h"
  #include "mozilla/PerfStats.h"
-@@ -1900,7 +1901,19 @@ void PresShell::ResizeReflow(const nsSize& aSize,
+@@ -1899,7 +1900,19 @@ void PresShell::ResizeReflow(const nsSize& aSize,
      mMobileViewportManager->RequestReflow(false);
      return;
    }
@@ -31,7 +31,7 @@ index 1e82a46f424e..b042de7f64d7 100644
  }
  
  bool PresShell::SimpleResizeReflow(const nsSize& aSize) {
-@@ -5792,7 +5805,32 @@ nscolor PresShell::GetDefaultBackgroundColorToDraw() const {
+@@ -5805,7 +5818,32 @@ nscolor PresShell::GetDefaultBackgroundColorToDraw() const {
  }
  
  void PresShell::UpdateCanvasBackground() {
@@ -65,7 +65,7 @@ index 1e82a46f424e..b042de7f64d7 100644
  }
  
  static SingleCanvasBackground ComputeSingleCanvasBackground(nsIFrame* aCanvas) {
-@@ -12555,6 +12593,17 @@ nsPoint PresShell::GetVisualViewportOffsetRelativeToLayoutViewport() const {
+@@ -12568,6 +12606,17 @@ nsPoint PresShell::GetVisualViewportOffsetRelativeToLayoutViewport() const {
    return GetVisualViewportOffset() - GetLayoutViewportOffset();
  }
  
@@ -83,7 +83,7 @@ index 1e82a46f424e..b042de7f64d7 100644
  nsPoint PresShell::GetLayoutViewportOffset() const {
    nsPoint result;
    if (ScrollContainerFrame* sf = GetRootScrollContainerFrame()) {
-@@ -12600,7 +12649,7 @@ nsSize PresShell::GetFixedViewportSize() const {
+@@ -12613,7 +12662,7 @@ nsSize PresShell::GetFixedViewportSize() const {
      return layoutViewportSize;
    }
    layoutViewportSize.height +=

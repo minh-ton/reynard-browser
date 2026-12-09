@@ -1,5 +1,5 @@
 diff --git a/docshell/base/CanonicalBrowsingContext.h b/docshell/base/CanonicalBrowsingContext.h
-index 389fd9466a95..04d537bf9f6f 100644
+index 1fe3432849e9..984baacdc28b 100644
 --- a/docshell/base/CanonicalBrowsingContext.h
 +++ b/docshell/base/CanonicalBrowsingContext.h
 @@ -293,6 +293,8 @@ class CanonicalBrowsingContext final : public BrowsingContext {

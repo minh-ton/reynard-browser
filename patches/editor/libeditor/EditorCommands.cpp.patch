@@ -1,5 +1,5 @@
 diff --git a/editor/libeditor/EditorCommands.cpp b/editor/libeditor/EditorCommands.cpp
-index d207fc1d146f..9ee83310bbe9 100644
+index ecba20bc9e50..0937e9d879dd 100644
 --- a/editor/libeditor/EditorCommands.cpp
 +++ b/editor/libeditor/EditorCommands.cpp
 @@ -653,6 +653,9 @@ nsresult DeleteCommand::DoCommand(Command aCommand, EditorBase& aEditorBase,

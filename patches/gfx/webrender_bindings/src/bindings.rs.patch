@@ -1,8 +1,8 @@
 diff --git a/gfx/webrender_bindings/src/bindings.rs b/gfx/webrender_bindings/src/bindings.rs
-index cebf7f9ababe..30b6c3d3883d 100644
+index 77f3c17d196c..8dd6511c1db9 100644
 --- a/gfx/webrender_bindings/src/bindings.rs
 +++ b/gfx/webrender_bindings/src/bindings.rs
-@@ -1138,7 +1138,11 @@ impl AsyncPropertySampler for SamplerCallback {
+@@ -1143,7 +1143,11 @@ impl AsyncPropertySampler for SamplerCallback {
          }
      }
  
@@ -15,7 +15,7 @@ index cebf7f9ababe..30b6c3d3883d 100644
          let generated_frame_id_value;
          let generated_frame_id: *const u64 = match generated_frame_id {
              Some(id) => {
-@@ -1155,7 +1159,7 @@ impl AsyncPropertySampler for SamplerCallback {
+@@ -1160,7 +1164,7 @@ impl AsyncPropertySampler for SamplerCallback {
              apz_sample_transforms(self.window_id, generated_frame_id, &mut transaction);
              omta_sample(self.window_id, &mut transaction);
          };
@@ -24,7 +24,7 @@ index cebf7f9ababe..30b6c3d3883d 100644
      }
  
      fn deregister(&self) {
-@@ -2754,7 +2758,12 @@ fn read_font_descriptor(bytes: &mut WrVecU8, index: u32) -> NativeFontHandle {
+@@ -2755,7 +2759,12 @@ fn read_font_descriptor(bytes: &mut WrVecU8, index: u32) -> NativeFontHandle {
  }
  
  #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -38,16 +38,16 @@ index cebf7f9ababe..30b6c3d3883d 100644
      // On macOS, the descriptor string is a concatenation of the PostScript name
      // and the font file path (to disambiguate cases where there are multiple
      // faces with the same psname present). The index is the length of the psname
-@@ -2764,6 +2773,8 @@ fn read_font_descriptor(bytes: &mut WrVecU8, index: u32) -> NativeFontHandle {
+@@ -2766,6 +2775,8 @@ fn read_font_descriptor(bytes: &mut WrVecU8, index: u32) -> NativeFontHandle {
      NativeFontHandle {
-         name: String::from_utf8(chars[..index as usize].to_vec()).unwrap_or("".to_string()),
-         path: String::from_utf8(chars[index as usize..].to_vec()).unwrap_or("".to_string()),
+         name: String::from_utf8(chars[..offset].to_vec()).unwrap_or("".to_string()),
+         path: String::from_utf8(chars[offset..].to_vec()).unwrap_or("".to_string()),
 +        is_system_font,
 +        system_font_traits,
      }
  }
  
-@@ -2782,8 +2793,18 @@ pub extern "C" fn wr_resource_updates_add_font_descriptor(
+@@ -2784,8 +2795,18 @@ pub extern "C" fn wr_resource_updates_add_font_descriptor(
      key: WrFontKey,
      bytes: &mut WrVecU8,
      index: u32,

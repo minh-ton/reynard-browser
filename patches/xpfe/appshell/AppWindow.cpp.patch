@@ -1,5 +1,5 @@
 diff --git a/xpfe/appshell/AppWindow.cpp b/xpfe/appshell/AppWindow.cpp
-index f4a03d3955c8..5598a433bc13 100644
+index 25995df7d138..91b913b13fbd 100644
 --- a/xpfe/appshell/AppWindow.cpp
 +++ b/xpfe/appshell/AppWindow.cpp
 @@ -4,6 +4,7 @@
@@ -10,7 +10,7 @@ index f4a03d3955c8..5598a433bc13 100644
  
  // Local includes
  #include "AppWindow.h"
-@@ -217,7 +218,14 @@ nsresult AppWindow::Initialize(nsIAppWindow* aParent, nsIAppWindow* aOpener,
+@@ -214,7 +215,14 @@ nsresult AppWindow::Initialize(nsIAppWindow* aParent, nsIAppWindow* aOpener,
    LayoutDeviceIntRect r = mWindow->GetClientBounds();
    // Match the default background color of content. Previously important on
    // Windows, but no longer has any effect there.

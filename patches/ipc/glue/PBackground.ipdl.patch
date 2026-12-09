@@ -1,5 +1,5 @@
 diff --git a/ipc/glue/PBackground.ipdl b/ipc/glue/PBackground.ipdl
-index 6a9d18bbe872..5e1cc6734051 100644
+index f8cfbbed59c9..7ab096d044cc 100644
 --- a/ipc/glue/PBackground.ipdl
 +++ b/ipc/glue/PBackground.ipdl
 @@ -299,7 +299,9 @@ parent:

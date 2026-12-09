@@ -1,5 +1,5 @@
 diff --git a/gfx/wr/webrender/src/render_api.rs b/gfx/wr/webrender/src/render_api.rs
-index 711b90bbe9a0..337c01e79801 100644
+index 08d36b59682a..e352ad397538 100644
 --- a/gfx/wr/webrender/src/render_api.rs
 +++ b/gfx/wr/webrender/src/render_api.rs
 @@ -462,9 +462,9 @@ impl Transaction {

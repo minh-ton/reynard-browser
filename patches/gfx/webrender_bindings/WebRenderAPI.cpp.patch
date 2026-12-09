@@ -1,5 +1,5 @@
 diff --git a/gfx/webrender_bindings/WebRenderAPI.cpp b/gfx/webrender_bindings/WebRenderAPI.cpp
-index e37d11a0bb6e..f537eafb4c68 100644
+index 77089ef2580a..f4acd00f98c2 100644
 --- a/gfx/webrender_bindings/WebRenderAPI.cpp
 +++ b/gfx/webrender_bindings/WebRenderAPI.cpp
 @@ -210,6 +210,12 @@ void TransactionWrapper::AddMinimapData(const wr::ExternalScrollId& aScrollId,

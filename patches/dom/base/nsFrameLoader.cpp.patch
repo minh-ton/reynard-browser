@@ -1,8 +1,8 @@
 diff --git a/dom/base/nsFrameLoader.cpp b/dom/base/nsFrameLoader.cpp
-index 3515f61cea47..579d72be3cb4 100644
+index 8db0fc89b5ea..f559b7b6323b 100644
 --- a/dom/base/nsFrameLoader.cpp
 +++ b/dom/base/nsFrameLoader.cpp
-@@ -1794,6 +1794,30 @@ nsresult nsFrameLoader::SwapWithOtherLoader(nsFrameLoader* aOther,
+@@ -1799,6 +1799,30 @@ nsresult nsFrameLoader::SwapWithOtherLoader(nsFrameLoader* aOther,
    return NS_OK;
  }
  

@@ -1,8 +1,8 @@
 diff --git a/dom/html/nsGenericHTMLElement.cpp b/dom/html/nsGenericHTMLElement.cpp
-index 1468292a1ec7..1c6e4f1cf5eb 100644
+index aca29278b5a4..ce050157c772 100644
 --- a/dom/html/nsGenericHTMLElement.cpp
 +++ b/dom/html/nsGenericHTMLElement.cpp
-@@ -947,15 +947,30 @@ void nsGenericHTMLElement::AfterSetAttr(int32_t aNamespaceID, nsAtom* aName,
+@@ -946,15 +946,30 @@ void nsGenericHTMLElement::AfterSetAttr(int32_t aNamespaceID, nsAtom* aName,
        } else {
          ClearHasName();
        }
@@ -39,7 +39,7 @@ index 1468292a1ec7..1c6e4f1cf5eb 100644
                // If the TextControlState does not have a bound frame,
                // TextEditor::GetPreferredIMEState() may fail.  In such case,
                // TextEditor will update IME state when it's (re)initialized
-@@ -965,7 +980,7 @@ void nsGenericHTMLElement::AfterSetAttr(int32_t aNamespaceID, nsAtom* aName,
+@@ -964,7 +979,7 @@ void nsGenericHTMLElement::AfterSetAttr(int32_t aNamespaceID, nsAtom* aName,
                if (MOZ_LIKELY(newStateOrError.isOk())) {
                  OwningNonNull<nsGenericHTMLElement> kungFuDeathGrip(*this);
                  IMEStateManager::UpdateIMEState(
@@ -48,7 +48,7 @@ index 1468292a1ec7..1c6e4f1cf5eb 100644
                      {IMEStateManager::UpdateIMEStateOption::ForceUpdate,
                       IMEStateManager::UpdateIMEStateOption::
                           DontCommitComposition});
-@@ -2611,12 +2626,23 @@ EditorBase* nsGenericHTMLElement::GetAssociatedExtantEditor() const {
+@@ -2616,12 +2631,23 @@ EditorBase* nsGenericHTMLElement::GetAssociatedExtantEditor() const {
  void nsGenericHTMLElement::SyncSpellCheckerStateOfExtantEditorsOnSubtree(
      nsIContent& aContent) {
    /* Sync this node */

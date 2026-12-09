@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/NativeLayerRemoteParent.h b/gfx/layers/NativeLayerRemoteParent.h
-index a6e5d67864e7..d08e7bf553ab 100644
+index a6e5d67864e7..541525075cc5 100644
 --- a/gfx/layers/NativeLayerRemoteParent.h
 +++ b/gfx/layers/NativeLayerRemoteParent.h
 @@ -12,6 +12,8 @@ namespace layers {
@@ -11,11 +11,12 @@ index a6e5d67864e7..d08e7bf553ab 100644
    virtual mozilla::ipc::IPCResult RecvCommitNativeLayerCommands(
        nsTArray<mozilla::layers::NativeLayerCommand>&& aCommands) = 0;
  
-@@ -19,6 +21,7 @@ class NativeLayerRemoteParent : public PNativeLayerRemoteParent {
+@@ -19,6 +21,8 @@ class NativeLayerRemoteParent : public PNativeLayerRemoteParent {
                                                        Shmem* const aPixels) = 0;
  
    virtual mozilla::ipc::IPCResult RecvFlush() = 0;
-+  virtual mozilla::ipc::IPCResult RecvVideoFrame(IOSurfacePort&& aSurface) = 0;
++  virtual mozilla::ipc::IPCResult RecvVideoFrame(
++      const IOSurfacePort& aSurface) = 0;
  };
  
  }  // namespace layers

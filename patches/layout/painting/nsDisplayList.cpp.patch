@@ -1,8 +1,8 @@
 diff --git a/layout/painting/nsDisplayList.cpp b/layout/painting/nsDisplayList.cpp
-index a3f80519ca54..512c0b2be8a2 100644
+index f1878db916a4..cc55501b0f0c 100644
 --- a/layout/painting/nsDisplayList.cpp
 +++ b/layout/painting/nsDisplayList.cpp
-@@ -6226,6 +6226,21 @@ nsDisplayAsyncZoom::nsDisplayAsyncZoom(
+@@ -6259,6 +6259,21 @@ nsDisplayAsyncZoom::nsDisplayAsyncZoom(
    MOZ_COUNT_CTOR(nsDisplayAsyncZoom);
  }
  

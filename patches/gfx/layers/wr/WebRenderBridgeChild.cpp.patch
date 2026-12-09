@@ -1,8 +1,8 @@
 diff --git a/gfx/layers/wr/WebRenderBridgeChild.cpp b/gfx/layers/wr/WebRenderBridgeChild.cpp
-index 359845391361..5d579be30edb 100644
+index bb95e3c7765f..01fa85de1b98 100644
 --- a/gfx/layers/wr/WebRenderBridgeChild.cpp
 +++ b/gfx/layers/wr/WebRenderBridgeChild.cpp
-@@ -226,6 +226,8 @@ struct FontFileDataSink {
+@@ -224,6 +224,8 @@ struct FontFileDataSink {
    wr::FontKey* mFontKey;
    WebRenderBridgeChild* mWrBridge;
    wr::IpcResourceUpdateQueue* mResources;
@@ -11,7 +11,7 @@ index 359845391361..5d579be30edb 100644
  };
  
  static void WriteFontFileData(const uint8_t* aData, uint32_t aLength,
-@@ -247,7 +249,7 @@ static void WriteFontDescriptor(const uint8_t* aData, uint32_t aLength,
+@@ -245,7 +247,7 @@ static void WriteFontDescriptor(const uint8_t* aData, uint32_t aLength,
  
    sink->mResources->AddFontDescriptor(
        *sink->mFontKey, Range<uint8_t>(const_cast<uint8_t*>(aData), aLength),
@@ -20,7 +20,7 @@ index 359845391361..5d579be30edb 100644
  }
  
  void WebRenderBridgeChild::PushGlyphs(
-@@ -311,7 +313,11 @@ Maybe<wr::FontKey> WebRenderBridgeChild::GetFontKeyForUnscaledFont(
+@@ -309,7 +311,11 @@ Maybe<wr::FontKey> WebRenderBridgeChild::GetFontKeyForUnscaledFont(
        aUnscaled, [&](auto&& entry) -> Maybe<wr::FontKey> {
          if (!entry) {
            wr::FontKey fontKey = {wr::IdNamespace{0}, 0};

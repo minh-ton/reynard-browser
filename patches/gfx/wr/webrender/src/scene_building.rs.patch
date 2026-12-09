@@ -1,8 +1,8 @@
 diff --git a/gfx/wr/webrender/src/scene_building.rs b/gfx/wr/webrender/src/scene_building.rs
-index b29e4906942a..f002fade00d4 100644
+index 2d310da76a63..9cb0c8ea0313 100644
 --- a/gfx/wr/webrender/src/scene_building.rs
 +++ b/gfx/wr/webrender/src/scene_building.rs
-@@ -1421,17 +1421,29 @@ impl<'a> SceneBuilder<'a> {
+@@ -1413,17 +1413,29 @@ impl<'a> SceneBuilder<'a> {
                      transformed_aa_edges: EdgeMask::empty(),
                  };
  

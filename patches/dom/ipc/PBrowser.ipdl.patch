@@ -1,8 +1,8 @@
 diff --git a/dom/ipc/PBrowser.ipdl b/dom/ipc/PBrowser.ipdl
-index ab23292ffe11..e7b1fce56f2b 100644
+index 0c52be9aa0a7..f1f92c7a6ede 100644
 --- a/dom/ipc/PBrowser.ipdl
 +++ b/dom/ipc/PBrowser.ipdl
-@@ -41,6 +41,7 @@ include "mozilla/ipc/TransportSecurityInfoUtils.h";
+@@ -40,6 +40,7 @@ include "mozilla/ipc/TransportSecurityInfoUtils.h";
  include "mozilla/ipc/URIUtils.h";
  
  using struct nsID from "nsID.h";
@@ -10,7 +10,7 @@ index ab23292ffe11..e7b1fce56f2b 100644
  using mozilla::contentanalysis::StringHashSet from "mozilla/contentanalysis/ContentAnalysisIPCTypes.h";
  using mozilla::gfx::Matrix4x4 from "mozilla/gfx/Matrix.h";
  using mozilla::gfx::SurfaceFormat from "mozilla/gfx/Types.h";
-@@ -74,6 +75,8 @@ using class mozilla::WidgetDragEvent from "ipc/nsGUIEventIPC.h";
+@@ -73,6 +74,8 @@ using class mozilla::WidgetDragEvent from "ipc/nsGUIEventIPC.h";
  using class mozilla::WidgetPointerEvent from "ipc/nsGUIEventIPC.h";
  using struct nsRect from "nsRect.h";
  using class mozilla::WidgetSelectionEvent from "ipc/nsGUIEventIPC.h";
@@ -19,7 +19,7 @@ index ab23292ffe11..e7b1fce56f2b 100644
  using class mozilla::WidgetTouchEvent from "ipc/nsGUIEventIPC.h";
  using struct mozilla::dom::RemoteDOMEvent from "mozilla/dom/TabMessageTypes.h";
  using struct mozilla::layers::TextureFactoryIdentifier from "mozilla/layers/CompositorTypes.h";
-@@ -207,6 +210,7 @@ both:
+@@ -206,6 +209,7 @@ both:
      async AsyncMessage(nsString aMessage, StructuredCloneData aData);
  
  parent:
@@ -27,7 +27,7 @@ index ab23292ffe11..e7b1fce56f2b 100644
      async PPaymentRequest();
  
      /**
-@@ -386,6 +390,7 @@ parent:
+@@ -385,6 +389,7 @@ parent:
                      IPCImage? customCursor,
                      float resolutionX, float resolutionY,
                      uint32_t hotspotX, uint32_t hotspotY, bool force);
@@ -35,7 +35,7 @@ index ab23292ffe11..e7b1fce56f2b 100644
  
      /**
       * Used to set the current text of the status tooltip.
-@@ -694,7 +699,8 @@ child:
+@@ -705,7 +710,8 @@ child:
  
      async UpdateRemoteStyle(StyleImageRendering aImageRendering);
  
@@ -45,7 +45,7 @@ index ab23292ffe11..e7b1fce56f2b 100644
  
      async DynamicToolbarOffsetChanged(ScreenIntCoord offset);
  
-@@ -784,6 +790,9 @@ child:
+@@ -797,6 +803,9 @@ child:
      [Priority=input]
      async RealKeyEvent(WidgetKeyboardEvent aEvent, nsID aUUID);
      async NormalPriorityRealKeyEvent(WidgetKeyboardEvent aEvent, nsID aUUID);
@@ -55,7 +55,7 @@ index ab23292ffe11..e7b1fce56f2b 100644
  
      [Priority=input]
      async MouseWheelEvent(WidgetWheelEvent event,
-@@ -848,19 +857,31 @@ both:
+@@ -861,19 +870,31 @@ both:
  child:
      [Priority=input] async CompositionEvent(WidgetCompositionEvent event);
      async NormalPriorityCompositionEvent(WidgetCompositionEvent event);

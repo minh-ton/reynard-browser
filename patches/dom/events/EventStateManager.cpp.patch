@@ -1,5 +1,5 @@
 diff --git a/dom/events/EventStateManager.cpp b/dom/events/EventStateManager.cpp
-index b1895c399646..42dc0608257f 100644
+index 7e615de4d447..8f720ec9764a 100644
 --- a/dom/events/EventStateManager.cpp
 +++ b/dom/events/EventStateManager.cpp
 @@ -296,6 +296,23 @@ static bool HasNativeKeyBindings(nsIContent* aContent,
@@ -26,7 +26,7 @@ index b1895c399646..42dc0608257f 100644
  LazyLogModule sMouseBoundaryLog("MouseBoundaryEvents");
  LazyLogModule sPointerBoundaryLog("PointerBoundaryEvents");
  
-@@ -1337,6 +1354,14 @@ nsresult EventStateManager::PreHandleEvent(nsPresContext* aPresContext,
+@@ -1355,6 +1372,14 @@ nsresult EventStateManager::PreHandleEvent(nsPresContext* aPresContext,
        break;
      }
      case eDrop: {
@@ -41,7 +41,7 @@ index b1895c399646..42dc0608257f 100644
        if (aEvent->mFlags.mIsSynthesizedForTests && allowSynthesisForTests()) {
          MOZ_ASSERT(aEvent->AsDragEvent());
          aEvent->AsDragEvent()->InitDropEffectForTests();
-@@ -2810,6 +2835,33 @@ bool EventStateManager::IsEventOutsideDragThreshold(
+@@ -2819,6 +2844,33 @@ bool EventStateManager::IsEventOutsideDragThreshold(
           Abs(distance.y) > sPixelThresholdY;
  }
  
@@ -75,7 +75,7 @@ index b1895c399646..42dc0608257f 100644
  //
  // GenerateDragGesture
  //
-@@ -2817,8 +2869,8 @@ bool EventStateManager::IsEventOutsideDragThreshold(
+@@ -2826,8 +2878,8 @@ bool EventStateManager::IsEventOutsideDragThreshold(
  // position of the mouse in relation to the old one. If we've moved a sufficient
  // amount from the mouse down, then fire off a drag gesture event.
  void EventStateManager::GenerateDragGesture(
@@ -86,7 +86,7 @@ index b1895c399646..42dc0608257f 100644
    NS_ASSERTION(aPresContext, "This shouldn't happen.");
    MOZ_ASSERT_IF(aMouseOrTouchOrPointerEvent.AsMouseEvent(),
                  aMouseOrTouchOrPointerEvent.AsMouseEvent()->IsReal());
-@@ -2868,7 +2920,8 @@ void EventStateManager::GenerateDragGesture(
+@@ -2877,7 +2929,8 @@ void EventStateManager::GenerateDragGesture(
      return;
    }
  
@@ -96,7 +96,7 @@ index b1895c399646..42dc0608257f 100644
      // To keep the old behavior, flush layout even if we don't start dnd.
      FlushLayout(aPresContext);
      return;
-@@ -4704,6 +4757,21 @@ nsresult EventStateManager::PostHandleEvent(nsPresContext* aPresContext,
+@@ -4719,6 +4772,21 @@ nsresult EventStateManager::PostHandleEvent(nsPresContext* aPresContext,
          // No one called preventDefault(), so handle drop only in chrome.
          dragSession->SetOnlyChromeDrop(true);
        }

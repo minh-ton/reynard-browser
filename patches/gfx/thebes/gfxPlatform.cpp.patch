@@ -1,8 +1,8 @@
 diff --git a/gfx/thebes/gfxPlatform.cpp b/gfx/thebes/gfxPlatform.cpp
-index 38a9bd36903e..0da2a69d6b82 100644
+index 8d83cab8f97f..2375448d2608 100644
 --- a/gfx/thebes/gfxPlatform.cpp
 +++ b/gfx/thebes/gfxPlatform.cpp
-@@ -3267,7 +3267,7 @@ void gfxPlatform::InitWebGPUConfig() {
+@@ -3260,7 +3260,7 @@ void gfxPlatform::InitWebGPUConfig() {
      featureExternalTexture.Disable(FeatureStatus::Blocklisted, message.get(),
                                     failureId);
    }

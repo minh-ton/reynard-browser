@@ -1,5 +1,5 @@
 diff --git a/js/src/gc/Zone.cpp b/js/src/gc/Zone.cpp
-index 44339e4c1ae6..3c55adf5feae 100644
+index c20843cc035a..3d0ac42fc74a 100644
 --- a/js/src/gc/Zone.cpp
 +++ b/js/src/gc/Zone.cpp
 @@ -35,7 +35,7 @@ Zone* const Zone::NotOnList = reinterpret_cast<Zone*>(1);

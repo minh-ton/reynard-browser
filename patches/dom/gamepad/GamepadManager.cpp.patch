@@ -1,5 +1,5 @@
 diff --git a/dom/gamepad/GamepadManager.cpp b/dom/gamepad/GamepadManager.cpp
-index 9d0687fad7d3..a0b2b9b99565 100644
+index fe2f234d3195..987026b32d28 100644
 --- a/dom/gamepad/GamepadManager.cpp
 +++ b/dom/gamepad/GamepadManager.cpp
 @@ -45,6 +45,32 @@ StaticRefPtr<GamepadManager> gGamepadManagerSingleton;
@@ -179,7 +179,7 @@ index 9d0687fad7d3..a0b2b9b99565 100644
 -
 +void GamepadManager::StopHaptics(nsGlobalWindowInner* aWindow) {
    for (const auto& entry : mGamepads) {
-     const GamepadHandle handle = entry.GetWeak()->GetHandle();
+     const GamepadHandle handle = entry.GetRawPtr()->GetHandle();
      if (handle.GetKind() == GamepadHandleKind::VR) {
 @@ -696,10 +737,8 @@ void GamepadManager::StopHaptics() {
          gfx::VRManagerChild* vm = gfx::VRManagerChild::Get();

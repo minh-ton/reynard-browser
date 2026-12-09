@@ -1,5 +1,5 @@
 diff --git a/xpcom/base/moz.build b/xpcom/base/moz.build
-index d18b705f1714..84b55596023c 100644
+index c5b6e7dcc618..c6fcfb816655 100644
 --- a/xpcom/base/moz.build
 +++ b/xpcom/base/moz.build
 @@ -237,11 +237,22 @@ if CONFIG["OS_TARGET"] == "WINNT":

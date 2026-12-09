@@ -1,8 +1,8 @@
 diff --git a/widget/TextEvents.h b/widget/TextEvents.h
-index bccec5a150d4..1559f07ff4c1 100644
+index 406f3f63ffad..50f3957ffdac 100644
 --- a/widget/TextEvents.h
 +++ b/widget/TextEvents.h
-@@ -1471,6 +1471,8 @@ class WidgetSelectionEvent final : public WidgetGUIEvent {
+@@ -1528,6 +1528,8 @@ class WidgetSelectionEvent final : public WidgetGUIEvent {
    // Cluster-based or character-based
    ExpandToClusterBoundary mExpandToClusterBoundary =
        ExpandToClusterBoundary::Yes;

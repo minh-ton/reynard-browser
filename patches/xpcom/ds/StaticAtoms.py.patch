@@ -1,8 +1,8 @@
 diff --git a/xpcom/ds/StaticAtoms.py b/xpcom/ds/StaticAtoms.py
-index b4db2d975c82..6294b7d349ce 100644
+index 281b55111d75..1a3ca3342441 100644
 --- a/xpcom/ds/StaticAtoms.py
 +++ b/xpcom/ds/StaticAtoms.py
-@@ -1399,6 +1399,7 @@ STATIC_ATOMS = [
+@@ -1402,6 +1402,7 @@ STATIC_ATOMS = [
      Atom("windowtype", "windowtype"),
      Atom("withParam", "with-param"),
      Atom("wrap", "wrap"),

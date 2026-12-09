@@ -1,8 +1,8 @@
 diff --git a/gfx/webrender_bindings/RenderCompositorNative.cpp b/gfx/webrender_bindings/RenderCompositorNative.cpp
-index c02c8fe2d72c..225d8e0bb6f9 100644
+index 58c29ee60767..07697b6f8cfd 100644
 --- a/gfx/webrender_bindings/RenderCompositorNative.cpp
 +++ b/gfx/webrender_bindings/RenderCompositorNative.cpp
-@@ -117,7 +117,7 @@ bool RenderCompositorNative::Resume() { return true; }
+@@ -118,7 +118,7 @@ bool RenderCompositorNative::Resume() { return true; }
  inline layers::WebRenderCompositor RenderCompositorNative::CompositorType()
      const {
    if (gfx::gfxVars::UseWebRenderCompositor()) {

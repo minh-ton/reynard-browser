@@ -1,0 +1,37 @@
+diff --git a/widget/TouchSwipeState.h b/widget/TouchSwipeState.h
+index 5a80d87994db..62b75784e292 100644
+--- a/widget/TouchSwipeState.h
++++ b/widget/TouchSwipeState.h
+@@ -55,8 +55,14 @@ class MultiTouchInput;
+ // Adding a finger and the last touch ending change the phase even if APZ
+ // consumes the event.
+ struct TouchSwipeState {
++#ifdef MOZ_WIDGET_UIKIT
++  using TouchPoint = ScreenPoint;
++#else
++  using TouchPoint = ScreenIntPoint;
++#endif
++
+   // Nothing until Start() records the first touch point.
+-  mozilla::Maybe<ScreenIntPoint> previousTouchPoint;
++  mozilla::Maybe<TouchPoint> previousTouchPoint;
+   mozilla::SideBits swipableDirections = mozilla::SideBits::eLeftRight;
+   enum class Phase {
+     // Wait for touchstart to determine the swipable directions.
+@@ -84,13 +90,13 @@ struct TouchSwipeState {
+   void AssertCountConsistency() const;
+ 
+   void Start(mozilla::SideBits aSwipableDirections,
+-             const ScreenIntPoint& aTouchPoint);
++             const TouchPoint& aTouchPoint);
+ 
+-  void Wait(uint64_t aInputBlockId, const ScreenIntPoint& aTouchPoint);
++  void Wait(uint64_t aInputBlockId, const TouchPoint& aTouchPoint);
+ 
+   void Reset();
+ 
+-  ScreenIntPoint GetDelta(const ScreenIntPoint& point);
++  TouchPoint GetDelta(const TouchPoint& point);
+ 
+   // We should not use consumed inputs for swipe operation. But we have
+   // to keep counting the finger and changing phase to avoid inconsistency.

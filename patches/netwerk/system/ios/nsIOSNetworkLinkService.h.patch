@@ -1,9 +1,9 @@
 diff --git a/netwerk/system/ios/nsIOSNetworkLinkService.h b/netwerk/system/ios/nsIOSNetworkLinkService.h
 new file mode 100644
-index 000000000000..e22bba6a2251
+index 000000000000..b255f3e8b207
 --- /dev/null
 +++ b/netwerk/system/ios/nsIOSNetworkLinkService.h
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,71 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -17,7 +17,9 @@ index 000000000000..e22bba6a2251
 +#include <Network/Network.h>
 +#include <dispatch/dispatch.h>
 +
++#include "mozilla/Maybe.h"
 +#include "mozilla/Mutex.h"
++#include "mozilla/SHA1.h"
 +#include "mozilla/net/DNS.h"
 +#include "nsINetworkLinkService.h"
 +#include "nsIObserver.h"
@@ -48,6 +50,7 @@ index 000000000000..e22bba6a2251
 +    bool mPrivateDNSDetected = false;
 +    uint32_t mLinkType = nsINetworkLinkService::LINK_TYPE_UNKNOWN;
 +    nsCString mNetworkID;
++    mozilla::Maybe<mozilla::SHA1Sum> mUnseededNetworkID;
 +  };
 +
 + private:

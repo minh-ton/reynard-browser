@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/opengl/MacIOSurfaceTextureHostOGL.cpp b/gfx/layers/opengl/MacIOSurfaceTextureHostOGL.cpp
-index 7db5eff540f9..e3a86e7fb133 100644
+index 078206cf6177..d8bd93da5e04 100644
 --- a/gfx/layers/opengl/MacIOSurfaceTextureHostOGL.cpp
 +++ b/gfx/layers/opengl/MacIOSurfaceTextureHostOGL.cpp
 @@ -7,6 +7,7 @@

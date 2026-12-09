@@ -1,5 +1,5 @@
 diff --git a/ipc/glue/GeckoChildProcessHost.h b/ipc/glue/GeckoChildProcessHost.h
-index 5c8a527ab75d..2aaac51619ba 100644
+index 86bce1e6bbd3..46e9ceb087bb 100644
 --- a/ipc/glue/GeckoChildProcessHost.h
 +++ b/ipc/glue/GeckoChildProcessHost.h
 @@ -32,7 +32,7 @@
@@ -11,7 +11,7 @@ index 5c8a527ab75d..2aaac51619ba 100644
  #endif
  
  #if defined(XP_WIN) && defined(MOZ_SANDBOX)
-@@ -190,6 +190,8 @@ class GeckoChildProcessHost
+@@ -184,6 +184,8 @@ class GeckoChildProcessHost
  
  #ifdef XP_MACOSX
    task_t GetChildTask();
@@ -20,7 +20,7 @@ index 5c8a527ab75d..2aaac51619ba 100644
  #endif
  
  #ifdef ALLOW_GECKO_CHILD_PROCESS_ARCH
-@@ -199,6 +201,10 @@ class GeckoChildProcessHost
+@@ -193,6 +195,10 @@ class GeckoChildProcessHost
    // For bug 943174: Skip the EnsureProcessTerminated call in the destructor.
    void SetAlreadyDead();
  
@@ -31,7 +31,7 @@ index 5c8a527ab75d..2aaac51619ba 100644
  #if defined(MOZ_SANDBOX) && defined(XP_MACOSX)
    // Start the sandbox from the child process.
    static bool StartMacSandbox(int aArgc, char** aArgv,
-@@ -294,10 +300,8 @@ class GeckoChildProcessHost
+@@ -284,10 +290,8 @@ class GeckoChildProcessHost
    task_t mChildTask MOZ_GUARDED_BY(mHandleLock);
  #endif
  #if defined(MOZ_WIDGET_UIKIT)

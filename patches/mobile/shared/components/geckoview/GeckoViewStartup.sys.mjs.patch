@@ -1,5 +1,5 @@
 diff --git a/mobile/shared/components/geckoview/GeckoViewStartup.sys.mjs b/mobile/shared/components/geckoview/GeckoViewStartup.sys.mjs
-index 51d5b749c7b1..700e97b01ecd 100644
+index 88882ba1adec..d50033b9bd9c 100644
 --- a/mobile/shared/components/geckoview/GeckoViewStartup.sys.mjs
 +++ b/mobile/shared/components/geckoview/GeckoViewStartup.sys.mjs
 @@ -179,6 +179,11 @@ export class GeckoViewStartup {
@@ -14,7 +14,7 @@ index 51d5b749c7b1..700e97b01ecd 100644
            ],
          });
  
-@@ -337,6 +342,23 @@ export class GeckoViewStartup {
+@@ -338,6 +343,23 @@ export class GeckoViewStartup {
            ged: ["GeckoView:Autofill:GetAddressStructure"],
          });
  
@@ -38,7 +38,7 @@ index 51d5b749c7b1..700e97b01ecd 100644
          break;
        }
  
-@@ -379,6 +401,12 @@ export class GeckoViewStartup {
+@@ -380,6 +402,12 @@ export class GeckoViewStartup {
  
          Services.obs.addObserver(this, "browser-idle-startup-tasks-finished");
          Services.obs.addObserver(this, "handlersvc-store-initialized");

@@ -1,10 +1,10 @@
 diff --git a/widget/TouchResampler.cpp b/widget/TouchResampler.cpp
-index 990eb532f24f..86406d1fd3e7 100644
+index 241d8d8a9fa8..7c29f20482f8 100644
 --- a/widget/TouchResampler.cpp
 +++ b/widget/TouchResampler.cpp
 @@ -24,6 +24,11 @@ namespace widget {
  // Values between 1x and 5x of the touch sampling interval are reasonable.
- static const double kTouchResampleWindowSize = 40.0;
+ static const int32_t kTouchResampleWindowSize = 40;
  
 +#ifdef MOZ_WIDGET_UIKIT
 +// Keep slow UIKit drags from moving back when a prediction is corrected.
@@ -14,10 +14,10 @@ index 990eb532f24f..86406d1fd3e7 100644
  // These next two values constrain the sampling timestamp.
  // Our caller will usually adjust frame timestamps to be slightly in the past,
  // for example by 5ms. This means that, during normal operation, we will
-@@ -31,6 +36,8 @@ static const double kTouchResampleWindowSize = 40.0;
+@@ -31,6 +36,8 @@ static const int32_t kTouchResampleWindowSize = 40;
  // So we would like kTouchResampleMaxPredictMs to satisfy the following:
  // kTouchResampleMaxPredictMs + [frame time adjust] > [touch sampling rate]
- static const double kTouchResampleMaxPredictMs = 8.0;
+ static const int32_t kTouchResampleMaxPredictMs = 8;
 +#endif
 +
  // This one is a protection against very outdated frame timestamps.

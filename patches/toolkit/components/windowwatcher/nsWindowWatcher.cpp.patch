@@ -1,8 +1,8 @@
 diff --git a/toolkit/components/windowwatcher/nsWindowWatcher.cpp b/toolkit/components/windowwatcher/nsWindowWatcher.cpp
-index a1044338912d..79f233bee5d0 100644
+index ade74ea01ff4..cd3ff0cccc87 100644
 --- a/toolkit/components/windowwatcher/nsWindowWatcher.cpp
 +++ b/toolkit/components/windowwatcher/nsWindowWatcher.cpp
-@@ -2505,7 +2505,7 @@ bool nsWindowWatcher::IsWindowOpenLocationModified(
+@@ -2497,7 +2497,7 @@ bool nsWindowWatcher::IsWindowOpenLocationModified(
    // toolkit/modules/BrowserUtils.sys.mjs for modifier key handling, and
    // URILoadingHelper.openLinkIn in browser/modules/URILoadingHelper.sys.mjs
    // for loadInBackground pref handling.

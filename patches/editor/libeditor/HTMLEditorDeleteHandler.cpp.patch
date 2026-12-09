@@ -1,8 +1,8 @@
 diff --git a/editor/libeditor/HTMLEditorDeleteHandler.cpp b/editor/libeditor/HTMLEditorDeleteHandler.cpp
-index e3502e25fbb4..c564eb2dfb74 100644
+index a16267f3eb02..1f3b93353984 100644
 --- a/editor/libeditor/HTMLEditorDeleteHandler.cpp
 +++ b/editor/libeditor/HTMLEditorDeleteHandler.cpp
-@@ -7463,7 +7463,8 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::AutoEmptyBlockAncestorDeleter::
+@@ -7467,7 +7467,8 @@ nsresult HTMLEditor::AutoDeleteRangesHandler::AutoEmptyBlockAncestorDeleter::
      }
      case nsIEditor::eNext:
      case nsIEditor::eNextWord:
@@ -12,7 +12,7 @@ index e3502e25fbb4..c564eb2dfb74 100644
        EditorRawDOMPoint endPoint =
            HTMLEditUtils::GetNextEditablePoint<EditorRawDOMPoint>(
                *mEmptyInclusiveAncestorBlockElement, &aEditingHost,
-@@ -7566,7 +7567,8 @@ Result<CaretPoint, nsresult> HTMLEditor::AutoDeleteRangesHandler::
+@@ -7570,7 +7571,8 @@ Result<CaretPoint, nsresult> HTMLEditor::AutoDeleteRangesHandler::
    switch (aDirectionAndAmount) {
      case nsIEditor::eNext:
      case nsIEditor::eNextWord:

@@ -1,8 +1,8 @@
 diff --git a/docshell/base/nsDocShell.cpp b/docshell/base/nsDocShell.cpp
-index d5ad55ab1721..7d9dbf940f08 100644
+index 403f0cab0374..16a38cef2a81 100644
 --- a/docshell/base/nsDocShell.cpp
 +++ b/docshell/base/nsDocShell.cpp
-@@ -2492,6 +2492,48 @@ nsDocShell::ClearCachedUserAgent() {
+@@ -2547,6 +2547,48 @@ nsDocShell::ClearCachedUserAgent() {
    return NS_OK;
  }
  
@@ -51,7 +51,7 @@ index d5ad55ab1721..7d9dbf940f08 100644
  /* virtual */
  int32_t nsDocShell::ItemType() { return mItemType; }
  
-@@ -5849,24 +5891,36 @@ nsDocShell::OnLocationChange(nsIWebProgress* aProgress, nsIRequest* aRequest,
+@@ -5897,24 +5939,36 @@ nsDocShell::OnLocationChange(nsIWebProgress* aProgress, nsIRequest* aRequest,
    return NS_OK;
  }
  
@@ -94,7 +94,7 @@ index d5ad55ab1721..7d9dbf940f08 100644
    // DocumentChannel adds redirect chain to global history in the parent
    // process. The redirect chain can't be queried from the content process, so
    // there's no need to update global history here.
-@@ -5914,6 +5968,8 @@ void nsDocShell::OnRedirectStateChange(nsIChannel* aOldChannel,
+@@ -5962,6 +6016,8 @@ void nsDocShell::OnRedirectStateChange(nsIChannel* aOldChannel,
        mLoadType & (LOAD_CMD_RELOAD | LOAD_CMD_HISTORY)) {
      mLoadType = LOAD_NORMAL_REPLACE;
    }
@@ -103,7 +103,7 @@ index d5ad55ab1721..7d9dbf940f08 100644
  }
  
  NS_IMETHODIMP
-@@ -7371,6 +7427,11 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
+@@ -7439,6 +7495,11 @@ nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,
    NS_ENSURE_SUCCESS(Embed(viewer, nullptr, false, aOpenedChannel, previousURI),
                      NS_ERROR_FAILURE);
  
@@ -115,7 +115,7 @@ index d5ad55ab1721..7d9dbf940f08 100644
    if (!mBrowsingContext->GetHasLoadedNonInitialDocument()) {
      MOZ_ALWAYS_SUCCEEDS(mBrowsingContext->SetHasLoadedNonInitialDocument(true));
    }
-@@ -8755,6 +8816,45 @@ static void MaybeConvertToReplaceLoad(nsDocShellLoadState* aLoadState,
+@@ -8834,6 +8895,45 @@ static void MaybeConvertToReplaceLoad(nsDocShellLoadState* aLoadState,
    }
  }
  
@@ -161,7 +161,7 @@ index d5ad55ab1721..7d9dbf940f08 100644
  // InternalLoad performs several of the steps from
  // https://html.spec.whatwg.org/#navigate.
  nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
-@@ -8808,6 +8908,15 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
+@@ -8887,6 +8987,15 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
  
    MOZ_TRY(CheckDisallowedJavascriptLoad(aLoadState));
  
@@ -177,7 +177,7 @@ index d5ad55ab1721..7d9dbf940f08 100644
    // If we don't have a target, we're loading into ourselves, and our load
    // delegate may want to intercept that load.
    SameDocumentNavigationState sameDocumentNavigationState;
-@@ -12496,6 +12605,15 @@ nsresult nsDocShell::OnLinkClick(
+@@ -12557,6 +12666,15 @@ nsresult nsDocShell::OnLinkClick(
  
    bool noOpenerImplied = false;
    nsAutoString target(aTargetSpec);

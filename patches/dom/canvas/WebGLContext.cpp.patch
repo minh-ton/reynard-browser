@@ -1,13 +1,13 @@
 diff --git a/dom/canvas/WebGLContext.cpp b/dom/canvas/WebGLContext.cpp
-index db97dd18aaf5..4f83407598e2 100644
+index ceb55d4c37e7..31c790b93b5e 100644
 --- a/dom/canvas/WebGLContext.cpp
 +++ b/dom/canvas/WebGLContext.cpp
-@@ -356,7 +356,7 @@ bool WebGLContext::CreateAndInitGL(
+@@ -357,7 +357,7 @@ bool WebGLContext::CreateAndInitGL(
      tryNativeGL = true;
      tryANGLE = false;
    }
 -#elif defined(XP_MACOSX)
 +#elif defined(XP_MACOSX) || defined(XP_IOS)
    if (gfx::gfxVars::AllowMetalAngleWebGL() &&
-       !StaticPrefs::webgl_disable_angle() &&
+       !StaticPrefs::webgl_disable_angle_AtStartup() &&
        // Metal does not expose a software renderer. Fall back to native (CGL) if

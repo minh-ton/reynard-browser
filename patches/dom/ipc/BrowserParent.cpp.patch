@@ -1,5 +1,5 @@
 diff --git a/dom/ipc/BrowserParent.cpp b/dom/ipc/BrowserParent.cpp
-index 1ceb22abecee..fce5d642a3b8 100644
+index 5d54b2e78da4..767f8dec4401 100644
 --- a/dom/ipc/BrowserParent.cpp
 +++ b/dom/ipc/BrowserParent.cpp
 @@ -140,6 +140,10 @@
@@ -56,7 +56,7 @@ index 1ceb22abecee..fce5d642a3b8 100644
  #endif
  }
  
-@@ -1236,7 +1260,10 @@ void BrowserParent::SizeModeChanged(const nsSizeMode& aSizeMode) {
+@@ -1231,7 +1255,10 @@ void BrowserParent::SizeModeChanged(const nsSizeMode& aSizeMode) {
  
  void BrowserParent::DynamicToolbarMaxHeightChanged(ScreenIntCoord aHeight) {
    if (!mIsDestroyed) {
@@ -68,7 +68,7 @@ index 1ceb22abecee..fce5d642a3b8 100644
    }
  }
  
-@@ -2124,19 +2151,33 @@ void BrowserParent::SendRealKeyEvent(WidgetKeyboardEvent& aEvent) {
+@@ -2138,19 +2165,33 @@ void BrowserParent::SendRealKeyEvent(WidgetKeyboardEvent& aEvent) {
    } else {
      aEvent.PreventNativeKeyBindings();
    }
@@ -103,7 +103,7 @@ index 1ceb22abecee..fce5d642a3b8 100644
      // Although mAlternativeCharCodes contains only 3 items at most and each
      // item is small, but let's assign it only when we actually store the data
      // for avoiding unnecessary allocation.
-@@ -2407,6 +2448,25 @@ mozilla::ipc::IPCResult BrowserParent::RecvSetCursor(
+@@ -2421,6 +2462,25 @@ mozilla::ipc::IPCResult BrowserParent::RecvSetCursor(
    return IPC_OK();
  }
  
@@ -129,7 +129,7 @@ index 1ceb22abecee..fce5d642a3b8 100644
  mozilla::ipc::IPCResult BrowserParent::RecvSetLinkStatus(
      const nsString& aStatus) {
    nsCOMPtr<nsIXULBrowserWindow> xulBrowserWindow = GetXULBrowserWindow();
-@@ -3257,6 +3317,76 @@ bool BrowserParent::HandleQueryContentEvent(WidgetQueryContentEvent& aEvent) {
+@@ -3300,6 +3360,76 @@ bool BrowserParent::HandleQueryContentEvent(WidgetQueryContentEvent& aEvent) {
    return true;
  }
  
@@ -206,7 +206,7 @@ index 1ceb22abecee..fce5d642a3b8 100644
  bool BrowserParent::SendCompositionEvent(WidgetCompositionEvent& aEvent,
                                           uint32_t aCompositionId) {
    if (mIsDestroyed) {
-@@ -3274,9 +3404,15 @@ bool BrowserParent::SendCompositionEvent(WidgetCompositionEvent& aEvent,
+@@ -3317,9 +3447,15 @@ bool BrowserParent::SendCompositionEvent(WidgetCompositionEvent& aEvent,
      return true;
    }
  
@@ -222,7 +222,7 @@ index 1ceb22abecee..fce5d642a3b8 100644
    if (NS_WARN_IF(!ret)) {
      return false;
    }
-@@ -3293,14 +3429,20 @@ bool BrowserParent::SendSelectionEvent(WidgetSelectionEvent& aEvent) {
+@@ -3336,14 +3472,20 @@ bool BrowserParent::SendSelectionEvent(WidgetSelectionEvent& aEvent) {
      return true;
    }
    mContentCache.OnSelectionEvent(aEvent);
@@ -244,7 +244,7 @@ index 1ceb22abecee..fce5d642a3b8 100644
    return true;
  }
  
-@@ -3316,6 +3458,14 @@ bool BrowserParent::SendSimpleContentCommandEvent(
+@@ -3359,6 +3501,14 @@ bool BrowserParent::SendSimpleContentCommandEvent(
      return false;
    }
    mContentCache.OnContentCommandEvent(aEvent);
@@ -259,7 +259,7 @@ index 1ceb22abecee..fce5d642a3b8 100644
    return Manager()->IsInputPriorityEventEnabled()
               ? PBrowserParent::SendSimpleContentCommandEvent(aEvent.mMessage)
               : PBrowserParent::SendNormalPrioritySimpleContentCommandEvent(
-@@ -3327,10 +3477,15 @@ bool BrowserParent::SendInsertText(const WidgetContentCommandEvent& aEvent) {
+@@ -3370,10 +3520,15 @@ bool BrowserParent::SendInsertText(const WidgetContentCommandEvent& aEvent) {
      return false;
    }
    mContentCache.OnContentCommandEvent(aEvent);
@@ -275,7 +275,7 @@ index 1ceb22abecee..fce5d642a3b8 100644
  }
  
  bool BrowserParent::SendReplaceText(const WidgetContentCommandEvent& aEvent) {
-@@ -3491,7 +3646,20 @@ mozilla::ipc::IPCResult BrowserParent::RecvGetInputContext(
+@@ -3534,7 +3689,20 @@ mozilla::ipc::IPCResult BrowserParent::RecvGetInputContext(
  
  mozilla::ipc::IPCResult BrowserParent::RecvSetInputContext(
      const InputContext& aContext, const InputContextAction& aAction) {
@@ -296,7 +296,7 @@ index 1ceb22abecee..fce5d642a3b8 100644
    return IPC_OK();
  }
  
-@@ -3951,7 +4119,8 @@ mozilla::ipc::IPCResult BrowserParent::RecvInvokeDragSession(
+@@ -3995,7 +4163,8 @@ mozilla::ipc::IPCResult BrowserParent::RecvInvokeDragSession(
      const MaybeDiscarded<WindowContext>& aSourceTopWindowContext) {
    nsCOMPtr<nsIDragService> dragService =
        do_GetService("@mozilla.org/widget/dragservice;1");
@@ -306,7 +306,7 @@ index 1ceb22abecee..fce5d642a3b8 100644
    const bool isValidRemoteDrag = [&]() {
      if (!dragService || !presContext) {
        return false;
-@@ -4014,6 +4183,10 @@ mozilla::ipc::IPCResult BrowserParent::RecvInvokeDragSession(
+@@ -4059,6 +4228,10 @@ mozilla::ipc::IPCResult BrowserParent::RecvInvokeDragSession(
    presContext->EventStateManager()->BeginTrackingRemoteDragGesture(
        mFrameElement, dragStartData);
  

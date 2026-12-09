@@ -1,5 +1,5 @@
 diff --git a/docshell/base/BrowsingContext.h b/docshell/base/BrowsingContext.h
-index 861c9bc89f8f..f46e3c909c2a 100644
+index 5d7ee649010a..02b5f5a2279c 100644
 --- a/docshell/base/BrowsingContext.h
 +++ b/docshell/base/BrowsingContext.h
 @@ -264,6 +264,12 @@ struct EmbedderColorSchemes {
@@ -35,7 +35,7 @@ index 861c9bc89f8f..f46e3c909c2a 100644
    JSObject* WrapObject(JSContext* aCx);
  
    static JSObject* ReadStructuredClone(JSContext* aCx,
-@@ -1466,6 +1485,19 @@ class BrowsingContext : public nsILoadContext,
+@@ -1470,6 +1489,19 @@ class BrowsingContext : public nsILoadContext,
                        const nsString& aPlatformOverride,
                        ContentParent* aSource);
  

@@ -1,16 +1,18 @@
 diff --git a/gfx/layers/ipc/CompositorBridgeParent.h b/gfx/layers/ipc/CompositorBridgeParent.h
-index 93b4cfa1be4d..4865f3a69b41 100644
+index 234e270d53f0..e0128776fa94 100644
 --- a/gfx/layers/ipc/CompositorBridgeParent.h
 +++ b/gfx/layers/ipc/CompositorBridgeParent.h
-@@ -254,7 +254,7 @@ class CompositorBridgeParent final : public CompositorBridgeParentBase {
+@@ -254,8 +254,8 @@ class CompositorBridgeParent final : public CompositorBridgeParentBase {
    void InitSameProcess(widget::CompositorWidget* aWidget,
                         const LayersId& aLayerTreeId);
  
--#ifdef XP_MACOSX
-+#if defined(XP_MACOSX) || defined(XP_IOS)
-   // macOS platform-specific initdata uses move semantics, which
-   // changes the method signature. Other platforms don't need to
-   // override the existing method.
+-#if defined(XP_MACOSX) || defined(MOZ_WAYLAND)
+-  // macOS and wayland initdata uses move semantics, which change
++#if defined(XP_DARWIN) || defined(MOZ_WAYLAND)
++  // Apple and Wayland init data use move semantics, which change
+   // the method signature. Other platforms don't need to override
+   // the existing method.
+   mozilla::ipc::IPCResult RecvPCompositorWidgetConstructor(
 @@ -335,7 +335,10 @@ class CompositorBridgeParent final : public CompositorBridgeParentBase {
    void SetConfirmedTargetAPZC(
        const LayersId& aLayersId, const uint64_t& aInputBlockId,

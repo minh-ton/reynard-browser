@@ -1,8 +1,8 @@
 diff --git a/gfx/layers/wr/WebRenderImageHost.cpp b/gfx/layers/wr/WebRenderImageHost.cpp
-index ba306e53d26b..e65f29e3750a 100644
+index 4fcf138cd7c1..fcaac17c42e6 100644
 --- a/gfx/layers/wr/WebRenderImageHost.cpp
 +++ b/gfx/layers/wr/WebRenderImageHost.cpp
-@@ -378,6 +378,20 @@ TextureHost* WebRenderImageHost::GetAsTextureHostForComposite(
+@@ -420,6 +420,20 @@ TextureHost* WebRenderImageHost::GetAsTextureHostForComposite(
    return mCurrentTextureHost;
  }
  

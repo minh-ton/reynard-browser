@@ -1,5 +1,5 @@
 diff --git a/gfx/wr/webrender/src/render_backend.rs b/gfx/wr/webrender/src/render_backend.rs
-index 9104db2a41cd..9b7dfa3d9675 100644
+index a703f49cf68b..915208c9ccb7 100644
 --- a/gfx/wr/webrender/src/render_backend.rs
 +++ b/gfx/wr/webrender/src/render_backend.rs
 @@ -2127,7 +2127,10 @@ impl RenderBackend {

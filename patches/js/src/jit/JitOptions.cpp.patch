@@ -1,5 +1,5 @@
 diff --git a/js/src/jit/JitOptions.cpp b/js/src/jit/JitOptions.cpp
-index bcbcc93e97fd..a62bc4531a52 100644
+index d957daad4909..38f2bc894caf 100644
 --- a/js/src/jit/JitOptions.cpp
 +++ b/js/src/jit/JitOptions.cpp
 @@ -312,7 +312,7 @@ DefaultJitOptions::DefaultJitOptions() {

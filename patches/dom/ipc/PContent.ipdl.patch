@@ -1,5 +1,5 @@
 diff --git a/dom/ipc/PContent.ipdl b/dom/ipc/PContent.ipdl
-index 7121530746b6..06413a82bfb8 100644
+index f9200e003dd2..ce41dec46c68 100644
 --- a/dom/ipc/PContent.ipdl
 +++ b/dom/ipc/PContent.ipdl
 @@ -581,6 +581,10 @@ parent:

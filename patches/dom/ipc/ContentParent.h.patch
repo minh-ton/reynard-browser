@@ -1,8 +1,8 @@
 diff --git a/dom/ipc/ContentParent.h b/dom/ipc/ContentParent.h
-index a76ecc0b30ef..78f8e1308661 100644
+index 9692b13b4f04..820ec32399a7 100644
 --- a/dom/ipc/ContentParent.h
 +++ b/dom/ipc/ContentParent.h
-@@ -734,6 +734,9 @@ class ContentParent final : public PContentParent,
+@@ -756,6 +756,9 @@ class ContentParent final : public PContentParent,
  
    bool WasA11yEverActivated() const { return mWasA11yEverActivated; }
  

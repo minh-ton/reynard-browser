@@ -1,5 +1,5 @@
 diff --git a/gfx/wr/webrender_api/src/font.rs b/gfx/wr/webrender_api/src/font.rs
-index 6827669ef4b8..3c649884f1b5 100644
+index 6fbca16678c6..f8ef7ac518df 100644
 --- a/gfx/wr/webrender_api/src/font.rs
 +++ b/gfx/wr/webrender_api/src/font.rs
 @@ -64,6 +64,8 @@ pub struct NativeFontHandle {

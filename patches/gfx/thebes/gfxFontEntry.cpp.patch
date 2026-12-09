@@ -1,8 +1,8 @@
 diff --git a/gfx/thebes/gfxFontEntry.cpp b/gfx/thebes/gfxFontEntry.cpp
-index be2dcf954d92..6d549bfab908 100644
+index 99cdf5803949..7b947825cf82 100644
 --- a/gfx/thebes/gfxFontEntry.cpp
 +++ b/gfx/thebes/gfxFontEntry.cpp
-@@ -1771,9 +1771,11 @@ void gfxFontFamily::LocalizedName(nsACString& aLocalizedName) {
+@@ -1774,9 +1774,11 @@ void gfxFontFamily::LocalizedName(nsACString& aLocalizedName) {
  void gfxFontFamily::FindFontForChar(GlobalFontMatch* aMatchData) {
    gfxPlatformFontList::PlatformFontList()->mLock.AssertCurrentThreadIn();
  
@@ -15,7 +15,7 @@ index be2dcf954d92..6d549bfab908 100644
        // none of the faces in the family support the required char,
        // so bail out immediately
        return;
-@@ -1805,7 +1807,13 @@ void gfxFontFamily::FindFontForChar(GlobalFontMatch* aMatchData) {
+@@ -1808,7 +1810,13 @@ void gfxFontFamily::FindFontForChar(GlobalFontMatch* aMatchData) {
      }
  
      aMatchData->mCmapsTested++;

@@ -1,8 +1,8 @@
 diff --git a/gfx/config/gfxConfigManager.cpp b/gfx/config/gfxConfigManager.cpp
-index a41b537dc79a..2bdc6b2a0c88 100644
+index b7214fcfa6a2..9852db01fea3 100644
 --- a/gfx/config/gfxConfigManager.cpp
 +++ b/gfx/config/gfxConfigManager.cpp
-@@ -92,7 +92,7 @@ void gfxConfigManager::Init() {
+@@ -89,7 +89,7 @@ void gfxConfigManager::Init() {
    mFeatureD3D11HwAngle = &gfxConfig::GetFeature(Feature::D3D11_HW_ANGLE);
    mFeatureWrAngleBackend = mFeatureD3D11HwAngle;
    mFeatureD3D11Compositing = &gfxConfig::GetFeature(Feature::D3D11_COMPOSITING);

@@ -1,5 +1,5 @@
 diff --git a/dom/media/CubebUtils.cpp b/dom/media/CubebUtils.cpp
-index 959ce56d65fd..3bbcebc82d94 100644
+index 3f517a5a9838..2de731e4f4ff 100644
 --- a/dom/media/CubebUtils.cpp
 +++ b/dom/media/CubebUtils.cpp
 @@ -71,7 +71,8 @@

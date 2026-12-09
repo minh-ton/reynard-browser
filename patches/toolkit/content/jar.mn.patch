@@ -1,5 +1,5 @@
 diff --git a/toolkit/content/jar.mn b/toolkit/content/jar.mn
-index b68ce16f736a..082a404cebac 100644
+index cf24e466dba5..fbff5ff1faf9 100644
 --- a/toolkit/content/jar.mn
 +++ b/toolkit/content/jar.mn
 @@ -55,9 +55,7 @@ toolkit.jar:

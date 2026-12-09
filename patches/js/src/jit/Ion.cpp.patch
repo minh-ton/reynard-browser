@@ -1,8 +1,8 @@
 diff --git a/js/src/jit/Ion.cpp b/js/src/jit/Ion.cpp
-index d614b439aed6..94d78f1e0b89 100644
+index be08a4f611f4..e41e608f2617 100644
 --- a/js/src/jit/Ion.cpp
 +++ b/js/src/jit/Ion.cpp
-@@ -45,6 +45,7 @@
+@@ -47,6 +47,7 @@
  #include "jit/LIR.h"
  #include "jit/Lowering.h"
  #include "jit/PerfSpewer.h"
@@ -10,7 +10,7 @@ index d614b439aed6..94d78f1e0b89 100644
  #include "jit/RangeAnalysis.h"
  #include "jit/ScalarReplacement.h"
  #include "jit/ScriptFromCalleeToken.h"
-@@ -155,7 +156,11 @@ bool JitRuntime::initialize(JSContext* cx) {
+@@ -163,7 +164,11 @@ bool JitRuntime::initialize(JSContext* cx) {
  
  bool JitRuntime::generateTrampolines(JSContext* cx) {
    TempAllocator temp(&cx->tempLifoAlloc());
@@ -23,7 +23,7 @@ index d614b439aed6..94d78f1e0b89 100644
    PerfSpewerRangeRecorder rangeRecorder(masm);
  
    Label bailoutTail;
-@@ -626,16 +631,21 @@ template JitCode* JitCode::New<NoGC>(JSContext* cx, uint8_t* code,
+@@ -660,16 +665,21 @@ template JitCode* JitCode::New<NoGC>(JSContext* cx, uint8_t* code,
  void JitCode::copyFrom(MacroAssembler& masm) {
    // Store the JitCode pointer in the JitCodeHeader so we can recover the
    // gcthing from relocation tables.

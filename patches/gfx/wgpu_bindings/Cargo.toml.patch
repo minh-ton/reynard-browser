@@ -1,5 +1,5 @@
 diff --git a/gfx/wgpu_bindings/Cargo.toml b/gfx/wgpu_bindings/Cargo.toml
-index 4d436c42b887..f52c3e35ca83 100644
+index 6cef3d852443..71f3159344b5 100644
 --- a/gfx/wgpu_bindings/Cargo.toml
 +++ b/gfx/wgpu_bindings/Cargo.toml
 @@ -69,7 +69,7 @@ windows = { version = "0.62", default-features = false, features = [

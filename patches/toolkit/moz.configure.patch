@@ -1,5 +1,5 @@
 diff --git a/toolkit/moz.configure b/toolkit/moz.configure
-index ad629b006727..4794b5b7d87b 100644
+index b3ceb315706f..e717ad3d27c4 100644
 --- a/toolkit/moz.configure
 +++ b/toolkit/moz.configure
 @@ -366,7 +366,7 @@ def midir_linux_support(target):

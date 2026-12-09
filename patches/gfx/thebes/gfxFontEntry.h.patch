@@ -1,8 +1,8 @@
 diff --git a/gfx/thebes/gfxFontEntry.h b/gfx/thebes/gfxFontEntry.h
-index 6b6a42eed63c..e4e6c6e58bbe 100644
+index 0e6149f6c5f5..81e25cdc86a7 100644
 --- a/gfx/thebes/gfxFontEntry.h
 +++ b/gfx/thebes/gfxFontEntry.h
-@@ -838,7 +838,7 @@ class gfxFontEntry {
+@@ -851,7 +851,7 @@ class gfxFontEntry {
        FontInfoData* aFontInfoData, uint32_t& aUVSOffset);
  
    // helper for HasCharacter(), which is what client code should call

@@ -1,5 +1,5 @@
 diff --git a/dom/ipc/ContentChild.cpp b/dom/ipc/ContentChild.cpp
-index 58bfa448ca2d..8dc9d2f4cdef 100644
+index 5a9dddcc0540..2c375589b309 100644
 --- a/dom/ipc/ContentChild.cpp
 +++ b/dom/ipc/ContentChild.cpp
 @@ -148,6 +148,10 @@

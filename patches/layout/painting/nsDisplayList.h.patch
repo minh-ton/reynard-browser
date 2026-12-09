@@ -1,8 +1,8 @@
 diff --git a/layout/painting/nsDisplayList.h b/layout/painting/nsDisplayList.h
-index 5bc32fc6f65c..4522322a2cc7 100644
+index bf7762a7974c..bd9c772d7953 100644
 --- a/layout/painting/nsDisplayList.h
 +++ b/layout/painting/nsDisplayList.h
-@@ -5842,6 +5842,7 @@ class nsDisplayAsyncZoom final : public nsDisplayOwnLayer {
+@@ -5885,6 +5885,7 @@ class nsDisplayAsyncZoom final : public nsDisplayOwnLayer {
  
    NS_DISPLAY_DECL_NAME("AsyncZoom", TYPE_ASYNC_ZOOM)
  

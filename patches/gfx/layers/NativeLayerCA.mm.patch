@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/NativeLayerCA.mm b/gfx/layers/NativeLayerCA.mm
-index 501bd256a47f..bd7d2ce2aea6 100644
+index 5833152d1932..4e108d69bd9b 100644
 --- a/gfx/layers/NativeLayerCA.mm
 +++ b/gfx/layers/NativeLayerCA.mm
 @@ -10,6 +10,9 @@

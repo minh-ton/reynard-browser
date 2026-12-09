@@ -1,8 +1,8 @@
 diff --git a/toolkit/modules/ActorManagerParent.sys.mjs b/toolkit/modules/ActorManagerParent.sys.mjs
-index 4b6ed27171be..75146cb98940 100644
+index 5122bf7273c8..3d06ef09d406 100644
 --- a/toolkit/modules/ActorManagerParent.sys.mjs
 +++ b/toolkit/modules/ActorManagerParent.sys.mjs
-@@ -714,7 +714,9 @@ if (AppConstants.platform != "android") {
+@@ -718,7 +718,9 @@ if (AppConstants.platform != "android") {
      allFrames: true,
      safeForUntrustedWebProcess: true,
    };

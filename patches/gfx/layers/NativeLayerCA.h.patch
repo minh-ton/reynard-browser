@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/NativeLayerCA.h b/gfx/layers/NativeLayerCA.h
-index c7156fca6e5e..000c48666165 100644
+index 1929953d2872..ed2a6a088f4d 100644
 --- a/gfx/layers/NativeLayerCA.h
 +++ b/gfx/layers/NativeLayerCA.h
 @@ -10,6 +10,11 @@
@@ -65,7 +65,7 @@ index c7156fca6e5e..000c48666165 100644
    void SetBackingScale(float aBackingScale);
    float BackingScale();
  
-@@ -214,7 +246,13 @@ class NativeLayerRootCA final : public NativeLayerRoot {
+@@ -211,7 +243,13 @@ class NativeLayerRootCA final : public NativeLayerRoot {
      RefPtr<NativeLayerRootCA> mLayerRoot;
    };
  
@@ -80,7 +80,7 @@ index c7156fca6e5e..000c48666165 100644
    CALayer* mOnscreenRootCALayer = nullptr;   // strong
    CALayer* mOffscreenRootCALayer = nullptr;  // strong
    NativeLayerRootSnapshotterCA* mWeakSnapshotter = nullptr;
-@@ -234,6 +272,16 @@ class NativeLayerRootCA final : public NativeLayerRoot {
+@@ -231,6 +269,16 @@ class NativeLayerRootCA final : public NativeLayerRoot {
    // opportunity.
    bool mCommitPending = false;
  
@@ -97,7 +97,7 @@ index c7156fca6e5e..000c48666165 100644
    // Updated by the layer's view's window to match the fullscreen state
    // of that window.
    bool mWindowIsFullscreen = false;
-@@ -443,6 +491,10 @@ class NativeLayerCA : public NativeLayer {
+@@ -440,6 +488,10 @@ class NativeLayerCA : public NativeLayer {
    bool ApplyChanges(WhichRepresentation aRepresentation, UpdateType aUpdate,
                      bool* aMustRebuild);
  

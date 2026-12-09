@@ -1,5 +1,5 @@
 diff --git a/dom/ipc/ProcessHangMonitor.cpp b/dom/ipc/ProcessHangMonitor.cpp
-index 048c8791d435..b1056b1b63e3 100644
+index 9fc339b9d276..e9dd4c752127 100644
 --- a/dom/ipc/ProcessHangMonitor.cpp
 +++ b/dom/ipc/ProcessHangMonitor.cpp
 @@ -45,8 +45,9 @@
@@ -13,7 +13,7 @@ index 048c8791d435..b1056b1b63e3 100644
  #  include <sys/qos.h>
  #endif
  
-@@ -1121,8 +1122,8 @@ ProcessHangMonitor::ProcessHangMonitor() : mReplyTimeout(false) {
+@@ -1129,8 +1130,8 @@ ProcessHangMonitor::ProcessHangMonitor() : mReplyTimeout(false) {
    if (NS_FAILED(NS_NewNamedThread("ProcessHangMon", getter_AddRefs(mThread)))) {
      mThread = nullptr;
    }

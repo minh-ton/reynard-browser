@@ -1,5 +1,5 @@
 diff --git a/js/src/jit/arm64/MacroAssembler-arm64.cpp b/js/src/jit/arm64/MacroAssembler-arm64.cpp
-index 6cd6b87cbfc9..4777978a1e8d 100644
+index 781542629a3d..e91e811dc854 100644
 --- a/js/src/jit/arm64/MacroAssembler-arm64.cpp
 +++ b/js/src/jit/arm64/MacroAssembler-arm64.cpp
 @@ -8,11 +8,13 @@
@@ -36,7 +36,7 @@ index 6cd6b87cbfc9..4777978a1e8d 100644
  enum class Width { _32 = 32, _64 = 64 };
  
  static inline ARMRegister X(Register r) { return ARMRegister(r, 64); }
-@@ -1813,18 +1821,22 @@ void MacroAssembler::patchFarJump(CodeOffset farJump, uint32_t targetOffset) {
+@@ -1864,18 +1872,22 @@ void MacroAssembler::patchFarJump(CodeOffset farJump, uint32_t targetOffset) {
  }
  
  void MacroAssembler::patchFarJump(uint8_t* farJump, uint8_t* target) {
@@ -63,7 +63,7 @@ index 6cd6b87cbfc9..4777978a1e8d 100644
  }
  
  CodeOffset MacroAssembler::nopPatchableToCall() {
-@@ -1836,16 +1848,22 @@ CodeOffset MacroAssembler::nopPatchableToCall() {
+@@ -1887,16 +1899,22 @@ CodeOffset MacroAssembler::nopPatchableToCall() {
  
  void MacroAssembler::patchNopToCall(uint8_t* call, uint8_t* target) {
    uint8_t* inst = call - 4;
@@ -92,7 +92,7 @@ index 6cd6b87cbfc9..4777978a1e8d 100644
  }
  
  CodeOffset MacroAssembler::move32WithPatch(Register dest) {
-@@ -3412,11 +3430,14 @@ void MacroAssembler::patchNearAddressMove(CodeLocationLabel loc,
+@@ -3463,11 +3481,14 @@ void MacroAssembler::patchNearAddressMove(CodeLocationLabel loc,
    ptrdiff_t off = target - loc;
    MOZ_RELEASE_ASSERT(vixl::IsInt21(off));
  

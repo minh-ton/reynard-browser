@@ -1,8 +1,8 @@
 diff --git a/gfx/layers/wr/WebRenderImageHost.h b/gfx/layers/wr/WebRenderImageHost.h
-index b1e6ce026cc4..0b71836d44a4 100644
+index 2eba91b4beea..6ef645783c84 100644
 --- a/gfx/layers/wr/WebRenderImageHost.h
 +++ b/gfx/layers/wr/WebRenderImageHost.h
-@@ -54,6 +54,10 @@ class WebRenderImageHost : public CompositableHost, public ImageComposite {
+@@ -58,6 +58,10 @@ class WebRenderImageHost : public CompositableHost, public ImageComposite {
    TextureHost* GetAsTextureHostForComposite(
        AsyncImagePipelineManager* aAsyncImageManager);
  

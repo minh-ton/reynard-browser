@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/NativeLayer.h b/gfx/layers/NativeLayer.h
-index a4c85ed8fba9..c2c492e4fec5 100644
+index 8b331c8c748d..2d195e6df2dd 100644
 --- a/gfx/layers/NativeLayer.h
 +++ b/gfx/layers/NativeLayer.h
 @@ -9,6 +9,7 @@
@@ -21,7 +21,7 @@ index a4c85ed8fba9..c2c492e4fec5 100644
  namespace gl {
  class GLContext;
  class MozFramebuffer;
-@@ -79,6 +84,11 @@ class NativeLayerRoot {
+@@ -86,6 +91,11 @@ class NativeLayerRoot {
    // has processed any previous commits.
    virtual void WaitUntilCommitToScreenHasBeenProcessed() {}
  

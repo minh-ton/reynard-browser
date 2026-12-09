@@ -1,8 +1,8 @@
 diff --git a/config/recurse.mk b/config/recurse.mk
-index a5da73d175ff..5c0a9e0d0b9d 100644
+index e24063a142d2..7b802b8a8e0a 100644
 --- a/config/recurse.mk
 +++ b/config/recurse.mk
-@@ -190,6 +190,12 @@ endif
+@@ -181,6 +181,12 @@ endif
  
  # Interdependencies that moz.build world don't know about yet for compilation.
  # Note some others are hardcoded or "guessed" in recursivemake.py and emitter.py
@@ -13,5 +13,5 @@ index a5da73d175ff..5c0a9e0d0b9d 100644
 +endif
 +endif
  
- # Most things are built during compile (target/host), but some things happen during export
- # Those need to depend on config/export for system wrappers.
+ # Rust targets, and export targets that run cbindgen need
+ # $topobjdir/.cargo/config.toml to be preprocessed first. Ideally, we'd only set it

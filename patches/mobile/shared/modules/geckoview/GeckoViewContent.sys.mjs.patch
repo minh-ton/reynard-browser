@@ -1,5 +1,5 @@
 diff --git a/mobile/shared/modules/geckoview/GeckoViewContent.sys.mjs b/mobile/shared/modules/geckoview/GeckoViewContent.sys.mjs
-index 635806ea1724..c3886e80bcc2 100644
+index 588071279542..c51949ce496c 100644
 --- a/mobile/shared/modules/geckoview/GeckoViewContent.sys.mjs
 +++ b/mobile/shared/modules/geckoview/GeckoViewContent.sys.mjs
 @@ -3,6 +3,7 @@
@@ -10,7 +10,7 @@ index 635806ea1724..c3886e80bcc2 100644
  
  export class GeckoViewContent extends GeckoViewModule {
    onInit() {
-@@ -26,6 +27,11 @@ export class GeckoViewContent extends GeckoViewModule {
+@@ -29,6 +30,11 @@ export class GeckoViewContent extends GeckoViewModule {
        "GeckoView:GetWebCompatInfo",
        "GeckoView:SendGleanBrokenSiteReport",
        "GeckoView:SendMoreWebCompatInfo",
@@ -22,7 +22,7 @@ index 635806ea1724..c3886e80bcc2 100644
      ]);
    }
  
-@@ -173,6 +179,19 @@ export class GeckoViewContent extends GeckoViewModule {
+@@ -176,6 +182,19 @@ export class GeckoViewContent extends GeckoViewModule {
    onEvent(aEvent, aData, aCallback) {
      debug`onEvent: event=${aEvent}, data=${aData}`;
  
@@ -42,7 +42,7 @@ index 635806ea1724..c3886e80bcc2 100644
      switch (aEvent) {
        case "GeckoViewContent:ExitFullScreen":
          this.browser.ownerDocument.exitFullscreen();
-@@ -491,6 +510,54 @@ export class GeckoViewContent extends GeckoViewModule {
+@@ -507,6 +526,54 @@ export class GeckoViewContent extends GeckoViewModule {
      aCallback.onSuccess(await this.actor.containsFormData());
    }
  

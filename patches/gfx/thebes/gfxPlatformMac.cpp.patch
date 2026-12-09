@@ -1,8 +1,8 @@
 diff --git a/gfx/thebes/gfxPlatformMac.cpp b/gfx/thebes/gfxPlatformMac.cpp
-index 61fb01d3dc7c..69bf918edcbb 100644
+index db2a47562997..00a1184ae336 100644
 --- a/gfx/thebes/gfxPlatformMac.cpp
 +++ b/gfx/thebes/gfxPlatformMac.cpp
-@@ -20,6 +20,8 @@
+@@ -19,6 +19,8 @@
  #ifdef MOZ_WIDGET_COCOA
  #  include "mozilla/MacAutoreleasePool.h"
  #  include "nsCocoaFeatures.h"
@@ -11,7 +11,7 @@ index 61fb01d3dc7c..69bf918edcbb 100644
  #endif
  #include "GeckoProfiler.h"
  #include "gfx2DGlue.h"
-@@ -1034,8 +1036,22 @@ gfxPlatformMac::CreateGlobalHardwareVsyncSource() {
+@@ -1031,8 +1033,22 @@ gfxPlatformMac::CreateGlobalHardwareVsyncSource() {
    osxVsyncSource->DisableVsync();
    return osxVsyncSource.forget();
  #else

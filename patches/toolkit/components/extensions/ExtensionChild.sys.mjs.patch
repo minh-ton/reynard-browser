@@ -1,5 +1,5 @@
 diff --git a/toolkit/components/extensions/ExtensionChild.sys.mjs b/toolkit/components/extensions/ExtensionChild.sys.mjs
-index c597806f3985..1a04b6c81c7b 100644
+index 16518ce34d24..fc0dac162523 100644
 --- a/toolkit/components/extensions/ExtensionChild.sys.mjs
 +++ b/toolkit/components/extensions/ExtensionChild.sys.mjs
 @@ -238,7 +238,11 @@ export class MessageEvent extends SimpleEventAPI {

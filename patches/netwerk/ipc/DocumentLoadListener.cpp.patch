@@ -1,5 +1,5 @@
 diff --git a/netwerk/ipc/DocumentLoadListener.cpp b/netwerk/ipc/DocumentLoadListener.cpp
-index de30a83e2b89..072dab6acfa0 100644
+index a8eaa2cf8140..f5178512f3de 100644
 --- a/netwerk/ipc/DocumentLoadListener.cpp
 +++ b/netwerk/ipc/DocumentLoadListener.cpp
 @@ -87,9 +87,9 @@
@@ -14,7 +14,7 @@ index de30a83e2b89..072dab6acfa0 100644
  
  mozilla::LazyLogModule gDocumentChannelLog("DocumentChannel");
  #define LOG(fmt) MOZ_LOG(gDocumentChannelLog, mozilla::LogLevel::Verbose, fmt)
-@@ -3645,6 +3645,28 @@ DocumentLoadListener::AsyncOnChannelRedirect(
+@@ -3672,6 +3672,28 @@ DocumentLoadListener::AsyncOnChannelRedirect(
    // redirect, as it can't apply anymore.
    mRemoteTypeOverride.reset();
  

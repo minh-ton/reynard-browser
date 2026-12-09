@@ -1,5 +1,5 @@
 diff --git a/ipc/glue/GeckoChildProcessHost.cpp b/ipc/glue/GeckoChildProcessHost.cpp
-index 00dda54373b9..1afac27b05b1 100644
+index d3eb836cfd8a..91c2afd32b41 100644
 --- a/ipc/glue/GeckoChildProcessHost.cpp
 +++ b/ipc/glue/GeckoChildProcessHost.cpp
 @@ -34,6 +34,13 @@
@@ -114,7 +114,7 @@ index 00dda54373b9..1afac27b05b1 100644
  #endif
  
  #ifdef MOZ_WIDGET_COCOA
-@@ -933,10 +982,8 @@ bool GeckoChildProcessHost::AsyncLaunch(
+@@ -925,10 +974,8 @@ bool GeckoChildProcessHost::AsyncLaunch(
                      this->mChildTask = aResults.mChildTask;
  #endif
  #ifdef XP_IOS
@@ -126,7 +126,7 @@ index 00dda54373b9..1afac27b05b1 100644
  #endif
  
                      if (mNodeChannel) {
-@@ -987,7 +1034,7 @@ bool GeckoChildProcessHost::AsyncLaunch(
+@@ -979,7 +1026,7 @@ bool GeckoChildProcessHost::AsyncLaunch(
  #if defined(XP_WIN)
                      "%s,0x%lx,%s",
  #else
@@ -135,7 +135,7 @@ index 00dda54373b9..1afac27b05b1 100644
  #endif
                      aError.FunctionName().get(), aError.ErrorCode(),
                      XRE_GeckoProcessTypeToString(mProcessType));
-@@ -1087,6 +1134,7 @@ bool GeckoChildProcessHost::InitializeChannel(
+@@ -1065,6 +1112,7 @@ bool GeckoChildProcessHost::InitializeChannel(
  
  void GeckoChildProcessHost::SetAlreadyDead() {
    mozilla::AutoWriteLock handleLock(mHandleLock);
@@ -143,7 +143,7 @@ index 00dda54373b9..1afac27b05b1 100644
    if (mChildProcessHandle &&
        mChildProcessHandle != base::kInvalidProcessHandle) {
      // The destructor logs this too, but only one of the two runs, as both are
-@@ -1103,6 +1151,27 @@ void GeckoChildProcessHost::SetAlreadyDead() {
+@@ -1081,6 +1129,27 @@ void GeckoChildProcessHost::SetAlreadyDead() {
    mChildProcessHandle = 0;
  }
  
@@ -171,7 +171,7 @@ index 00dda54373b9..1afac27b05b1 100644
  void BaseProcessLauncher::GetChildLogName(const char* origLogName,
                                            nsACString& buffer) {
  #ifdef XP_WIN
-@@ -1556,18 +1625,24 @@ Result<Ok, LaunchError> IosProcessLauncher::DoSetup() {
+@@ -1534,18 +1603,24 @@ Result<Ok, LaunchError> IosProcessLauncher::DoSetup() {
  }
  
  RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
@@ -203,7 +203,7 @@ index 00dda54373b9..1afac27b05b1 100644
    for (auto& [envKey, envValue] : mLaunchOptions->env_map) {
      xpc_dictionary_set_string(environDict.get(), envKey.c_str(),
                                envValue.c_str());
-@@ -1580,7 +1655,7 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
+@@ -1558,7 +1633,7 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
    xpc_dictionary_set_fd(bootstrapMessage.get(), "stderr", STDERR_FILENO);
  
    DarwinObjectPtr<xpc_object_t> argsArray =
@@ -212,7 +212,7 @@ index 00dda54373b9..1afac27b05b1 100644
    for (auto& argv : mChildArgs.mArgs) {
      xpc_array_set_string(argsArray.get(), XPC_ARRAY_APPEND, argv.c_str());
    }
-@@ -1588,7 +1663,7 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
+@@ -1566,7 +1641,7 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
    xpc_dictionary_set_value(bootstrapMessage.get(), "argv", argsArray.get());
  
    DarwinObjectPtr<xpc_object_t> fdsArray =
@@ -221,7 +221,7 @@ index 00dda54373b9..1afac27b05b1 100644
    for (auto& file : mChildArgs.mFiles) {
      xpc_array_set_fd(fdsArray.get(), XPC_ARRAY_APPEND, file.get());
    }
-@@ -1596,12 +1671,12 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
+@@ -1574,12 +1649,12 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
    xpc_dictionary_set_value(bootstrapMessage.get(), "fds", fdsArray.get());
  
    DarwinObjectPtr<xpc_object_t> sendRightsArray =
@@ -236,7 +236,7 @@ index 00dda54373b9..1afac27b05b1 100644
      xpc_dictionary_set_mach_send(sendRightWrapper.get(), "port",
                                   sendRight.get());
      xpc_array_set_value(sendRightsArray.get(), XPC_ARRAY_APPEND,
-@@ -1613,34 +1688,39 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
+@@ -1591,34 +1666,39 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
                             sendRightsArray.get());
  
    auto promise = MakeRefPtr<ProcessLaunchPromise::Private>(__func__);
@@ -297,7 +297,7 @@ index 00dda54373b9..1afac27b05b1 100644
  
      // Send our bootstrap message to the content and wait for it to reply with
      // the task port before resolving.
-@@ -1650,22 +1730,28 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
+@@ -1628,22 +1708,28 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
      xpc_connection_send_message_with_reply(
          self->mResults.mXPCConnection.get(), bootstrapMessage.get(), nullptr,
          ^(xpc_object_t reply) {
@@ -335,7 +335,7 @@ index 00dda54373b9..1afac27b05b1 100644
              return;
            }
  
-@@ -1678,10 +1764,30 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
+@@ -1656,10 +1742,30 @@ RefPtr<ProcessLaunchPromise> IosProcessLauncher::DoLaunch() {
            // this point, so we should be able to trust it.
            pid_t pid =
                static_cast<pid_t>(xpc_dictionary_get_int64(reply, "pid"));

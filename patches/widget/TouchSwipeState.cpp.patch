@@ -1,0 +1,31 @@
+diff --git a/widget/TouchSwipeState.cpp b/widget/TouchSwipeState.cpp
+index fe55223e9e2f..4968d7e9d1ca 100644
+--- a/widget/TouchSwipeState.cpp
++++ b/widget/TouchSwipeState.cpp
+@@ -23,7 +23,7 @@ void TouchSwipeState::AssertCountConsistency() const {
+ }
+ 
+ void TouchSwipeState::Start(SideBits aSwipableDirections,
+-                            const ScreenIntPoint& aTouchPoint) {
++                            const TouchPoint& aTouchPoint) {
+   // swipableDirections may already have been narrowed if this block waited
+   // again on its first touchmove.
+   MOZ_ASSERT(
+@@ -37,7 +37,7 @@ void TouchSwipeState::Start(SideBits aSwipableDirections,
+ }
+ 
+ void TouchSwipeState::Wait(uint64_t aInputBlockId,
+-                           const ScreenIntPoint& aTouchPoint) {
++                           const TouchPoint& aTouchPoint) {
+   MOZ_ASSERT(
+       (phase == Phase::Idle && swipableDirections == SideBits::eLeftRight) ||
+           phase == Phase::Pending,
+@@ -56,7 +56,7 @@ void TouchSwipeState::QueueInfo(TouchSwipeInfo&& aInfo) {
+   touchSwipeInfoQueue->queuedInfo.AppendElement(std::move(aInfo));
+ }
+ 
+-ScreenIntPoint TouchSwipeState::GetDelta(const ScreenIntPoint& point) {
++TouchSwipeState::TouchPoint TouchSwipeState::GetDelta(const TouchPoint& point) {
+   MOZ_ASSERT(previousTouchPoint.isSome());
+   return point - *previousTouchPoint;
+ }

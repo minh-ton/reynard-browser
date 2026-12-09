@@ -1,9 +1,9 @@
 diff --git a/editor/libeditor/AutoClonedRangeArray.cpp b/editor/libeditor/AutoClonedRangeArray.cpp
-index 0d163398b9ea..73a737006bed 100644
+index 478306615d4d..b901dce67147 100644
 --- a/editor/libeditor/AutoClonedRangeArray.cpp
 +++ b/editor/libeditor/AutoClonedRangeArray.cpp
-@@ -1620,6 +1620,19 @@ AutoClonedSelectionRangeArray::ExtendAnchorFocusRangeFor(
-           "nsFrameSelection::CreateRangeExtendedToNextHardLineBreak() failed");
+@@ -1654,6 +1654,19 @@ AutoClonedSelectionRangeArray::ExtendAnchorFocusRangeFor(
+       }
        directionAndAmountResult = nsIEditor::eNext;
        break;
 +    case nsIEditor::eToEndOfParagraph:

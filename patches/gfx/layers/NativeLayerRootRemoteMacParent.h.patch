@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/NativeLayerRootRemoteMacParent.h b/gfx/layers/NativeLayerRootRemoteMacParent.h
-index 484a45d00f59..f5ab325dd6a2 100644
+index 484a45d00f59..9b1a9f1d6454 100644
 --- a/gfx/layers/NativeLayerRootRemoteMacParent.h
 +++ b/gfx/layers/NativeLayerRootRemoteMacParent.h
 @@ -23,6 +23,10 @@ class NativeLayerRootRemoteMacParent final : public NativeLayerRemoteParent {
@@ -13,11 +13,12 @@ index 484a45d00f59..f5ab325dd6a2 100644
    mozilla::ipc::IPCResult RecvCommitNativeLayerCommands(
        nsTArray<NativeLayerCommand>&& aCommands) override;
  
-@@ -31,6 +35,15 @@ class NativeLayerRootRemoteMacParent final : public NativeLayerRemoteParent {
+@@ -31,6 +35,16 @@ class NativeLayerRootRemoteMacParent final : public NativeLayerRemoteParent {
  
    mozilla::ipc::IPCResult RecvFlush() override;
  
-+  mozilla::ipc::IPCResult RecvVideoFrame(IOSurfacePort&& aSurface) override;
++  mozilla::ipc::IPCResult RecvVideoFrame(
++      const IOSurfacePort& aSurface) override;
 +
 +#ifdef MOZ_WIDGET_UIKIT
 +  void StartVideoFrames(
@@ -29,7 +30,7 @@ index 484a45d00f59..f5ab325dd6a2 100644
   protected:
    ~NativeLayerRootRemoteMacParent() = default;
  
-@@ -50,6 +63,9 @@ class NativeLayerRootRemoteMacParent final : public NativeLayerRemoteParent {
+@@ -50,6 +64,9 @@ class NativeLayerRootRemoteMacParent final : public NativeLayerRemoteParent {
    RefPtr<NativeLayerRootCA> mRealNativeLayerRoot;
    UniquePtr<NativeLayerRootSnapshotter> mSnapshotter;
    nsTHashMap<uint64_t, RefPtr<NativeLayer>> mKnownLayers;

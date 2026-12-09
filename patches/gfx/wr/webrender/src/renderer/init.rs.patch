@@ -1,5 +1,5 @@
 diff --git a/gfx/wr/webrender/src/renderer/init.rs b/gfx/wr/webrender/src/renderer/init.rs
-index 5673ccc08c37..97331ad532fe 100644
+index 078c7deef7e5..18a9887d43ff 100644
 --- a/gfx/wr/webrender/src/renderer/init.rs
 +++ b/gfx/wr/webrender/src/renderer/init.rs
 @@ -4,7 +4,7 @@

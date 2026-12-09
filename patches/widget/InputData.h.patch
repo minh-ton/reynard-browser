@@ -1,5 +1,5 @@
 diff --git a/widget/InputData.h b/widget/InputData.h
-index b865b8bc43d4..17dd729ab1ed 100644
+index 7c6c9aa62cae..24beee5905c4 100644
 --- a/widget/InputData.h
 +++ b/widget/InputData.h
 @@ -135,6 +135,12 @@ class InputData {

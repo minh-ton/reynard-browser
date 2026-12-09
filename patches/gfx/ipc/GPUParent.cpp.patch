@@ -1,8 +1,8 @@
 diff --git a/gfx/ipc/GPUParent.cpp b/gfx/ipc/GPUParent.cpp
-index 587dc3888108..52239d95a755 100644
+index 992d5cef77a7..154e039b8f23 100644
 --- a/gfx/ipc/GPUParent.cpp
 +++ b/gfx/ipc/GPUParent.cpp
-@@ -95,6 +95,9 @@
+@@ -96,6 +96,9 @@
  #  include "mozilla/layers/AndroidImageReader.h"
  #  include "skia/include/ports/SkTypeface_cairo.h"
  #endif
@@ -12,7 +12,7 @@ index 587dc3888108..52239d95a755 100644
  #include "ChildProfilerController.h"
  #include "nsAppRunner.h"
  
-@@ -558,6 +561,18 @@ mozilla::ipc::IPCResult GPUParent::RecvNotifyBatteryInfo(
+@@ -568,6 +571,18 @@ mozilla::ipc::IPCResult GPUParent::RecvNotifyBatteryInfo(
    return IPC_OK();
  }
  

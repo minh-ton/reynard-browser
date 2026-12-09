@@ -1,5 +1,5 @@
 diff --git a/dom/canvas/WebGLExtensions.cpp b/dom/canvas/WebGLExtensions.cpp
-index b288f665ddd4..190cd5026387 100644
+index 1f5c66bff525..ff8fab28e256 100644
 --- a/dom/canvas/WebGLExtensions.cpp
 +++ b/dom/canvas/WebGLExtensions.cpp
 @@ -140,7 +140,9 @@ void WebGLExtensionColorBufferHalfFloat::OnSetExplicit() {

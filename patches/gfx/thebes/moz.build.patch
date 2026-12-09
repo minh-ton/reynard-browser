@@ -1,8 +1,8 @@
 diff --git a/gfx/thebes/moz.build b/gfx/thebes/moz.build
-index fdc0eefd507d..c00885dabe78 100644
+index 0ac665d6cae3..83921e6ef8e4 100644
 --- a/gfx/thebes/moz.build
 +++ b/gfx/thebes/moz.build
-@@ -116,6 +116,20 @@ elif CONFIG["MOZ_WIDGET_TOOLKIT"] in ("cocoa", "uikit"):
+@@ -115,6 +115,20 @@ elif CONFIG["MOZ_WIDGET_TOOLKIT"] in ("cocoa", "uikit"):
          "gfxQuartzNativeDrawing.cpp",
          "gfxQuartzSurface.cpp",
      ]

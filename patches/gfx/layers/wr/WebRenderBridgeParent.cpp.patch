@@ -1,8 +1,8 @@
 diff --git a/gfx/layers/wr/WebRenderBridgeParent.cpp b/gfx/layers/wr/WebRenderBridgeParent.cpp
-index a000b17dd9a9..254fcce8c6e0 100644
+index ca1cffaf1c17..dc5095e8a2c7 100644
 --- a/gfx/layers/wr/WebRenderBridgeParent.cpp
 +++ b/gfx/layers/wr/WebRenderBridgeParent.cpp
-@@ -910,7 +910,8 @@ bool WebRenderBridgeParent::UpdateResources(
+@@ -911,7 +911,8 @@ bool WebRenderBridgeParent::UpdateResources(
          uint32_t fontIndex = op.fontIndex();
          if (reader.Read(op.bytes(), bytes) &&
              ValidateFontDescriptor(bytes, fontIndex)) {
@@ -12,7 +12,7 @@ index a000b17dd9a9..254fcce8c6e0 100644
          } else {
            gfxCriticalNote << "TOpAddFontDescriptor failed";
            success = false;
-@@ -1423,6 +1424,15 @@ void WebRenderBridgeParent::SetAPZSampleTime() {
+@@ -1424,6 +1425,15 @@ void WebRenderBridgeParent::SetAPZSampleTime() {
        animationTime = mLateInit->mCompositorScheduler->GetLastComposeTime();
      }
      TimeDuration frameInterval = cbp->GetVsyncInterval();

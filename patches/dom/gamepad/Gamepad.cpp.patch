@@ -1,5 +1,5 @@
 diff --git a/dom/gamepad/Gamepad.cpp b/dom/gamepad/Gamepad.cpp
-index 3848684ea8ec..6061aa9706fd 100644
+index b8a579b2443b..de5599372ce0 100644
 --- a/dom/gamepad/Gamepad.cpp
 +++ b/dom/gamepad/Gamepad.cpp
 @@ -135,8 +135,10 @@ void Gamepad::SetTouchEvent(uint32_t aTouchIndex,
@@ -15,12 +15,12 @@ index 3848684ea8ec..6061aa9706fd 100644
    mTouchEvents[aTouchIndex]->SetTouchState(touchState);
    UpdateTimestamp();
  }
-@@ -180,7 +182,7 @@ void Gamepad::SyncState(Gamepad* aOther) {
-     }
-     if (StaticPrefs::dom_gamepad_extensions_multitouch()) {
-       for (uint32_t i = 0; i < mTouchEvents.Length(); ++i) {
--        mTouchEvents[i]->Set(aOther->mTouchEvents[i]);
-+        SetTouchEvent(i, aOther->mTouchEvents[i]->GetTouchState());
-       }
+@@ -184,7 +186,7 @@ void Gamepad::SyncState(Gamepad* aOther) {
+   }
+   if (StaticPrefs::dom_gamepad_extensions_multitouch()) {
+     for (uint32_t i = 0; i < mTouchEvents.Length(); ++i) {
+-      mTouchEvents[i]->Set(aOther->mTouchEvents[i]);
++      SetTouchEvent(i, aOther->mTouchEvents[i]->GetTouchState());
      }
    }
+ 
