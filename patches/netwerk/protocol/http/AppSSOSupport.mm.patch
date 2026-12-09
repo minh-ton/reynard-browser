@@ -1,0 +1,563 @@
+diff --git a/netwerk/protocol/http/AppSSOSupport.mm b/netwerk/protocol/http/AppSSOSupport.mm
+new file mode 100644
+index 000000000000..38ae5d1b7c40
+--- /dev/null
++++ b/netwerk/protocol/http/AppSSOSupport.mm
+@@ -0,0 +1,557 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/* This source code is introduced during the work of an iOS 13+ browser
++ * https://github.com/minh-ton/reynard-browser in Feb 2026. */
++
++#import <UIKit/UIKit.h>
++#include <dlfcn.h>
++
++#include "AppSSOSupport.h"
++
++#include "mozilla/MacStringHelpers.h"
++#include "mozilla/dom/CanonicalBrowsingContext.h"
++#include "mozilla/dom/LoadURIOptionsBinding.h"
++#include "nsContentUtils.h"
++#include "nsICookieService.h"
++#include "nsIHttpChannel.h"
++#include "nsIHttpHeaderVisitor.h"
++#include "nsINetworkInterceptController.h"
++#include "nsIUploadChannel2.h"
++#include "nsIWidget.h"
++#include "nsNetCID.h"
++#include "nsNetUtil.h"
++#include "nsServiceManagerUtils.h"
++#include "nsStringStream.h"
++
++using mozilla::XPCOMStringToNSString;
++using mozilla::dom::BrowsingContext;
++using mozilla::dom::CanonicalBrowsingContext;
++
++@interface SOAuthorization : NSObject
++@property(assign) id delegate;
++@property(copy, nonatomic) NSDictionary* authorizationOptions;
+++ (BOOL)canPerformAuthorizationWithURL:(NSURL*)url
++                          responseCode:(NSInteger)responseCode;
+++ (void)canPerformAuthorizationWithURL:(NSURL*)url
++                          responseCode:(NSInteger)responseCode
++                callerBundleIdentifier:(NSString*)callerBundleIdentifier
++                 useInternalExtensions:(BOOL)useInternalExtensions
++                            completion:(void (^)(BOOL))completion;
++- (void)getAuthorizationHintsWithURL:(NSURL*)url
++                        responseCode:(NSInteger)responseCode
++                          completion:(void (^)(id, NSError*))completion;
++- (void)beginAuthorizationWithURL:(NSURL*)url
++                      httpHeaders:(NSDictionary*)httpHeaders
++                         httpBody:(NSData*)httpBody;
++- (void)cancelAuthorization;
++@end
++
++static Class AuthorizationClass() {
++  static Class sClass = [] {
++    dlopen("/System/Library/PrivateFrameworks/AppSSO.framework/AppSSO",
++           RTLD_LAZY);
++    return NSClassFromString(@"SOAuthorization");
++  }();
++  return sClass;
++}
++
++static NSString* AppSSOConstant(const char* aName) {
++  return *static_cast<NSString**>(dlsym(RTLD_DEFAULT, aName));
++}
++
++static NSURL* URLFromURI(nsIURI* aURI) {
++  nsAutoCString spec;
++  aURI->GetSpec(spec);
++  return [NSURL URLWithString:XPCOMStringToNSString(spec)];
++}
++
++static nsCString SpecOfCurrentURI(CanonicalBrowsingContext* aBrowsingContext) {
++  nsAutoCString spec;
++  if (nsCOMPtr<nsIURI> uri = aBrowsingContext->GetCurrentURI()) {
++    uri->GetSpec(spec);
++  }
++  return spec;
++}
++
++class RequestHeaderVisitor final : public nsIHttpHeaderVisitor {
++ public:
++  NS_DECL_ISUPPORTS
++
++  NS_IMETHOD VisitHeader(const nsACString& aHeader,
++                         const nsACString& aValue) override {
++    mHeaders[XPCOMStringToNSString(aHeader)] = XPCOMStringToNSString(aValue);
++    return NS_OK;
++  }
++
++  NSMutableDictionary* mHeaders = [NSMutableDictionary dictionary];
++
++ private:
++  ~RequestHeaderVisitor() = default;
++};
++
++NS_IMPL_ISUPPORTS(RequestHeaderVisitor, nsIHttpHeaderVisitor)
++
++@interface AppSSOSession : NSObject {
++  nsCOMPtr<nsIInterceptedChannel> mChannel;
++  RefPtr<CanonicalBrowsingContext> mBrowsingContext;
++  RefPtr<CanonicalBrowsingContext> mPage;
++  nsCOMPtr<nsINetworkInterceptController> mServiceWorkerController;
++  bool mIsPopUp;
++  bool mHasUserGesture;
++  nsCString mWaitingPageSpec;
++  SOAuthorization* mAuthorization;
++  UIView* mView;
++  UIViewController* mViewController;
++}
++@end
++
++static AppSSOSession* sSession;
++
++@implementation AppSSOSession
++
++- (instancetype)initWithChannel:(nsIInterceptedChannel*)aChannel
++                browsingContext:(CanonicalBrowsingContext*)aBrowsingContext
++        serviceWorkerController:
++            (nsINetworkInterceptController*)aServiceWorkerController {
++  if ((self = [super init])) {
++    mChannel = aChannel;
++    mBrowsingContext = aBrowsingContext;
++    mServiceWorkerController = aServiceWorkerController;
++  }
++  return self;
++}
++
++- (void)dealloc {
++  [[NSNotificationCenter defaultCenter] removeObserver:self];
++  mAuthorization.delegate = nil;
++  [mAuthorization release];
++  [mView release];
++  [mViewController release];
++  [super dealloc];
++}
++
++- (void)tryAuthorize {
++  nsCOMPtr<nsIChannel> channel;
++  mChannel->GetChannel(getter_AddRefs(channel));
++  nsCOMPtr<nsIURI> uri;
++  channel->GetURI(getter_AddRefs(uri));
++  NSURL* url = URLFromURI(uri);
++
++  Class authorizationClass = AuthorizationClass();
++  if ([authorizationClass
++          respondsToSelector:@selector(canPerformAuthorizationWithURL:
++                                       responseCode:callerBundleIdentifier:
++                                       useInternalExtensions:completion:)]) {
++    [authorizationClass
++        canPerformAuthorizationWithURL:url
++                          responseCode:0
++                callerBundleIdentifier:nil
++                 useInternalExtensions:YES
++                            completion:^(BOOL canAuthorize) {
++                              dispatch_async(dispatch_get_main_queue(), ^{
++                                [self authorizeIfAllowed:canAuthorize];
++                              });
++                            }];
++    return;
++  }
++
++  [self
++      authorizeIfAllowed:[authorizationClass canPerformAuthorizationWithURL:url
++                                                               responseCode:0]];
++}
++
++- (void)authorizeIfAllowed:(BOOL)aCanAuthorize {
++  if (!aCanAuthorize) {
++    [self fallBackToWebPath];
++    return;
++  }
++
++  AppSSOSession* previousSession = sSession;
++  sSession = [self retain];
++  [previousSession cancel];
++  [previousSession release];
++
++  nsCOMPtr<nsIChannel> channel;
++  mChannel->GetChannel(getter_AddRefs(channel));
++  nsCOMPtr<nsILoadInfo> loadInfo = channel->LoadInfo();
++  mHasUserGesture = loadInfo->GetHasValidUserGestureActivation();
++
++  RefPtr<BrowsingContext> opener = mBrowsingContext->GetOpener();
++  mIsPopUp = opener && opener->IsTop() && mHasUserGesture &&
++             !mBrowsingContext->GetHasLoadedNonInitialDocument() &&
++             loadInfo->RedirectChain().IsEmpty();
++  mPage = mIsPopUp ? opener->Canonical() : mBrowsingContext.get();
++
++  nsCOMPtr<nsIWidget> widget = mPage->GetParentProcessWidgetContaining();
++  UIView* view =
++      widget ? static_cast<UIView*>(widget->GetNativeData(NS_NATIVE_WIDGET))
++             : nil;
++  if (!view) {
++    [self abort];
++    return;
++  }
++  mView = [view retain];
++
++  nsCOMPtr<nsIURI> uri;
++  channel->GetURI(getter_AddRefs(uri));
++
++  mAuthorization = [[AuthorizationClass() alloc] init];
++  mAuthorization.delegate = self;
++  [mAuthorization
++      getAuthorizationHintsWithURL:URLFromURI(uri)
++                      responseCode:0
++                        completion:^(id hints, NSError* error) {
++                          dispatch_async(dispatch_get_main_queue(), ^{
++                            if (!mChannel) {
++                              return;
++                            }
++
++                            if (error || !hints) {
++                              [self fallBackToWebPath];
++                              return;
++                            }
++
++                            [self beginAuthorizationIfReady];
++                          });
++                        }];
++}
++
++- (void)beginAuthorizationIfReady {
++  if (mIsPopUp || mView.window) {
++    [self beginAuthorization];
++    return;
++  }
++
++  mWaitingPageSpec = SpecOfCurrentURI(mPage);
++  [[NSNotificationCenter defaultCenter]
++      addObserver:self
++         selector:@selector(viewDidMoveToWindow:)
++             name:@"GeckoView.DidMoveToWindow"
++           object:mView];
++}
++
++- (void)viewDidMoveToWindow:(NSNotification*)aNotification {
++  [[NSNotificationCenter defaultCenter] removeObserver:self];
++
++  nsCOMPtr<nsIChannel> channel;
++  mChannel->GetChannel(getter_AddRefs(channel));
++  nsresult status = NS_OK;
++  channel->GetStatus(&status);
++
++  if (NS_FAILED(status) || SpecOfCurrentURI(mPage) != mWaitingPageSpec) {
++    [self abort];
++    return;
++  }
++
++  [self beginAuthorization];
++}
++
++- (void)beginAuthorization {
++  nsCOMPtr<nsIChannel> channel;
++  mChannel->GetChannel(getter_AddRefs(channel));
++
++  nsAutoCString initiatorOrigin;
++  nsAutoCString initiatingPath;
++  if (nsCOMPtr<nsIURI> pageURI = mPage->GetCurrentURI()) {
++    nsContentUtils::GetWebExposedOriginSerialization(pageURI, initiatorOrigin);
++    if (initiatorOrigin.EqualsLiteral("null")) {
++      initiatorOrigin.Truncate();
++    }
++    pageURI->GetFilePath(initiatingPath);
++  }
++
++  nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(channel);
++  RefPtr<RequestHeaderVisitor> headers = new RequestHeaderVisitor();
++  MOZ_ALWAYS_SUCCEEDS(httpChannel->VisitRequestHeaders(headers));
++
++  nsCOMPtr<nsIUploadChannel2> uploadChannel = do_QueryInterface(channel);
++  nsCOMPtr<nsIInputStream> uploadStream;
++  int64_t uploadLength = 0;
++  nsAutoCString body;
++  nsresult rv = uploadChannel->CloneUploadStream(&uploadLength,
++                                                 getter_AddRefs(uploadStream));
++  if (NS_SUCCEEDED(rv) && uploadStream) {
++    rv = NS_ReadInputStreamToString(uploadStream, body, uploadLength);
++  }
++  if (NS_FAILED(rv) || uploadLength < 0) {
++    [self fallBackToWebPath];
++    return;
++  }
++
++  nsCOMPtr<nsIURI> uri;
++  channel->GetURI(getter_AddRefs(uri));
++
++  mAuthorization.authorizationOptions = @{
++    AppSSOConstant("SOAuthorizationOptionUserActionInitiated") :
++        @(mHasUserGesture),
++    AppSSOConstant("SOAuthorizationOptionInitiatorOrigin") :
++        XPCOMStringToNSString(initiatorOrigin),
++    AppSSOConstant("SOAuthorizationOptionInitiatingAction") :
++        @(static_cast<NSInteger>(mIsPopUp)),
++    @"path" : XPCOMStringToNSString(initiatingPath),
++  };
++  [mAuthorization
++      beginAuthorizationWithURL:URLFromURI(uri)
++                    httpHeaders:headers->mHeaders
++                       httpBody:[NSData dataWithBytes:body.BeginReading()
++                                               length:body.Length()]];
++}
++
++- (already_AddRefed<nsIInterceptedChannel>)finish {
++  [[NSNotificationCenter defaultCenter] removeObserver:self];
++
++  [mViewController.presentingViewController dismissViewControllerAnimated:YES
++                                                               completion:nil];
++  [mViewController release];
++  mViewController = nil;
++
++  if (sSession == self) {
++    [sSession autorelease];
++    sSession = nil;
++  }
++  return mChannel.forget();
++}
++
++- (void)fallBackToWebPath {
++  nsCOMPtr<nsIInterceptedChannel> interceptedChannel = [self finish];
++  if (!interceptedChannel) {
++    return;
++  }
++
++  nsCOMPtr<nsIChannel> channel;
++  interceptedChannel->GetChannel(getter_AddRefs(channel));
++  nsCOMPtr<nsIURI> uri;
++  interceptedChannel->GetSecureUpgradedChannelURI(getter_AddRefs(uri));
++
++  bool shouldIntercept = false;
++  if (mServiceWorkerController) {
++    mServiceWorkerController->ShouldPrepareForIntercept(uri, channel,
++                                                        &shouldIntercept);
++  }
++
++  if (shouldIntercept &&
++      NS_SUCCEEDED(
++          mServiceWorkerController->ChannelIntercepted(interceptedChannel))) {
++    return;
++  }
++
++  nsresult rv = interceptedChannel->ResetInterception(false);
++  if (NS_FAILED(rv)) {
++    interceptedChannel->CancelInterception(rv);
++  }
++}
++
++- (void)abort {
++  nsCOMPtr<nsIInterceptedChannel> interceptedChannel = [self finish];
++  if (!interceptedChannel) {
++    return;
++  }
++
++  interceptedChannel->CancelInterception(NS_BINDING_ABORTED);
++
++  if (mIsPopUp) {
++    RefPtr<CanonicalBrowsingContext> popUp = mBrowsingContext;
++    popUp->Close(mozilla::dom::CallerType::System, mozilla::IgnoreErrors());
++  }
++}
++
++- (void)cancel {
++  if (!mChannel) {
++    return;
++  }
++
++  [self abort];
++  [mAuthorization cancelAuthorization];
++}
++
++- (void)completeWithResponse:(NSHTTPURLResponse*)aResponse body:(NSData*)aBody {
++  nsCOMPtr<nsIChannel> channel;
++  mChannel->GetChannel(getter_AddRefs(channel));
++  nsCOMPtr<nsIURI> requestURI;
++  channel->GetURI(getter_AddRefs(requestURI));
++
++  nsDependentCString responseSpec(aResponse.URL.absoluteString.UTF8String);
++  nsCOMPtr<nsIURI> responseURI;
++  NS_NewURI(getter_AddRefs(responseURI), responseSpec);
++  if (!responseURI || !NS_SecurityCompareURIs(requestURI, responseURI, false)) {
++    [self fallBackToWebPath];
++    return;
++  }
++
++  nsCOMPtr<nsICookieService> cookieService =
++      do_GetService(NS_COOKIESERVICE_CONTRACTID);
++  for (NSHTTPCookie* cookie in
++       [NSHTTPCookie cookiesWithResponseHeaderFields:aResponse.allHeaderFields
++                                              forURL:aResponse.URL]) {
++    NSMutableString* header =
++        [NSMutableString stringWithFormat:@"%@=%@; Path=%@", cookie.name,
++                                          cookie.value, cookie.path];
++    if ([cookie.domain hasPrefix:@"."]) {
++      [header appendFormat:@"; Domain=%@", cookie.domain];
++    }
++    if (cookie.expiresDate) {
++      [header appendFormat:@"; Max-Age=%.0f",
++                           cookie.expiresDate.timeIntervalSinceNow];
++    }
++    if (cookie.isSecure) {
++      [header appendString:@"; Secure"];
++    }
++    if (cookie.isHTTPOnly) {
++      [header appendString:@"; HttpOnly"];
++    }
++    if (cookie.sameSitePolicy) {
++      [header appendFormat:@"; SameSite=%@", cookie.sameSitePolicy];
++    }
++    cookieService->SetCookieStringFromHttp(
++        responseURI, nsDependentCString(header.UTF8String), channel);
++  }
++
++  nsAutoCString method;
++  nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(channel);
++  MOZ_ALWAYS_SUCCEEDS(httpChannel->GetRequestMethod(method));
++
++  NSInteger status = aResponse.statusCode;
++  NSString* location = [aResponse valueForHTTPHeaderField:@"Location"] ?: @"";
++  bool isFound = status == 302;
++  bool isPostRedirect = status == 307 && method.EqualsLiteral("POST");
++  bool hasPage = status == 200 || (status == 401 && aBody.length);
++  if (mIsPopUp ? status != 200 : !isFound && !isPostRedirect && !hasPage) {
++    [self fallBackToWebPath];
++    return;
++  }
++
++  nsCOMPtr<nsIInterceptedChannel> interceptedChannel = [self finish];
++
++  if (isFound && mHasUserGesture) {
++    interceptedChannel->CancelInterception(NS_BINDING_ABORTED);
++
++    nsCOMPtr<nsIURI> locationURI;
++    if (NS_SUCCEEDED(NS_NewURI(getter_AddRefs(locationURI),
++                               nsDependentCString(location.UTF8String)))) {
++      mozilla::dom::LoadURIOptions options;
++      options.mTriggeringPrincipal = nsContentUtils::GetSystemPrincipal();
++      RefPtr<CanonicalBrowsingContext> page = mBrowsingContext;
++      page->LoadURI(locationURI, options, mozilla::IgnoreErrors());
++    }
++    return;
++  }
++
++  if (isPostRedirect) {
++    interceptedChannel->SynthesizeStatus(status, ""_ns);
++    interceptedChannel->SynthesizeHeader(
++        "Location"_ns, nsDependentCString(location.UTF8String));
++    interceptedChannel->StartSynthesizedResponse(nullptr, nullptr, nullptr,
++                                                 ""_ns, false);
++    interceptedChannel->FinishSynthesizedResponse();
++    return;
++  }
++
++  nsAutoCString html;
++  nsAutoCString finalURLSpec;
++  if (isFound) {
++    html.AppendLiteral("<script>location = '");
++    html.Append(location.UTF8String);
++    html.AppendLiteral("'</script>");
++  } else {
++    html.Assign(static_cast<const char*>(aBody.bytes), aBody.length);
++    finalURLSpec = responseSpec;
++  }
++
++  nsCOMPtr<nsIInputStream> stream;
++  NS_NewCStringInputStream(getter_AddRefs(stream), html);
++  interceptedChannel->SynthesizeStatus(200, ""_ns);
++  interceptedChannel->SynthesizeHeader("Content-Type"_ns,
++                                       "text/html; charset=utf-8"_ns);
++  interceptedChannel->StartSynthesizedResponse(stream, nullptr, nullptr,
++                                               finalURLSpec, false);
++  interceptedChannel->FinishSynthesizedResponse();
++}
++
++- (void)authorization:(SOAuthorization*)authorization
++    presentViewController:(UIViewController*)viewController
++           withCompletion:(void (^)(BOOL, NSError*))completion {
++  if (!mChannel || !viewController) {
++    completion(NO, nil);
++    return;
++  }
++
++  UIViewController* presenter = mView.window.rootViewController;
++  while (presenter.presentedViewController) {
++    presenter = presenter.presentedViewController;
++  }
++  if (presenter.viewIfLoaded.window != mView.window) {
++    presenter = nil;
++  }
++
++  if (mPage->IsDiscarded() || mViewController || !presenter) {
++    completion(NO, [NSError errorWithDomain:AppSSOConstant("SOErrorDomain")
++                                       code:-7
++                                   userInfo:nil]);
++    return;
++  }
++
++  mViewController = [viewController retain];
++  [presenter presentViewController:viewController animated:YES completion:nil];
++  completion(YES, nil);
++}
++
++- (void)authorizationDidNotHandle:(SOAuthorization*)authorization {
++  [self fallBackToWebPath];
++}
++
++- (void)authorizationDidCancel:(SOAuthorization*)authorization {
++  [self abort];
++}
++
++- (void)authorizationDidComplete:(SOAuthorization*)authorization {
++  [self fallBackToWebPath];
++}
++
++- (void)authorization:(SOAuthorization*)authorization
++    didCompleteWithHTTPAuthorizationHeaders:
++        (NSDictionary*)httpAuthorizationHeaders {
++  [self fallBackToWebPath];
++}
++
++- (void)authorization:(SOAuthorization*)authorization
++    didCompleteWithHTTPResponse:(NSHTTPURLResponse*)httpResponse
++                       httpBody:(NSData*)httpBody {
++  if (mChannel) {
++    [self completeWithResponse:httpResponse body:httpBody];
++  }
++}
++
++- (void)authorization:(SOAuthorization*)authorization
++    didCompleteWithError:(NSError*)error {
++  [self fallBackToWebPath];
++}
++
++@end
++
++namespace mozilla::widget {
++
++bool ShouldInterceptForAppSSO(nsIChannel* aChannel,
++                              dom::CanonicalBrowsingContext* aBrowsingContext) {
++  if (!aBrowsingContext || !aBrowsingContext->IsTopContent()) {
++    return false;
++  }
++
++  nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
++  return loadInfo->GetExternalContentPolicyType() ==
++         ExtContentPolicy::TYPE_DOCUMENT;
++}
++
++void InterceptForAppSSO(
++    nsIInterceptedChannel* aChannel,
++    dom::CanonicalBrowsingContext* aBrowsingContext,
++    nsINetworkInterceptController* aServiceWorkerController) {
++  AppSSOSession* session = [[[AppSSOSession alloc]
++              initWithChannel:aChannel
++              browsingContext:aBrowsingContext
++      serviceWorkerController:aServiceWorkerController] autorelease];
++  [session tryAuthorize];
++}
++
++}  // namespace mozilla::widget

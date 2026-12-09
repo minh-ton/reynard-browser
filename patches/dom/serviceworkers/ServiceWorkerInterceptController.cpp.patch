@@ -1,0 +1,23 @@
+diff --git a/dom/serviceworkers/ServiceWorkerInterceptController.cpp b/dom/serviceworkers/ServiceWorkerInterceptController.cpp
+index 0ccd15ac2b8b..0bb8548c4eb2 100644
+--- a/dom/serviceworkers/ServiceWorkerInterceptController.cpp
++++ b/dom/serviceworkers/ServiceWorkerInterceptController.cpp
+@@ -45,6 +45,18 @@ ServiceWorkerInterceptController::ShouldPrepareForIntercept(
+     nsIURI* aURI, nsIChannel* aChannel, bool* aShouldIntercept) {
+   *aShouldIntercept = false;
+ 
++#ifdef XP_IOS
++  if (!StaticPrefs::dom_serviceWorkers_enabled()) {
++    return NS_OK;
++  }
++
++  nsLoadFlags loadFlags = nsIRequest::LOAD_NORMAL;
++  MOZ_ALWAYS_SUCCEEDS(aChannel->GetLoadFlags(&loadFlags));
++  if (loadFlags & nsIChannel::LOAD_BYPASS_SERVICE_WORKER) {
++    return NS_OK;
++  }
++#endif
++
+   nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
+ 
+   // Block interception if the request's destination is within an object or

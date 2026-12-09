@@ -1,0 +1,15 @@
+diff --git a/netwerk/protocol/http/InterceptedHttpChannel.cpp b/netwerk/protocol/http/InterceptedHttpChannel.cpp
+index 1ffb95f20043..6b16764c08a9 100644
+--- a/netwerk/protocol/http/InterceptedHttpChannel.cpp
++++ b/netwerk/protocol/http/InterceptedHttpChannel.cpp
+@@ -326,7 +326,9 @@ nsresult InterceptedHttpChannel::RedirectForResponseURL(
+     // Make sure to call the body callback since we took ownership
+     // above.  Neither the new channel or our standard
+     // OnRedirectVerifyCallback() code will invoke the callback.  Do it here.
+-    bodyCallback->BodyComplete(rv);
++    if (bodyCallback) {
++      bodyCallback->BodyComplete(rv);
++    }
+ 
+     OnRedirectVerifyCallback(rv);
+   }

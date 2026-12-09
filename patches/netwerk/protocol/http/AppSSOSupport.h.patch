@@ -1,0 +1,43 @@
+diff --git a/netwerk/protocol/http/AppSSOSupport.h b/netwerk/protocol/http/AppSSOSupport.h
+new file mode 100644
+index 000000000000..aa4f12b575c1
+--- /dev/null
++++ b/netwerk/protocol/http/AppSSOSupport.h
+@@ -0,0 +1,37 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/* This source code is introduced during the work of an iOS 13+ browser
++ * https://github.com/minh-ton/reynard-browser in Feb 2026. */
++
++#ifndef mozilla_widget_AppSSOSupport_h
++#define mozilla_widget_AppSSOSupport_h
++
++#ifdef XP_IOS
++
++class nsIChannel;
++class nsIInterceptedChannel;
++class nsINetworkInterceptController;
++
++namespace mozilla {
++namespace dom {
++class CanonicalBrowsingContext;
++}
++
++namespace widget {
++
++bool ShouldInterceptForAppSSO(nsIChannel* aChannel,
++                              dom::CanonicalBrowsingContext* aBrowsingContext);
++
++void InterceptForAppSSO(
++    nsIInterceptedChannel* aChannel,
++    dom::CanonicalBrowsingContext* aBrowsingContext,
++    nsINetworkInterceptController* aServiceWorkerController);
++
++}  // namespace widget
++}  // namespace mozilla
++
++#endif  // XP_IOS
++
++#endif  // mozilla_widget_AppSSOSupport_h

@@ -1,0 +1,43 @@
+diff --git a/netwerk/protocol/http/ParentChannelListener.cpp b/netwerk/protocol/http/ParentChannelListener.cpp
+index decb1a7d6c47..6ef7c269abe6 100644
+--- a/netwerk/protocol/http/ParentChannelListener.cpp
++++ b/netwerk/protocol/http/ParentChannelListener.cpp
+@@ -5,6 +5,7 @@
+ // HttpLog.h should generally be included first
+ #include "ParentChannelListener.h"
+ 
++#include "AppSSOSupport.h"
+ #include "Element.h"
+ #include "HttpLog.h"
+ #include "mozilla/Components.h"
+@@ -216,6 +217,15 @@ NS_IMETHODIMP
+ ParentChannelListener::ShouldPrepareForIntercept(nsIURI* aURI,
+                                                  nsIChannel* aChannel,
+                                                  bool* aShouldIntercept) {
++#ifdef XP_IOS
++  mInterceptForAppSSO =
++      widget::ShouldInterceptForAppSSO(aChannel, mBrowsingContext);
++  if (mInterceptForAppSSO) {
++    *aShouldIntercept = true;
++    return NS_OK;
++  }
++#endif
++
+   // If parent-side interception is enabled just forward to the real
+   // network controler.
+   if (mInterceptController) {
+@@ -228,6 +238,14 @@ ParentChannelListener::ShouldPrepareForIntercept(nsIURI* aURI,
+ 
+ NS_IMETHODIMP
+ ParentChannelListener::ChannelIntercepted(nsIInterceptedChannel* aChannel) {
++#ifdef XP_IOS
++  if (mInterceptForAppSSO) {
++    widget::InterceptForAppSSO(aChannel, mBrowsingContext,
++                               mInterceptController);
++    return NS_OK;
++  }
++#endif
++
+   // If parent-side interception is enabled just forward to the real
+   // network controler.
+   if (mInterceptController) {

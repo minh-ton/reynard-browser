@@ -1,0 +1,15 @@
+diff --git a/netwerk/protocol/http/ParentChannelListener.h b/netwerk/protocol/http/ParentChannelListener.h
+index 8b1dbcdccb46..82a2461e9dac 100644
+--- a/netwerk/protocol/http/ParentChannelListener.h
++++ b/netwerk/protocol/http/ParentChannelListener.h
+@@ -60,6 +60,10 @@ class ParentChannelListener final : public nsIInterfaceRequestor,
+   // interception is enabled.
+   nsCOMPtr<nsINetworkInterceptController> mInterceptController;
+ 
++#ifdef XP_IOS
++  bool mInterceptForAppSSO = false;
++#endif
++
+   RefPtr<dom::CanonicalBrowsingContext> mBrowsingContext;
+ 
+   // True if we received OnStartRequest for a nsIMultiPartChannel, and are
