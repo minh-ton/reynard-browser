@@ -79,7 +79,7 @@ jobs:
     needs: prepare
     if: ${{ needs.prepare.outputs.should_build == 'true' }}
     name: "${{ matrix.variant == 'standard' && 'Build Standard / TrollStore' || 'Build Jailbroken' }}"
-    runs-on: macos-26
+    runs-on: xcode-27
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
@@ -100,19 +100,18 @@ jobs:
       - name: Set up latest Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '26.6'
+          xcode-version: '27.2'
 
       - name: Install build dependencies
         run: |
-          brew install python@3.12 lld cbindgen llvm
-          echo "$(brew --prefix python@3.12)/libexec/bin" >> "$GITHUB_PATH"
+          brew install python@3.14 lld cbindgen llvm
+          echo "$(brew --prefix python@3.14)/libexec/bin" >> "$GITHUB_PATH"
           echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
           echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
 
       - name: Initialize submodules
         run: |
           git submodule sync --recursive
-          git submodule update --init --recursive support/idevice
           git submodule update --init --depth 1 engine/firefox
 
       - name: Update Gecko source
@@ -141,16 +140,6 @@ jobs:
           restore-keys: |
             buildcache-gecko-deps-${{ matrix.variant }}-${{ steps.rust_toolchain.outputs.hash }}-
 
-      - name: Restore idevice build cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            support/idevice/target
-            browser/Reynard/JIT/RPPairing/libidevice_ffi.a
-          key: buildcache-idevice-${{ steps.rust_toolchain.outputs.hash }}-${{ hashFiles('support/idevice/Cargo.lock', 'support/idevice/Cargo.toml', 'tools/development/build-idevice.sh') }}
-          restore-keys: |
-            buildcache-idevice-${{ steps.rust_toolchain.outputs.hash }}-
-
       - name: Set up sccache
         uses: mozilla-actions/sccache-action@v0.0.11
 
@@ -162,8 +151,8 @@ jobs:
           MOZ_NOSPAM: "1"
         run: ./tools/development/build-gecko.sh ${{ matrix.build_args }}
 
-      - name: Build idevice support library
-        run: ./tools/development/build-idevice.sh
+      - name: Build dependencies
+        run: ./tools/development/build-deps.sh
 
       - name: Install packaging dependencies
         run: brew install ldid
