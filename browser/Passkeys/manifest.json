@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Reynard Passkeys",
+  "description": "Lets Reynard sign in with the passkeys saved on this device.",
+  "version": "1.0",
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

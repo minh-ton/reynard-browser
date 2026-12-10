@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/EventDispatcher.mm b/widget/uikit/EventDispatcher.mm
-index db8380bd78c2..30f1a1dec1ad 100644
+index db8380bd78c2..81a57ea86f6a 100644
 --- a/widget/uikit/EventDispatcher.mm
 +++ b/widget/uikit/EventDispatcher.mm
 @@ -6,6 +6,7 @@
@@ -28,11 +28,12 @@ index db8380bd78c2..30f1a1dec1ad 100644
    // Use either the attached window's realm or a default realm.
  
    dom::AutoJSAPI jsapi;
-@@ -520,6 +523,17 @@ - (BOOL)hasListener:(NSString*)type {
+@@ -520,6 +523,18 @@ - (BOOL)hasListener:(NSString*)type {
    return NS_OK;
  }
  
-+void EventDispatcher::DispatchToEmbedder(const nsAString& aEvent, id aMessage) {
++void EventDispatcher::DispatchToEmbedder(const nsAString& aEvent, id aMessage,
++                                         id aCallback) {
 +  AssertIsOnMainThread();
 +  if (!mDispatcher) {
 +    return;
@@ -40,13 +41,13 @@ index db8380bd78c2..30f1a1dec1ad 100644
 +  id<SwiftEventDispatcher> dispatcher = (id<SwiftEventDispatcher>)mDispatcher;
 +  [dispatcher dispatchToSwift:XPCOMStringToNSString(aEvent)
 +                      message:aMessage
-+                     callback:nil];
++                     callback:(id<EventCallback>)aCallback];
 +}
 +
  void EventDispatcher::Attach(id aDispatcher) {
    AssertIsOnMainThread();
    MOZ_ASSERT(aDispatcher);
-@@ -579,6 +593,12 @@ - (BOOL)hasListener:(NSString*)type {
+@@ -579,6 +594,12 @@ - (BOOL)hasListener:(NSString*)type {
    mDispatcher = nullptr;
  }
  

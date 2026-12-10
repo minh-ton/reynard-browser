@@ -41,7 +41,7 @@ final class GeckoSessionHandler: GeckoSessionHandlerCommon {
     }
     
     init(
-        moduleName: String,
+        moduleName: String?,
         events: [String],
         session: GeckoSession,
         handle: @escaping MessageHandler

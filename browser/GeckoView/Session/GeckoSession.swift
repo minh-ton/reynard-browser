@@ -137,6 +137,12 @@ public class GeckoSession {
         set { printHandler.setDelegate(newValue) }
     }
     
+    lazy var webAuthnHandler = newWebAuthnHandler(self)
+    public var webAuthnDelegate: WebAuthnDelegate? {
+        get { webAuthnHandler.delegate(as: WebAuthnDelegate.self) }
+        set { webAuthnHandler.setDelegate(newValue) }
+    }
+    
     lazy var selectionActionHandler = newSelectionActionHandler(self)
     public var selectionActionDelegate: SelectionActionDelegate? {
         get { selectionActionHandler.delegate(as: SelectionActionDelegate.self) }
@@ -167,6 +173,7 @@ public class GeckoSession {
         scrollHandler,
         promptHandler,
         printHandler,
+        webAuthnHandler,
         selectionActionHandler,
         mediaSessionHandler,
     ]
@@ -262,6 +269,7 @@ public class GeckoSession {
         scrollDelegate = nil
         promptDelegate = nil
         printDelegate = nil
+        webAuthnDelegate = nil
         selectionActionDelegate = nil
         mediaSessionDelegate?.onDeactivated(session: self)
         mediaSessionDelegate = nil

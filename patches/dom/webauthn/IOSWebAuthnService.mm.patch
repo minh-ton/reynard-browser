@@ -1,0 +1,480 @@
+diff --git a/dom/webauthn/IOSWebAuthnService.mm b/dom/webauthn/IOSWebAuthnService.mm
+new file mode 100644
+index 000000000000..50a14007d3d9
+--- /dev/null
++++ b/dom/webauthn/IOSWebAuthnService.mm
+@@ -0,0 +1,474 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/* This source code is introduced during the work of an iOS 13+ browser
++ * https://github.com/minh-ton/reynard-browser in Feb 2026. */
++
++#import <Foundation/Foundation.h>
++
++#include "IOSWebAuthnService.h"
++
++#include <functional>
++
++#import "GeckoView/GeckoViewSwiftSupport.h"
++#include "WebAuthnResult.h"
++#include "mozilla/Base64.h"
++#include "mozilla/MacStringHelpers.h"
++#include "mozilla/dom/CanonicalBrowsingContext.h"
++#include "mozilla/widget/EventDispatcher.h"
++#include "mozilla/widget/nsWindow.h"
++#include "nsIURI.h"
++#include "nsIWebAuthnArgs.h"
++#include "nsIWebAuthnPromise.h"
++
++using namespace mozilla;
++using namespace mozilla::dom;
++
++static nsresult ErrorForName(id aName) {
++  if (![aName isKindOfClass:[NSString class]]) {
++    return NS_ERROR_DOM_UNKNOWN_ERR;
++  }
++
++  if ([aName isEqualToString:@"NotAllowedError"]) {
++    return NS_ERROR_DOM_NOT_ALLOWED_ERR;
++  }
++  if ([aName isEqualToString:@"AbortError"]) {
++    return NS_ERROR_DOM_ABORT_ERR;
++  }
++  if ([aName isEqualToString:@"InvalidStateError"]) {
++    return NS_ERROR_DOM_INVALID_STATE_ERR;
++  }
++  if ([aName isEqualToString:@"NotSupportedError"]) {
++    return NS_ERROR_DOM_NOT_SUPPORTED_ERR;
++  }
++  if ([aName isEqualToString:@"SecurityError"]) {
++    return NS_ERROR_DOM_SECURITY_ERR;
++  }
++  return NS_ERROR_DOM_UNKNOWN_ERR;
++}
++
++@interface IOSWebAuthnCallback : NSObject <EventCallback> {
++  std::function<void(NSDictionary*)> mResolve;
++  std::function<void(nsresult)> mReject;
++}
++
++- (instancetype)initWithResolve:(std::function<void(NSDictionary*)>)aResolve
++                         reject:(std::function<void(nsresult)>)aReject;
++@end
++
++@implementation IOSWebAuthnCallback
++
++- (instancetype)initWithResolve:(std::function<void(NSDictionary*)>)aResolve
++                         reject:(std::function<void(nsresult)>)aReject {
++  self = [super init];
++  if (self) {
++    mResolve = std::move(aResolve);
++    mReject = std::move(aReject);
++  }
++  return self;
++}
++
++- (void)sendSuccess:(id)aResponse {
++  if (![aResponse isKindOfClass:[NSDictionary class]]) {
++    mReject(NS_ERROR_DOM_UNKNOWN_ERR);
++    return;
++  }
++
++  mResolve(aResponse);
++}
++
++- (void)sendError:(id)aResponse {
++  mReject(ErrorForName(aResponse));
++}
++
++@end
++
++static bool DecodeField(id aContainer, NSString* aKey,
++                        nsTArray<uint8_t>& aBytes) {
++  if (![aContainer isKindOfClass:[NSDictionary class]]) {
++    return false;
++  }
++
++  id value = ((NSDictionary*)aContainer)[aKey];
++  if (![value isKindOfClass:[NSString class]]) {
++    return false;
++  }
++
++  FallibleTArray<uint8_t> bytes;
++  nsresult rv = Base64URLDecode(nsDependentCString([value UTF8String]),
++                                Base64URLDecodePaddingPolicy::Ignore, bytes);
++  if (NS_FAILED(rv)) {
++    return false;
++  }
++
++  aBytes.Clear();
++  aBytes.AppendElements(bytes);
++  return true;
++}
++
++static Maybe<nsString> AuthenticatorAttachment(NSDictionary* aCredential) {
++  id attachment = aCredential[@"authenticatorAttachment"];
++  if (![attachment isKindOfClass:[NSString class]]) {
++    return Nothing();
++  }
++
++  nsString value;
++  CopyNSStringToXPCOMString(attachment, value);
++  return Some(value);
++}
++
++static RefPtr<WebAuthnRegisterResult> RegisterResultForCredential(
++    NSDictionary* aCredential) {
++  id response = aCredential[@"response"];
++
++  nsTArray<uint8_t> credentialId;
++  nsTArray<uint8_t> clientDataJSON;
++  nsTArray<uint8_t> attestationObject;
++  bool hasRequiredFields =
++      DecodeField(aCredential, @"rawId", credentialId) &&
++      DecodeField(response, @"clientDataJSON", clientDataJSON) &&
++      DecodeField(response, @"attestationObject", attestationObject);
++  if (!hasRequiredFields) {
++    return nullptr;
++  }
++
++  nsTArray<nsString> transports;
++  id transportNames = ((NSDictionary*)response)[@"transports"];
++  if ([transportNames isKindOfClass:[NSArray class]]) {
++    for (id name in (NSArray*)transportNames) {
++      if ([name isKindOfClass:[NSString class]]) {
++        CopyNSStringToXPCOMString(name, *transports.AppendElement());
++      }
++    }
++  }
++
++  nsCString clientData(reinterpret_cast<const char*>(clientDataJSON.Elements()),
++                       clientDataJSON.Length());
++  return new WebAuthnRegisterResult(attestationObject, Some(clientData),
++                                    credentialId, transports,
++                                    AuthenticatorAttachment(aCredential),
++                                    Nothing(), Nothing(), Nothing(), Nothing());
++}
++
++static RefPtr<WebAuthnSignResult> SignResultForCredential(
++    NSDictionary* aCredential) {
++  id response = aCredential[@"response"];
++
++  nsTArray<uint8_t> credentialId;
++  nsTArray<uint8_t> clientDataJSON;
++  nsTArray<uint8_t> authenticatorData;
++  nsTArray<uint8_t> signature;
++  bool hasRequiredFields =
++      DecodeField(aCredential, @"rawId", credentialId) &&
++      DecodeField(response, @"clientDataJSON", clientDataJSON) &&
++      DecodeField(response, @"authenticatorData", authenticatorData) &&
++      DecodeField(response, @"signature", signature);
++  if (!hasRequiredFields) {
++    return nullptr;
++  }
++
++  nsTArray<uint8_t> userHandle;
++  DecodeField(response, @"userHandle", userHandle);
++
++  nsCString clientData(reinterpret_cast<const char*>(clientDataJSON.Elements()),
++                       clientDataJSON.Length());
++  return new WebAuthnSignResult(authenticatorData, Some(clientData),
++                                credentialId, signature, userHandle,
++                                AuthenticatorAttachment(aCredential), Nothing(),
++                                Nothing(), Nothing(), Nothing(), Nothing());
++}
++
++static RefPtr<widget::EventDispatcher> DispatcherForBrowsingContext(
++    CanonicalBrowsingContext* aContext) {
++  nsCOMPtr<nsIWidget> widget = aContext->GetParentProcessWidgetContaining();
++  if (!widget) {
++    return nullptr;
++  }
++
++  RefPtr<nsWindow> window = nsWindow::From(widget);
++  if (!window || window->Destroyed()) {
++    return nullptr;
++  }
++  return window->GetEventDispatcher();
++}
++
++class IOSWebAuthnService final : public nsIWebAuthnService {
++ public:
++  NS_DECL_THREADSAFE_ISUPPORTS
++  NS_DECL_NSIWEBAUTHNSERVICE
++
++  IOSWebAuthnService() = default;
++
++ private:
++  ~IOSWebAuthnService() = default;
++
++  bool DispatchRequest(const nsAString& aEvent, uint64_t aBrowsingContextId,
++                       const nsAString& aOrigin, const nsAString& aOptions,
++                       IOSWebAuthnCallback* aCallback);
++  void CancelPendingRequest();
++
++  RefPtr<widget::EventDispatcher> mPendingDispatcher;
++};
++
++NS_IMPL_ISUPPORTS(IOSWebAuthnService, nsIWebAuthnService)
++
++bool IOSWebAuthnService::DispatchRequest(const nsAString& aEvent,
++                                         uint64_t aBrowsingContextId,
++                                         const nsAString& aOrigin,
++                                         const nsAString& aOptions,
++                                         IOSWebAuthnCallback* aCallback) {
++  RefPtr<CanonicalBrowsingContext> context =
++      CanonicalBrowsingContext::Get(aBrowsingContextId);
++  if (!context) {
++    return false;
++  }
++
++  RefPtr<widget::EventDispatcher> dispatcher =
++      DispatcherForBrowsingContext(context);
++  if (!dispatcher) {
++    return false;
++  }
++
++  nsAutoCString url;
++  if (nsCOMPtr<nsIURI> uri = context->GetCurrentURI()) {
++    (void)uri->GetSpec(url);
++  }
++
++  mPendingDispatcher = dispatcher;
++  dispatcher->DispatchToEmbedder(aEvent, @{
++    @"origin" : XPCOMStringToNSString(aOrigin),
++    @"url" : XPCOMStringToNSString(url),
++    @"options" : XPCOMStringToNSString(aOptions),
++  },
++                                 aCallback);
++  return true;
++}
++
++void IOSWebAuthnService::CancelPendingRequest() {
++  if (!mPendingDispatcher) {
++    return;
++  }
++
++  mPendingDispatcher->DispatchToEmbedder(u"GeckoView:WebAuthn:Cancel"_ns);
++  mPendingDispatcher = nullptr;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::GetIsUVPAA(bool* aAvailable) {
++  *aAvailable = true;
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::MakeCredential(uint64_t aTransactionId,
++                                   uint64_t aBrowsingContextId,
++                                   nsIWebAuthnRegisterArgs* aArgs,
++                                   nsIWebAuthnRegisterPromise* aPromise) {
++  MOZ_ASSERT(NS_IsMainThread());
++
++  nsString origin;
++  (void)aArgs->GetOrigin(origin);
++  nsString options;
++  (void)aArgs->GetJson(options);
++
++  nsCOMPtr<nsIWebAuthnRegisterPromise> promise = aPromise;
++  IOSWebAuthnCallback* callback = [[[IOSWebAuthnCallback alloc]
++      initWithResolve:[promise](NSDictionary* aCredential) {
++        RefPtr<WebAuthnRegisterResult> result =
++            RegisterResultForCredential(aCredential);
++        if (!result) {
++          promise->Reject(NS_ERROR_DOM_UNKNOWN_ERR);
++          return;
++        }
++        promise->Resolve(result);
++      }
++      reject:[promise](nsresult aError) { promise->Reject(aError); }]
++      autorelease];
++
++  if (!DispatchRequest(u"GeckoView:WebAuthn:MakeCredential"_ns,
++                       aBrowsingContextId, origin, options, callback)) {
++    aPromise->Reject(NS_ERROR_DOM_NOT_ALLOWED_ERR);
++  }
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::GetAssertion(uint64_t aTransactionId,
++                                 uint64_t aBrowsingContextId,
++                                 nsIWebAuthnSignArgs* aArgs,
++                                 nsIWebAuthnSignPromise* aPromise) {
++  MOZ_ASSERT(NS_IsMainThread());
++
++  nsString origin;
++  (void)aArgs->GetOrigin(origin);
++  nsString options;
++  (void)aArgs->GetJson(options);
++
++  nsCOMPtr<nsIWebAuthnSignPromise> promise = aPromise;
++  IOSWebAuthnCallback* callback = [[[IOSWebAuthnCallback alloc]
++      initWithResolve:[promise](NSDictionary* aCredential) {
++        RefPtr<WebAuthnSignResult> result =
++            SignResultForCredential(aCredential);
++        if (!result) {
++          promise->Reject(NS_ERROR_DOM_UNKNOWN_ERR);
++          return;
++        }
++        promise->Resolve(result);
++      }
++      reject:[promise](nsresult aError) { promise->Reject(aError); }]
++      autorelease];
++
++  if (!DispatchRequest(u"GeckoView:WebAuthn:GetAssertion"_ns,
++                       aBrowsingContextId, origin, options, callback)) {
++    aPromise->Reject(NS_ERROR_DOM_NOT_ALLOWED_ERR);
++  }
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::Reset() {
++  MOZ_ASSERT(NS_IsMainThread());
++  CancelPendingRequest();
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::Cancel(uint64_t aTransactionId) {
++  MOZ_ASSERT(NS_IsMainThread());
++  CancelPendingRequest();
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::HasPendingConditionalGet(uint64_t aBrowsingContextId,
++                                             const nsAString& aOrigin,
++                                             uint64_t* aRv) {
++  MOZ_ASSERT(NS_IsMainThread());
++  *aRv = 0;
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::GetAutoFillEntries(
++    uint64_t aTransactionId, nsIWebAuthnAutoFillEntriesCallback* aCallback) {
++  MOZ_ASSERT(NS_IsMainThread());
++  aCallback->Reject(NS_ERROR_NOT_IMPLEMENTED);
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::GetAutoFillEntriesForRpId(
++    const nsAString& aRpId, const nsTArray<nsTArray<uint8_t>>& aAllowList,
++    nsIWebAuthnAutoFillEntriesCallback* aCallback) {
++  MOZ_ASSERT(NS_IsMainThread());
++  aCallback->Reject(NS_ERROR_NOT_IMPLEMENTED);
++  return NS_OK;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::SelectAutoFillEntry(
++    uint64_t aTransactionId, const nsTArray<uint8_t>& aCredentialId) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::ResumeConditionalGet(uint64_t aTransactionId) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::PinCallback(uint64_t aTransactionId,
++                                const nsACString& aPin) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::SetHasAttestationConsent(uint64_t aTransactionId,
++                                             bool aHasConsent) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::SelectionCallback(uint64_t aTransactionId,
++                                      uint64_t aIndex) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::AddVirtualAuthenticator(
++    const nsACString& aProtocol, const nsACString& aTransport,
++    bool aHasResidentKey, bool aHasUserVerification, bool aIsUserConsenting,
++    bool aIsUserVerified, nsACString& aRetval) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::HasVirtualAuthenticator(const nsACString& aAuthenticatorId,
++                                            bool* aRetval) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::RemoveVirtualAuthenticator(
++    const nsACString& aAuthenticatorId) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::AddCredential(const nsACString& aAuthenticatorId,
++                                  const nsACString& aCredentialId,
++                                  bool aIsResidentCredential,
++                                  const nsACString& aRpId,
++                                  const nsACString& aPrivateKey,
++                                  const nsACString& aUserHandle,
++                                  uint32_t aSignCount) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::GetCredentials(
++    const nsACString& aAuthenticatorId,
++    nsTArray<RefPtr<nsICredentialParameters>>& aRetval) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::RemoveCredential(const nsACString& aAuthenticatorId,
++                                     const nsACString& aCredentialId) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::RemoveAllCredentials(const nsACString& aAuthenticatorId) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::SetUserVerified(const nsACString& aAuthenticatorId,
++                                    bool aIsUserVerified) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::Listen() { return NS_ERROR_NOT_IMPLEMENTED; }
++
++NS_IMETHODIMP
++IOSWebAuthnService::RunCommand(const nsACString& aCmd) {
++  return NS_ERROR_NOT_IMPLEMENTED;
++}
++
++NS_IMETHODIMP
++IOSWebAuthnService::StartLogging() { return NS_ERROR_NOT_IMPLEMENTED; }
++
++NS_IMETHODIMP
++IOSWebAuthnService::StopLogging() { return NS_ERROR_NOT_IMPLEMENTED; }
++
++namespace mozilla::dom {
++
++already_AddRefed<nsIWebAuthnService> NewIOSWebAuthnService() {
++  nsCOMPtr<nsIWebAuthnService> service = new IOSWebAuthnService();
++  return service.forget();
++}
++
++}  // namespace mozilla::dom

@@ -12,6 +12,7 @@
 		01GECKO0022F2F289C001F0001 /* GeckoView.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 01GECKO0002F2F289C001F0001 /* GeckoView.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		02WCPBF12F3000000000001 /* Reynard Helper.appex in Embed Process Extensions */ = {isa = PBXBuildFile; fileRef = 02WCPAPP2F3000000000001 /* Reynard Helper.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		03OLPBF12F3100000000001 /* OpenIn.appex in Embed Process Extensions */ = {isa = PBXBuildFile; fileRef = 03OLAPP2F3100000000001 /* OpenIn.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		04PKPBF12F3100000000001 /* Passkeys.appex in Embed Process Extensions */ = {isa = PBXBuildFile; fileRef = 04PKAPP2F3100000000001 /* Passkeys.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -43,6 +44,13 @@
 			remoteGlobalIDString = 03OLTGT2F3100000000001;
 			remoteInfo = OpenIn;
 		};
+		04PKPRX2F3100000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 018C67962F2F289C001F0BBB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 04PKTGT2F3100000000001;
+			remoteInfo = Passkeys;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -64,6 +72,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				03OLPBF12F3100000000001 /* OpenIn.appex in Embed Process Extensions */,
+				04PKPBF12F3100000000001 /* Passkeys.appex in Embed Process Extensions */,
 				02WCPBF12F3000000000001 /* Reynard Helper.appex in Embed Process Extensions */,
 			);
 			name = "Embed Process Extensions";
@@ -77,6 +86,7 @@
 		01GECKO0052F2F289C001F0001 /* Reynard.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Reynard.xcconfig; sourceTree = "<group>"; };
 		02WCPAPP2F3000000000001 /* Reynard Helper.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Reynard Helper.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		03OLAPP2F3100000000001 /* OpenIn.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = OpenIn.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		04PKAPP2F3100000000001 /* Passkeys.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Passkeys.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -129,6 +139,13 @@
 			);
 			target = 03OLTGT2F3100000000001 /* OpenIn */;
 		};
+		04PKEXC12F3100000000001 /* Exceptions for "Passkeys" folder in "Passkeys" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 04PKTGT2F3100000000001 /* Passkeys */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -166,6 +183,14 @@
 			path = Extensions;
 			sourceTree = "<group>";
 		};
+		04PKGRP12F3100000000001 /* Passkeys */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				04PKEXC12F3100000000001 /* Exceptions for "Passkeys" folder in "Passkeys" target */,
+			);
+			path = Passkeys;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -199,6 +224,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		04PKFRM2F3100000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -209,6 +241,7 @@
 				01GECKO0082F2F289C001F0001 /* GeckoView */,
 				0111EABD2F48369400490C82 /* Helper */,
 				03OLGRP12F3100000000001 /* Extensions */,
+				04PKGRP12F3100000000001 /* Passkeys */,
 				018C67A02F2F289C001F0BBB /* Reynard */,
 				018C679F2F2F289C001F0BBB /* Products */,
 			);
@@ -221,6 +254,7 @@
 				01GECKO0002F2F289C001F0001 /* GeckoView.framework */,
 				02WCPAPP2F3000000000001 /* Reynard Helper.appex */,
 				03OLAPP2F3100000000001 /* OpenIn.appex */,
+				04PKAPP2F3100000000001 /* Passkeys.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -263,6 +297,7 @@
 				01GECKO00B2F2F289C001F0001 /* PBXTargetDependency */,
 				02WCPDEP2F3000000000001 /* PBXTargetDependency */,
 				03OLDEP2F3100000000001 /* PBXTargetDependency */,
+				04PKDEP2F3100000000001 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				018C67A02F2F289C001F0BBB /* Reynard */,
@@ -336,6 +371,28 @@
 			productReference = 03OLAPP2F3100000000001 /* OpenIn.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		04PKTGT2F3100000000001 /* Passkeys */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 04PKCFG2F3100000000001 /* Build configuration list for PBXNativeTarget "Passkeys" */;
+			buildPhases = (
+				04PKSRC2F3100000000001 /* Sources */,
+				04PKFRM2F3100000000001 /* Frameworks */,
+				04PKRES2F3100000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				04PKGRP12F3100000000001 /* Passkeys */,
+			);
+			name = Passkeys;
+			packageProductDependencies = (
+			);
+			productName = Passkeys;
+			productReference = 04PKAPP2F3100000000001 /* Passkeys.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -356,6 +413,9 @@
 						CreatedOnToolsVersion = 26.2;
 					};
 					03OLTGT2F3100000000001 = {
+						CreatedOnToolsVersion = 26.2;
+					};
+					04PKTGT2F3100000000001 = {
 						CreatedOnToolsVersion = 26.2;
 					};
 				};
@@ -388,6 +448,7 @@
 				01GECKO0012F2F289C001F0002 /* GeckoView */,
 				02WCPTGT2F3000000000001 /* Reynard Helper */,
 				03OLTGT2F3100000000001 /* OpenIn */,
+				04PKTGT2F3100000000001 /* Passkeys */,
 			);
 		};
 /* End PBXProject section */
@@ -415,6 +476,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		03OLRES2F3100000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		04PKRES2F3100000000001 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -470,6 +538,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		04PKSRC2F3100000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -492,6 +567,11 @@
 			isa = PBXTargetDependency;
 			target = 03OLTGT2F3100000000001 /* OpenIn */;
 			targetProxy = 03OLPRX2F3100000000001 /* PBXContainerItemProxy */;
+		};
+		04PKDEP2F3100000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 04PKTGT2F3100000000001 /* Passkeys */;
+			targetProxy = 04PKPRX2F3100000000001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1057,6 +1137,81 @@
 			};
 			name = Release;
 		};
+		04PKDBG2F3100000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 01GECKO0052F2F289C001F0001 /* Reynard.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(CURRENT_BUILD)";
+				DEVELOPMENT_TEAM = NAR5D6HWAD;
+				ENABLE_DEBUG_DYLIB = NO;
+				FRAMEWORK_SEARCH_PATHS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = "";
+				INFOPLIST_FILE = Passkeys/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Reynard Passkeys";
+				IPHONEOS_DEPLOYMENT_TARGET = "$(IPHONEOS_DEPLOYMENT_TARGET)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "";
+				MARKETING_VERSION = "$(CURRENT_VERSION)";
+				OTHER_LDFLAGS = "";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.minh-ton.Reynard.Passkeys";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		04PKREL2F3100000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 01GECKO0052F2F289C001F0001 /* Reynard.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(CURRENT_BUILD)";
+				DEVELOPMENT_TEAM = NAR5D6HWAD;
+				FRAMEWORK_SEARCH_PATHS = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = "";
+				INFOPLIST_FILE = Passkeys/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Reynard Passkeys";
+				IPHONEOS_DEPLOYMENT_TARGET = "$(IPHONEOS_DEPLOYMENT_TARGET)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = "";
+				MARKETING_VERSION = "$(CURRENT_VERSION)";
+				OTHER_LDFLAGS = "";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.minh-ton.Reynard.Passkeys";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1101,6 +1256,15 @@
 			buildConfigurations = (
 				03OLDBG2F3100000000001 /* Debug */,
 				03OLREL2F3100000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		04PKCFG2F3100000000001 /* Build configuration list for PBXNativeTarget "Passkeys" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				04PKDBG2F3100000000001 /* Debug */,
+				04PKREL2F3100000000001 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

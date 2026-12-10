@@ -19,6 +19,7 @@ final class SessionManager {
     private let tabStore: TabManagementStore
     private let permissionStore: SitePermissionStore
     let universalLinkManager = UniversalLinkManager()
+    let passkeyController = PasskeyController()
     let trackingProtection: TrackingProtectionManager
     
     private var sessionsRequestedActive: [ObjectIdentifier: GeckoSession] = [:]
@@ -78,6 +79,7 @@ final class SessionManager {
         session.scrollDelegate = delegates.scroll
         session.promptDelegate = delegates.prompt
         session.printDelegate = delegates.print
+        session.webAuthnDelegate = passkeyController
         session.selectionActionDelegate = delegates.selectionAction
         session.mediaSessionDelegate = delegates.mediaSession
     }

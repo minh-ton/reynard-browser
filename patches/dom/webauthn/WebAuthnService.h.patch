@@ -1,0 +1,28 @@
+diff --git a/dom/webauthn/WebAuthnService.h b/dom/webauthn/WebAuthnService.h
+index 7f79a43da411..4be5287d0535 100644
+--- a/dom/webauthn/WebAuthnService.h
++++ b/dom/webauthn/WebAuthnService.h
+@@ -19,6 +19,10 @@
+ #  include "MacOSWebAuthnService.h"
+ #endif
+ 
++#ifdef MOZ_WIDGET_UIKIT
++#  include "IOSWebAuthnService.h"
++#endif
++
+ #ifdef XP_WIN
+ #  include "WinWebAuthnService.h"
+ #endif
+@@ -49,6 +53,12 @@ class WebAuthnService final : public nsIWebAuthnService {
+     if (!mPlatformService) {
+       mPlatformService = mAuthrsService;
+     }
++#elif defined(MOZ_WIDGET_UIKIT)
++    if (__builtin_available(ios 16.0, *)) {
++      mPlatformService = NewIOSWebAuthnService();
++    } else {
++      mPlatformService = mAuthrsService;
++    }
+ #else
+     mPlatformService = mAuthrsService;
+ #endif

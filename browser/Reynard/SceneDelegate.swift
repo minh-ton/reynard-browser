@@ -67,8 +67,13 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
     
     private func handleIncomingURLContexts(_ urlContexts: Set<UIOpenURLContext>) {
-        guard let incomingURL = urlContexts.first?.url,
-              let resolvedURL = resolvedBrowserURL(from: incomingURL) else {
+        guard let incomingURL = urlContexts.first?.url else {
+            return
+        }
+        
+        let passkeyController = browserWindow?.browser.sessionManager.passkeyController
+        let isPasskeyReturn = passkeyController?.handleReturn(from: incomingURL) == true
+        guard !isPasskeyReturn, let resolvedURL = resolvedBrowserURL(from: incomingURL) else {
             return
         }
         

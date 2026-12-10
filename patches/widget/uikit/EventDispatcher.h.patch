@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/EventDispatcher.h b/widget/uikit/EventDispatcher.h
-index 285e855e3d81..aeea2ebdb8ef 100644
+index 285e855e3d81..32d8dfb315fd 100644
 --- a/widget/uikit/EventDispatcher.h
 +++ b/widget/uikit/EventDispatcher.h
 @@ -8,6 +8,7 @@
@@ -10,11 +10,12 @@ index 285e855e3d81..aeea2ebdb8ef 100644
  #include "mozilla/widget/EventDispatcherBase.h"
  
  namespace mozilla::widget {
-@@ -30,7 +31,10 @@ class EventDispatcher final : public EventDispatcherBase {
+@@ -30,7 +31,11 @@ class EventDispatcher final : public EventDispatcherBase {
                                JS::Handle<JS::Value> aData,
                                nsIGeckoViewEventCallback* aCallback) override
        MOZ_REQUIRES(sMainThreadCapability);
-+  void DispatchToEmbedder(const nsAString& aEvent, id aMessage = nullptr);
++  void DispatchToEmbedder(const nsAString& aEvent, id aMessage = nullptr,
++                          id aCallback = nullptr);
  
 +  static nsresult BoxBundle(JSContext* aCx, JS::Handle<JSObject*> aData,
 +                            CFTypeRefPtr<CFTypeRef>& aOut);

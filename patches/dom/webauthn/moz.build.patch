@@ -1,0 +1,19 @@
+diff --git a/dom/webauthn/moz.build b/dom/webauthn/moz.build
+index feeb9ec6dac8..ce9375ce123b 100644
+--- a/dom/webauthn/moz.build
++++ b/dom/webauthn/moz.build
+@@ -90,6 +90,14 @@ if CONFIG["TARGET_OS"] == "OSX":
+         "-framework AuthenticationServices",
+     ]
+ 
++if CONFIG["MOZ_WIDGET_TOOLKIT"] == "uikit":
++    UNIFIED_SOURCES += [
++        "IOSWebAuthnService.mm",
++    ]
++    SOURCE_HEADERS += [
++        "IOSWebAuthnService.h",
++    ]
++
+ if CONFIG["OS_ARCH"] == "WINNT":
+     OS_LIBS += [
+         "hid",
