@@ -1,0 +1,155 @@
+name: Build Gecko
+
+on:
+  workflow_call:
+    inputs:
+      checkout_ref:
+        required: true
+        type: string
+      variant:
+        required: true
+        type: string
+      checkpoint:
+        description: Cache key of the checkpoint to resume from
+        default: ''
+        type: string
+      final:
+        description: Last stage, which cannot save a checkpoint
+        default: false
+        type: boolean
+    outputs:
+      checkpoint:
+        value: ${{ jobs.gecko.outputs.checkpoint }}
+
+permissions:
+  contents: read
+
+jobs:
+  gecko:
+    name: Compile Gecko
+    runs-on: xcode-27
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      checkpoint: ${{ steps.checkpoint.outputs.key }}
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_GHA_VERSION: ${{ inputs.variant }}
+      SCCACHE_IDLE_TIMEOUT: "0"
+      GECKO_VARIANT: ${{ inputs.variant }}
+      CC: clang
+      CXX: clang++
+      MOZ_NOSPAM: "1"
+
+    steps:
+      - name: Record job start time
+        run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.checkout_ref }}
+          persist-credentials: false
+
+      - name: Set up Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.2'
+
+      - name: Install build tools
+        run: |
+          brew install python@3.14 zstd
+          echo "$(brew --prefix python@3.14)/libexec/bin" >> "$GITHUB_PATH"
+
+      - name: Install Rust for iOS
+        id: rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Restore Gecko dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.mozbuild
+          key: buildcache-gecko-deps-${{ inputs.variant }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('engine/release.txt') }}
+          restore-keys: |
+            buildcache-gecko-deps-${{ inputs.variant }}-${{ steps.rust.outputs.cachekey }}-
+
+      - name: Set up sccache
+        uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: v0.21.0
+
+      - name: Check out Gecko release
+        run: ./tools/development/update-gecko.sh
+
+      - name: Apply Gecko patches
+        run: ./tools/development/apply-patches.sh
+
+      - name: Record Gecko build environment
+        run: |
+          {
+            xcodebuild -version
+            xcrun --sdk iphoneos --show-sdk-build-version
+            rustc -Vv
+            echo "$SCCACHE_PATH"
+          } > "$RUNNER_TEMP/gecko-environment"
+
+      - name: Download Gecko checkpoint
+        if: ${{ inputs.checkpoint != '' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/gecko-checkpoint
+          key: ${{ inputs.checkpoint }}
+          fail-on-cache-miss: true
+
+      - name: Restore Gecko checkpoint
+        if: ${{ inputs.checkpoint != '' }}
+        run: |
+          diff -u "$RUNNER_TEMP/gecko-checkpoint/environment" "$RUNNER_TEMP/gecko-environment"
+          find engine/firefox -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          zstd -dc "$RUNNER_TEMP/gecko-checkpoint/firefox.tar.zst" | tar -xpf -
+          rm -r "$RUNNER_TEMP/gecko-checkpoint"
+
+      - name: Compile Gecko
+        id: compile
+        env:
+          GECKO_RESUME: ${{ inputs.checkpoint != '' }}
+          GECKO_FINAL_STAGE: ${{ inputs.final }}
+        run: python3 .github/workflows/scripts/build_gecko.py
+
+      - name: Archive Gecko checkpoint
+        if: ${{ steps.compile.outputs.timed_out == 'true' }}
+        id: checkpoint
+        run: |
+          mkdir "$RUNNER_TEMP/gecko-checkpoint"
+          cp "$RUNNER_TEMP/gecko-environment" "$RUNNER_TEMP/gecko-checkpoint/environment"
+          COPYFILE_DISABLE=1 tar --format pax --exclude engine/firefox/.git -cf - engine/firefox \
+            | zstd -3 -T0 -o "$RUNNER_TEMP/gecko-checkpoint/firefox.tar.zst"
+          echo "key=gecko-checkpoint-$GITHUB_RUN_ID-$GECKO_VARIANT-$JOB_STARTED" >> "$GITHUB_OUTPUT"
+
+      - name: Save Gecko checkpoint
+        if: ${{ steps.checkpoint.outputs.key != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/gecko-checkpoint
+          key: ${{ steps.checkpoint.outputs.key }}
+
+      - name: Archive Gecko dist
+        if: ${{ steps.compile.outputs.timed_out != 'true' }}
+        run: |
+          tar -chf "$RUNNER_TEMP/gecko-dist.tar" \
+            engine/firefox/obj-aarch64-apple-ios/dist/bin \
+            engine/firefox/obj-aarch64-apple-ios/dist/include \
+            engine/firefox/toolkit/mozapps/extensions/default-theme
+
+      - name: Save Gecko dist
+        if: ${{ steps.compile.outputs.timed_out != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/gecko-dist.tar
+          key: gecko-dist-${{ github.run_id }}-${{ inputs.variant }}

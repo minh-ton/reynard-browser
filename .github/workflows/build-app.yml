@@ -1,0 +1,118 @@
+name: Build Reynard app
+
+on:
+  workflow_call:
+    inputs:
+      checkout_ref:
+        required: true
+        type: string
+      nightly:
+        required: true
+        type: boolean
+      variant:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Archive and package Reynard
+    runs-on: xcode-27
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.checkout_ref }}
+          persist-credentials: false
+
+      - name: Set up Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.2'
+
+      - name: Install Rust for iOS
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Hash dependency toolchain for cache
+        id: toolchain
+        run: |
+          hash=$({
+            rustc -Vv
+            xcodebuild -version
+            xcrun --sdk iphoneos --show-sdk-build-version
+          } | shasum -a 256 | cut -d ' ' -f 1)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+
+      - name: Restore cached dependencies
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            browser/Reynard/ThirdParty/idevice/libidevice_ffi.a
+            browser/Reynard/ThirdParty/ZIPFoundation/libZIPFoundation.a
+            browser/Reynard/ThirdParty/ZIPFoundation/ZIPFoundation.swiftmodule
+          key: app-deps-${{ steps.toolchain.outputs.hash }}-${{ hashFiles('tools/development/build-deps.sh') }}
+
+      - name: Compile third-party dependencies
+        if: ${{ steps.deps.outputs.cache-hit != 'true' }}
+        run: ./tools/development/build-deps.sh
+
+      - name: Restore Gecko dist
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/gecko-dist.tar
+          key: gecko-dist-${{ github.run_id }}-${{ inputs.variant }}
+          fail-on-cache-miss: true
+
+      - name: Extract Gecko dist
+        run: tar -xpf "$RUNNER_TEMP/gecko-dist.tar"
+
+      - name: Install ldid
+        run: brew install ldid
+
+      - name: Build Reynard archive
+        run: ./tools/release/build-app.sh --no-signing ${{ inputs.nightly && '--nightly' || '' }}
+
+      - name: Create Reynard.ipa and Reynard-TrollStore.tipa
+        if: ${{ inputs.variant == 'standard' }}
+        run: |
+          ./tools/release/create-ipa.sh
+          ./tools/release/create-ipa.sh --trollstore
+
+      - name: Create Reynard-Jailbroken.ipa
+        if: ${{ inputs.variant == 'nojemalloc' }}
+        run: ./tools/release/create-ipa.sh --jailbroken
+
+      - name: Upload Reynard.ipa
+        if: ${{ inputs.variant == 'standard' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Reynard.ipa
+          path: dist/Reynard.ipa
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Upload Reynard-TrollStore.tipa
+        if: ${{ inputs.variant == 'standard' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Reynard-TrollStore.tipa
+          path: dist/Reynard-TrollStore.tipa
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Upload Reynard-Jailbroken.ipa
+        if: ${{ inputs.variant == 'nojemalloc' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Reynard-Jailbroken.ipa
+          path: dist/Reynard-Jailbroken.ipa
+          if-no-files-found: error
+          overwrite: true

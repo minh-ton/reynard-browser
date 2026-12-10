@@ -15,16 +15,37 @@ permissions:
   contents: read
 
 jobs:
+  resolve-tag:
+    name: Resolve release tag
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.revision.outputs.commit }}
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+
+      - name: Record release commit
+        id: revision
+        run: |
+          commit=$(git rev-parse HEAD)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
   build:
+    name: Build release packages
+    needs: resolve-tag
+    if: >-
+      ${{ !cancelled() && github.repository_owner == 'minh-ton' &&
+        (github.event_name == 'push' || needs.resolve-tag.result == 'success') }}
     uses: ./.github/workflows/build.yml
     with:
-      checkout_ref: ${{ github.event_name == 'push' && github.sha || inputs.tag }}
-      build_normal_ipa: true
-      build_trollstore_tipa: true
-      build_jailbroken_ipa: true
+      checkout_ref: ${{ github.event_name == 'push' && github.sha || needs.resolve-tag.outputs.commit }}
 
   release:
-    name: Create release
+    name: Prepare draft release
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -34,9 +55,10 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: dist
+          pattern: Reynard*
           merge-multiple: true
 
-      - name: Create or update release
+      - name: Attach packages to draft release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
