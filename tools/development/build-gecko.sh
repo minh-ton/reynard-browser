@@ -7,27 +7,16 @@ ROOT_DIR="$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)"
 FIREFOX_DIR="$ROOT_DIR/engine/firefox"
 
 TARGET="aarch64-apple-ios"
-USE_SCCACHE=false
-AUTO_CLOBBER=false
 DISABLE_JEMALLOC=false
+SCCACHE_BIN="${SCCACHE_PATH:-$(command -v sccache)}"
 
 for arg in "$@"; do
 	case "$arg" in
-		--use-sccache)
-			USE_SCCACHE=true
-			;;
-		--auto-clobber)
-			AUTO_CLOBBER=true
-			;;
 		--disable-jemalloc)
 			DISABLE_JEMALLOC=true
 			;;
 	esac
 done
-
-if [ "$USE_SCCACHE" = true ]; then
-	SCCACHE_BIN="${SCCACHE_PATH:-$(command -v sccache)}"
-fi
 
 cd "$ROOT_DIR"
 
@@ -52,15 +41,13 @@ fi
 	echo "ac_add_options --disable-debug"
 	echo "ac_add_options --disable-tests"
 	echo "ac_add_options --enable-bootstrap"
-	if [ "$USE_SCCACHE" = true ]; then
-		echo "mk_add_options 'export RUSTC_WRAPPER=$SCCACHE_BIN'"
-		echo "ac_add_options --with-ccache=$SCCACHE_BIN"
-	fi
+	echo "ac_add_options --with-ccache=$SCCACHE_BIN"
+
+	echo "mk_add_options 'export RUSTC_WRAPPER=$SCCACHE_BIN'"
+	echo "mk_add_options AUTOCLOBBER=1"
+
 	if [ "$DISABLE_JEMALLOC" = true ]; then
 		echo "ac_add_options --disable-jemalloc"
-	fi
-	if [ "$AUTO_CLOBBER" = true ]; then
-		echo "mk_add_options AUTOCLOBBER=1"
 	fi
 } > "$FIREFOX_DIR/.mozconfig"
 
