@@ -157,6 +157,10 @@ final class TabManager: NSObject {
         return tabs(for: selectedTabMode)
     }
     
+    var tabsPlayingAudio: [Tab] {
+        return (regularTabs + privateTabs).filter { $0.state.isPlayingAudio }
+    }
+    
     var openerTab: Tab? {
         guard let tab = selectedTab,
               !tab.isPrivate,
@@ -258,7 +262,7 @@ final class TabManager: NSObject {
         return regularTabs.first { $0.session === session } ?? privateTabs.first { $0.session === session }
     }
     
-    private func tab(withID tabID: UUID) -> Tab? {
+    func tab(withID tabID: UUID) -> Tab? {
         return regularTabs.first { $0.id == tabID } ?? privateTabs.first { $0.id == tabID }
     }
     
@@ -1263,9 +1267,8 @@ final class TabManager: NSObject {
     }
     
     func muteOtherPlayingTabs(excluding tabID: UUID) {
-        for tab in tabs(for: selectedTabMode) where tab.id != tabID {
-            guard tab.state.isPlayingAudio,
-                  !tab.isMuted else {
+        for tab in tabsPlayingAudio where tab.id != tabID {
+            guard !tab.isMuted else {
                 continue
             }
             
