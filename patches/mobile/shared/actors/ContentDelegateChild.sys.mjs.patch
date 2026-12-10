@@ -1,5 +1,5 @@
 diff --git a/mobile/shared/actors/ContentDelegateChild.sys.mjs b/mobile/shared/actors/ContentDelegateChild.sys.mjs
-index 2bf88b9e9e52..781aa897e31c 100644
+index 2bf88b9e9e52..e48ab5e3c496 100644
 --- a/mobile/shared/actors/ContentDelegateChild.sys.mjs
 +++ b/mobile/shared/actors/ContentDelegateChild.sys.mjs
 @@ -8,6 +8,7 @@ const lazy = {};
@@ -19,12 +19,14 @@ index 2bf88b9e9e52..781aa897e31c 100644
            };
  
            this.sendAsyncMessage("GeckoView:ContextMenu", msg);
-@@ -206,7 +209,11 @@ export class ContentDelegateChild extends GeckoViewActorChild {
+@@ -206,7 +209,13 @@ export class ContentDelegateChild extends GeckoViewActorChild {
          break;
        }
        case "MozDOMFullscreen:Request": {
 -        this.sendAsyncMessage("GeckoView:DOMFullscreenRequest");
-+        const video = lazy.MediaUtils.findVideoElement(aEvent.composedTarget);
++        const video = lazy.MediaUtils.findVisibleVideoElement(
++          aEvent.composedTarget
++        );
 +        this.sendAsyncMessage("GeckoView:DOMFullscreenRequest", {
 +          videoRect: video && lazy.MediaUtils.getWidgetRect(video),
 +          videoHandle: video?.imageContainerHandle,
