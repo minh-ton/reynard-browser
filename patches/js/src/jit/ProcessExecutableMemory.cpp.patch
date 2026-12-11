@@ -1,5 +1,5 @@
 diff --git a/js/src/jit/ProcessExecutableMemory.cpp b/js/src/jit/ProcessExecutableMemory.cpp
-index cea7d764ca96..b3ab704c140d 100644
+index cea7d764ca96..95757295f71f 100644
 --- a/js/src/jit/ProcessExecutableMemory.cpp
 +++ b/js/src/jit/ProcessExecutableMemory.cpp
 @@ -14,6 +14,14 @@
@@ -17,7 +17,7 @@ index cea7d764ca96..b3ab704c140d 100644
  #include "jsfriendapi.h"
  
  #include "gc/Memory.h"
-@@ -47,6 +55,99 @@
+@@ -47,6 +55,85 @@
  using namespace js;
  using namespace js::jit;
  
@@ -84,40 +84,26 @@ index cea7d764ca96..b3ab704c140d 100644
 +static bool SetAliasProtection(void* executableAddress, void* writableAddress,
 +                               size_t bytes, ProtectionSetting protection) {
 +  if (!sHasTXMSupport) {
-+    if (protection == ProtectionSetting::Writable) {
-+      return vm_protect(mach_task_self(),
-+                        reinterpret_cast<vm_address_t>(writableAddress), bytes,
-+                        false, VM_PROT_READ | VM_PROT_WRITE) == KERN_SUCCESS;
++    if (protection == ProtectionSetting::Executable) {
++      sys_dcache_flush(writableAddress, bytes);
++      sys_icache_invalidate(executableAddress, bytes);
 +    }
-+    sys_dcache_flush(writableAddress, bytes);
-+    sys_icache_invalidate(executableAddress, bytes);
 +    return true;
 +  }
 +
-+  switch (protection) {
-+    case ProtectionSetting::Writable:
-+      if (vm_protect(mach_task_self(),
-+                     reinterpret_cast<vm_address_t>(writableAddress), bytes,
-+                     false, VM_PROT_READ | VM_PROT_WRITE) != KERN_SUCCESS) {
-+        return false;
-+      }
-+      return mprotect(executableAddress, bytes, PROT_READ | PROT_EXEC) == 0;
-+    case ProtectionSetting::Executable:
-+      if (vm_protect(mach_task_self(),
-+                     reinterpret_cast<vm_address_t>(writableAddress), bytes,
-+                     false, VM_PROT_READ) != KERN_SUCCESS) {
-+        return false;
-+      }
-+      return mprotect(executableAddress, bytes, PROT_READ | PROT_EXEC) == 0;
-+  }
-+  MOZ_CRASH();
++  vm_prot_t writableProtection = protection == ProtectionSetting::Writable
++                                     ? VM_PROT_READ | VM_PROT_WRITE
++                                     : VM_PROT_READ;
++  return vm_protect(mach_task_self(),
++                    reinterpret_cast<vm_address_t>(writableAddress), bytes,
++                    false, writableProtection) == KERN_SUCCESS;
 +}
 +#endif
 +
  #ifdef XP_WIN
  #  if defined(HAVE_64BIT_BUILD)
  #    define NEED_JIT_UNWIND_HANDLING
-@@ -463,6 +564,20 @@ static void* ComputeRandomAllocationAddress() {
+@@ -463,6 +550,20 @@ static void* ComputeRandomAllocationAddress() {
  static void DecommitPages(void* addr, size_t bytes);
  
  static void* ReserveProcessExecutableMemory(size_t bytes) {
@@ -138,7 +124,7 @@ index cea7d764ca96..b3ab704c140d 100644
    // On most Unix platforms our strategy is as follows:
    //
    // * Reserve:  mmap with PROT_NONE
-@@ -507,21 +622,22 @@ static void* ReserveProcessExecutableMemory(size_t bytes) {
+@@ -507,21 +608,22 @@ static void* ReserveProcessExecutableMemory(size_t bytes) {
    void* randomAddr = ComputeRandomAllocationAddress();
    unsigned protection = PROT_NONE;
    unsigned flags = MAP_NORESERVE | MAP_PRIVATE | MAP_ANON;
@@ -166,7 +152,7 @@ index cea7d764ca96..b3ab704c140d 100644
  }
  
  static void DeallocateProcessExecutableMemory(void* addr, size_t bytes) {
-@@ -561,8 +677,30 @@ static unsigned ProtectionSettingToFlags(ProtectionSetting protection) {
+@@ -561,8 +663,42 @@ static unsigned ProtectionSettingToFlags(ProtectionSetting protection) {
  
  [[nodiscard]] static bool CommitPages(void* addr, size_t bytes,
                                        ProtectionSetting protection) {
@@ -177,6 +163,18 @@ index cea7d764ca96..b3ab704c140d 100644
 +    if (!SetAliasProtection(addr, writable, bytes, protection)) {
 +      return false;
 +    }
++
++    if (sHasTXMSupport) {
++      if (mprotect(addr, bytes, PROT_READ | PROT_EXEC)) {
++        return false;
++      }
++    } else if (vm_protect(mach_task_self(),
++                          reinterpret_cast<vm_address_t>(writable), bytes,
++                          false,
++                          VM_PROT_READ | VM_PROT_WRITE) != KERN_SUCCESS) {
++      return false;
++    }
++
 +    PrepareExecutableRegionForWriting(addr, bytes);
 +  } else {
 +    // Pre-iOS 26
@@ -198,7 +196,7 @@ index cea7d764ca96..b3ab704c140d 100644
    int ret;
    do {
      ret = madvise(addr, bytes, MADV_FREE_REUSE);
-@@ -570,14 +708,14 @@ static unsigned ProtectionSettingToFlags(ProtectionSetting protection) {
+@@ -570,14 +706,14 @@ static unsigned ProtectionSettingToFlags(ProtectionSetting protection) {
    if (ret != 0) {
      return false;
    }
@@ -216,7 +214,7 @@ index cea7d764ca96..b3ab704c140d 100644
    unsigned flags = ProtectionSettingToFlags(protection);
    void* p = MozTaggedAnonymousMmap(addr, bytes, flags,
                                     MAP_FIXED | MAP_PRIVATE | MAP_ANON, -1, 0,
-@@ -587,28 +725,51 @@ static unsigned ProtectionSettingToFlags(ProtectionSetting protection) {
+@@ -587,28 +723,51 @@ static unsigned ProtectionSettingToFlags(ProtectionSetting protection) {
    }
    MOZ_RELEASE_ASSERT(p == addr);
    return true;
@@ -272,7 +270,7 @@ index cea7d764ca96..b3ab704c140d 100644
  #  endif
  }
  #endif
-@@ -662,8 +823,8 @@ class PageBitSet {
+@@ -662,8 +821,8 @@ class PageBitSet {
  #endif
  };
  
@@ -283,7 +281,7 @@ index cea7d764ca96..b3ab704c140d 100644
  //
  // This has a number of benefits compared to raw mmap/VirtualAlloc:
  //
-@@ -684,11 +845,12 @@ class ProcessExecutableMemory {
+@@ -684,11 +843,12 @@ class ProcessExecutableMemory {
    static const size_t MaxCodePages =
        MaxCodeBytesPerProcess / ExecutableCodePageSize;
  
@@ -299,7 +297,7 @@ index cea7d764ca96..b3ab704c140d 100644
    // The fields below should only be accessed while we hold the lock.
    Mutex lock_ MOZ_UNANNOTATED;
  
-@@ -702,9 +864,13 @@ class ProcessExecutableMemory {
+@@ -702,9 +862,13 @@ class ProcessExecutableMemory {
    mozilla::Maybe<mozilla::non_crypto::XorShift128PlusRNG> rng_;
    PageBitSet<MaxCodePages> pages_;
  
@@ -313,7 +311,7 @@ index cea7d764ca96..b3ab704c140d 100644
          lock_(mutexid::ProcessExecutableRegion),
          pagesAllocated_(0),
          cursor_(0),
-@@ -717,13 +883,26 @@ class ProcessExecutableMemory {
+@@ -717,13 +881,26 @@ class ProcessExecutableMemory {
      MOZ_RELEASE_ASSERT(HasJitBackend());
      MOZ_RELEASE_ASSERT(gc::SystemPageSize() <= ExecutableCodePageSize);
  
@@ -344,7 +342,7 @@ index cea7d764ca96..b3ab704c140d 100644
      mozilla::Array<uint64_t, 2> seed;
      GenerateXorShift128PlusSeed(seed);
      rng_.emplace(seed[0], seed[1]);
-@@ -734,8 +913,10 @@ class ProcessExecutableMemory {
+@@ -734,8 +911,10 @@ class ProcessExecutableMemory {
  
    bool initialized() const { return base_ != nullptr; }
  
@@ -356,7 +354,7 @@ index cea7d764ca96..b3ab704c140d 100644
      return pagesAllocated_ * ExecutableCodePageSize;
    }
  
-@@ -743,21 +924,34 @@ class ProcessExecutableMemory {
+@@ -743,21 +922,34 @@ class ProcessExecutableMemory {
      MOZ_ASSERT(initialized());
      MOZ_ASSERT(pages_.empty());
      MOZ_ASSERT(pagesAllocated_ == 0);
@@ -396,7 +394,7 @@ index cea7d764ca96..b3ab704c140d 100644
    }
  
    void* allocate(size_t bytes, ProtectionSetting protection,
-@@ -765,6 +959,54 @@ class ProcessExecutableMemory {
+@@ -765,6 +957,54 @@ class ProcessExecutableMemory {
    void deallocate(void* addr, size_t bytes, bool decommit);
  };
  
@@ -451,7 +449,7 @@ index cea7d764ca96..b3ab704c140d 100644
  void* ProcessExecutableMemory::allocate(size_t bytes,
                                          ProtectionSetting protection,
                                          MemCheckKind checkKind) {
-@@ -779,21 +1021,21 @@ void* ProcessExecutableMemory::allocate(size_t bytes,
+@@ -779,21 +1019,21 @@ void* ProcessExecutableMemory::allocate(size_t bytes,
    void* p = nullptr;
    {
      LockGuard<Mutex> guard(lock_);
@@ -478,7 +476,7 @@ index cea7d764ca96..b3ab704c140d 100644
          page = 0;
        }
  
-@@ -815,7 +1057,7 @@ void* ProcessExecutableMemory::allocate(size_t bytes,
+@@ -815,7 +1055,7 @@ void* ProcessExecutableMemory::allocate(size_t bytes,
        }
  
        pagesAllocated_ += numPages;
@@ -487,7 +485,7 @@ index cea7d764ca96..b3ab704c140d 100644
  
        // If we allocated a small number of pages, move cursor_ to the
        // next page. We don't do this for larger allocations to avoid
-@@ -901,9 +1143,22 @@ bool js::jit::InitProcessExecutableMemory() { return execMemory.init(); }
+@@ -901,9 +1141,22 @@ bool js::jit::InitProcessExecutableMemory() { return execMemory.init(); }
  
  void js::jit::ReleaseProcessExecutableMemory() { execMemory.release(); }
  
@@ -511,7 +509,7 @@ index cea7d764ca96..b3ab704c140d 100644
           AlignBytes(execMemory.bytesAllocated(), 0x100000U);
  }
  
-@@ -911,15 +1166,28 @@ bool js::jit::CanLikelyAllocateMoreExecutableMemory() {
+@@ -911,15 +1164,28 @@ bool js::jit::CanLikelyAllocateMoreExecutableMemory() {
    // Use a 8 MB buffer.
    static const size_t BufferSize = 8 * 1024 * 1024;
  
@@ -542,7 +540,7 @@ index cea7d764ca96..b3ab704c140d 100644
  bool js::jit::ReprotectRegion(void* start, size_t size,
                                ProtectionSetting protection,
                                MustFlushICache flushICache) {
-@@ -969,7 +1237,30 @@ bool js::jit::ReprotectRegion(void* start, size_t size,
+@@ -969,7 +1235,26 @@ bool js::jit::ReprotectRegion(void* start, size_t size,
      return true;
    }
  
@@ -560,10 +558,6 @@ index cea7d764ca96..b3ab704c140d 100644
 +    if (mprotect(pageStart, size, flags)) {
 +      return false;
 +    }
-+  }
-+
-+  if (protection == ProtectionSetting::Executable) {
-+    PrepareExecutableRegionForExecution(pageStart, size);
 +  }
 +
 +  execMemory.assertValidAddress(pageStart, size);

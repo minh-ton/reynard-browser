@@ -1,14 +1,8 @@
 diff --git a/js/src/jit/arm64/MacroAssembler-arm64.cpp b/js/src/jit/arm64/MacroAssembler-arm64.cpp
-index 781542629a3d..e91e811dc854 100644
+index 781542629a3d..571cf344d762 100644
 --- a/js/src/jit/arm64/MacroAssembler-arm64.cpp
 +++ b/js/src/jit/arm64/MacroAssembler-arm64.cpp
-@@ -8,11 +8,13 @@
- #include "mozilla/Maybe.h"
- 
- #include <bit>
-+#include <libkern/OSCacheControl.h>
- 
- #include "jit/arm64/MoveEmitter-arm64.h"
+@@ -13,6 +13,7 @@
  #include "jit/arm64/SharedICRegisters-arm64.h"
  #include "jit/Bailouts.h"
  #include "jit/BaselineFrame.h"
@@ -16,7 +10,7 @@ index 781542629a3d..e91e811dc854 100644
  #include "jit/JitRuntime.h"
  #include "jit/MacroAssembler.h"
  #include "jit/ProcessExecutableMemory.h"
-@@ -22,6 +24,7 @@
+@@ -22,6 +23,7 @@
  #include "vm/JitActivation.h"  // js::jit::JitActivation
  #include "vm/JSContext.h"
  #include "vm/StringType.h"
@@ -24,19 +18,7 @@ index 781542629a3d..e91e811dc854 100644
  #include "wasm/WasmStubs.h"
  
  #include "jit/MacroAssembler-inl.h"
-@@ -29,6 +32,11 @@
- namespace js {
- namespace jit {
- 
-+static void FinalizeExecutablePatch(void* address, size_t size) {
-+  FlushICache(address, size);
-+  sys_cache_control(kCacheFunctionPrepareForExecution, address, size);
-+}
-+
- enum class Width { _32 = 32, _64 = 64 };
- 
- static inline ARMRegister X(Register r) { return ARMRegister(r, 64); }
-@@ -1864,18 +1872,22 @@ void MacroAssembler::patchFarJump(CodeOffset farJump, uint32_t targetOffset) {
+@@ -1864,18 +1866,22 @@ void MacroAssembler::patchFarJump(CodeOffset farJump, uint32_t targetOffset) {
  }
  
  void MacroAssembler::patchFarJump(uint8_t* farJump, uint8_t* target) {
@@ -59,11 +41,11 @@ index 781542629a3d..e91e811dc854 100644
    inst1->SetInstructionBits((uint32_t)distance);
    inst2->SetInstructionBits((uint32_t)(distance >> 32));
 +
-+  FinalizeExecutablePatch(executableInst1, 2 * vixl::kInstructionSize);
++  FlushICache(executableInst1, 2 * vixl::kInstructionSize);
  }
  
  CodeOffset MacroAssembler::nopPatchableToCall() {
-@@ -1887,16 +1899,22 @@ CodeOffset MacroAssembler::nopPatchableToCall() {
+@@ -1887,16 +1893,22 @@ CodeOffset MacroAssembler::nopPatchableToCall() {
  
  void MacroAssembler::patchNopToCall(uint8_t* call, uint8_t* target) {
    uint8_t* inst = call - 4;
@@ -75,7 +57,7 @@ index 781542629a3d..e91e811dc854 100644
 +      WritableJitAllocationFromExecutable(executableInstr);
 +  MOZ_ASSERT(executableInstr->IsBL() || executableInstr->IsNOP());
 +  bl(writableInstr, (target - inst) >> 2);
-+  FinalizeExecutablePatch(executableInstr, vixl::kInstructionSize);
++  FlushICache(executableInstr, vixl::kInstructionSize);
  }
  
  void MacroAssembler::patchCallToNop(uint8_t* call) {
@@ -88,11 +70,11 @@ index 781542629a3d..e91e811dc854 100644
 +      WritableJitAllocationFromExecutable(executableInstr);
 +  MOZ_ASSERT(executableInstr->IsBL() || executableInstr->IsNOP());
 +  nop(writableInstr);
-+  FinalizeExecutablePatch(executableInstr, vixl::kInstructionSize);
++  FlushICache(executableInstr, vixl::kInstructionSize);
  }
  
  CodeOffset MacroAssembler::move32WithPatch(Register dest) {
-@@ -3463,11 +3481,14 @@ void MacroAssembler::patchNearAddressMove(CodeLocationLabel loc,
+@@ -3463,11 +3475,14 @@ void MacroAssembler::patchNearAddressMove(CodeLocationLabel loc,
    ptrdiff_t off = target - loc;
    MOZ_RELEASE_ASSERT(vixl::IsInt21(off));
  
@@ -106,7 +88,7 @@ index 781542629a3d..e91e811dc854 100644
 +  vixl::Register rd = vixl::XRegister(executable->Rd());
    adr(cur, rd, off);
 +
-+  FinalizeExecutablePatch(executable, vixl::kInstructionSize);
++  FlushICache(executable, vixl::kInstructionSize);
  }
  
  // ========================================================================
