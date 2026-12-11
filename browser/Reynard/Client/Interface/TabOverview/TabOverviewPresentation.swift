@@ -57,8 +57,20 @@ final class TabOverviewPresentation {
     private var pendingSelectionTabMode: TabMode?
     private var activePresentationTransition: ActivePresentationTransition?
     private var presentationToken = 0
+    private var needsOrientationRefresh = false
     
-    private(set) var state: State = .dismissed
+    private(set) var state: State = .dismissed {
+        didSet {
+            switch state {
+            case .presented where needsOrientationRefresh:
+                refreshForCurrentOrientation()
+            case .dismissed:
+                needsOrientationRefresh = false
+            default:
+                break
+            }
+        }
+    }
     
     var isPresented: Bool {
         return state == .presented || state == .presenting
@@ -96,6 +108,12 @@ final class TabOverviewPresentation {
             return
         }
         
+        guard !isTransitionRunning else {
+            needsOrientationRefresh = true
+            return
+        }
+        
+        needsOrientationRefresh = false
         for collectionView in tabOverview.collection.allCollectionViews {
             collectionView.collectionViewLayout.invalidateLayout()
             collectionView.reloadData()
