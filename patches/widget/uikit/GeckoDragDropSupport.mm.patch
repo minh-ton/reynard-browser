@@ -1,9 +1,9 @@
-diff --git a/widget/uikit/GeckoTextDragSupport.mm b/widget/uikit/GeckoTextDragSupport.mm
+diff --git a/widget/uikit/GeckoDragDropSupport.mm b/widget/uikit/GeckoDragDropSupport.mm
 new file mode 100644
-index 000000000000..1294282d8830
+index 000000000000..6fc034dd607f
 --- /dev/null
-+++ b/widget/uikit/GeckoTextDragSupport.mm
-@@ -0,0 +1,568 @@
++++ b/widget/uikit/GeckoDragDropSupport.mm
+@@ -0,0 +1,682 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -11,6 +11,7 @@ index 000000000000..1294282d8830
 +/* This source code is introduced during the work of an iOS 13+ browser
 + * https://github.com/minh-ton/reynard-browser in Feb 2026. */
 +
++#import <MobileCoreServices/MobileCoreServices.h>
 +#import <UIKit/UIKit.h>
 +
 +#include "GeckoEditableSupport.h"
@@ -21,12 +22,15 @@ index 000000000000..1294282d8830
 +#include "mozilla/MouseEvents.h"
 +#include "mozilla/dom/BrowserParent.h"
 +#include "mozilla/dom/DataTransfer.h"
++#include "mozilla/dom/EmptyBlobImpl.h"
 +#include "nsArrayUtils.h"
 +#include "nsComponentManagerUtils.h"
++#include "nsIFile.h"
 +#include "nsIMutableArray.h"
 +#include "nsISupportsPrimitives.h"
 +#include "nsITransferable.h"
 +#include "nsServiceManagerUtils.h"
++#include "nsXPCOM.h"
 +
 +using namespace mozilla;
 +
@@ -46,15 +50,15 @@ index 000000000000..1294282d8830
 +- (void)updateTextInteractions;
 +@end
 +
-+@interface ChildView (TextDrag) <UIDragInteractionDelegate,
++@interface ChildView (DragDrop) <UIDragInteractionDelegate,
 +                                 UIDropInteractionDelegate>
-+- (void)setupTextDragInteractions;
-+- (void)teardownTextDragInteractions;
++- (void)setupDragDropInteractions;
++- (void)teardownDragDropInteractions;
 +- (BOOL)prepareTextDragItems:(nsIArray*)aTransferables
 +                     preview:(UIImage*)aPreview;
 +- (void)finishTextDrag;
-+- (void)dispatchTextDragEvent:(EventMessage)aMessage
-+                      session:(id<UIDropSession>)aSession;
++- (void)dispatchDropEvent:(EventMessage)aMessage
++                  session:(id<UIDropSession>)aSession;
 +@end
 +
 +@interface ChildViewTextDragContext : NSObject {
@@ -66,8 +70,8 @@ index 000000000000..1294282d8830
 +@implementation ChildViewTextDragContext
 +@end
 +
-+static already_AddRefed<nsDragSession> CurrentTextDragSession(nsWindow* aWidget,
-+                                                              bool aCreate) {
++static already_AddRefed<nsDragSession> CurrentDragSession(nsWindow* aWidget,
++                                                          bool aCreate) {
 +  if (!aWidget) {
 +    return nullptr;
 +  }
@@ -114,37 +118,123 @@ index 000000000000..1294282d8830
 +  aItem->SetTransferData(aFlavor, string);
 +}
 +
-+@implementation ChildView (TextDrag)
++static NSString* FileDragType(NSItemProvider* aProvider) {
++  UIPreferredPresentationStyle style = aProvider.preferredPresentationStyle;
++  if (style == UIPreferredPresentationStyleInline) {
++    return nil;
++  }
 +
-+- (void)setupTextDragInteractions {
++  const bool isAttachment = style == UIPreferredPresentationStyleAttachment;
++  if (!isAttachment && [aProvider canLoadObjectOfClass:NSString.class]) {
++    return nil;
++  }
++
++  for (NSString* type in aProvider.registeredTypeIdentifiers) {
++    const bool isData = UTTypeConformsTo((CFStringRef)type, kUTTypeData);
++    const bool isURL = UTTypeConformsTo((CFStringRef)type, kUTTypeURL);
++    if (isData && !isURL) {
++      return type;
++    }
++  }
++
++  return nil;
++}
++
++static BOOL HasFileDragItems(id<UIDropSession> aSession) {
++  for (UIDragItem* item in aSession.items) {
++    if (FileDragType(item.itemProvider)) {
++      return YES;
++    }
++  }
++
++  return NO;
++}
++
++static NSURL* StageDroppedFile(NSURL* aURL, NSString* aSuggestedName,
++                               NSString* aType) {
++  if (!aURL) {
++    return nil;
++  }
++
++  NSString* name =
++      aSuggestedName.length ? aSuggestedName : aURL.lastPathComponent;
++  if (!name.length) {
++    name = @"file";
++  }
++
++  NSString* extension = aURL.pathExtension;
++  if (!extension.length) {
++    extension = [(NSString*)UTTypeCopyPreferredTagWithClass(
++        (CFStringRef)aType, kUTTagClassFilenameExtension) autorelease];
++  }
++
++  const bool needsExtension =
++      extension.length &&
++      [name.pathExtension caseInsensitiveCompare:extension] != NSOrderedSame;
++  if (needsExtension) {
++    name = [name stringByAppendingPathExtension:extension] ?: @"file";
++  }
++
++  NSURL* directory = [[[NSURL fileURLWithPath:NSTemporaryDirectory()]
++      URLByAppendingPathComponent:@"GeckoDroppedFiles"]
++      URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
++  NSURL* destination = [directory URLByAppendingPathComponent:name];
++
++  NSFileManager* fileManager = NSFileManager.defaultManager;
++  const bool created = [fileManager createDirectoryAtURL:directory
++                             withIntermediateDirectories:YES
++                                              attributes:nil
++                                                   error:nil];
++  const bool copied = created && [fileManager copyItemAtURL:aURL
++                                                      toURL:destination
++                                                      error:nil];
++  return copied ? destination : nil;
++}
++
++static void SetDroppedFile(nsITransferable* aItem, NSURL* aURL) {
++  if (!aURL) {
++    return;
++  }
++
++  nsAutoString path;
++  CopyNSStringToXPCOMString(aURL.path, path);
++  nsCOMPtr<nsIFile> file;
++  if (NS_SUCCEEDED(NS_NewLocalFile(path, getter_AddRefs(file)))) {
++    aItem->SetTransferData(kFileMime, file);
++  }
++}
++
++@implementation ChildView (DragDrop)
++
++- (void)setupDragDropInteractions {
 +  mEditable.mTextDragInteraction =
 +      [[UIDragInteraction alloc] initWithDelegate:self];
 +  [self addInteraction:mEditable.mTextDragInteraction];
 +
-+  mEditable.mTextDropInteraction =
++  mEditable.mDropInteraction =
 +      [[UIDropInteraction alloc] initWithDelegate:self];
-+  [self addInteraction:mEditable.mTextDropInteraction];
++  [self addInteraction:mEditable.mDropInteraction];
 +}
 +
-+- (void)teardownTextDragInteractions {
++- (void)teardownDragDropInteractions {
 +  if (!mEditable.mTextDragInteraction) {
 +    return;
 +  }
 +
 +  [self finishTextDrag];
-+  RefPtr<nsDragSession> session = CurrentTextDragSession(mGeckoChild, false);
-+  if (mEditable.mTextDropSession && session) {
++  RefPtr<nsDragSession> session = CurrentDragSession(mGeckoChild, false);
++  if (mEditable.mDropSession && session) {
 +    session->EndDragSession(false, 0);
 +  }
 +
 +  [self removeInteraction:mEditable.mTextDragInteraction];
-+  [self removeInteraction:mEditable.mTextDropInteraction];
++  [self removeInteraction:mEditable.mDropInteraction];
 +  [mEditable.mTextDragInteraction release];
-+  [mEditable.mTextDropInteraction release];
-+  [mEditable.mTextDropSession release];
++  [mEditable.mDropInteraction release];
++  [mEditable.mDropSession release];
 +  mEditable.mTextDragInteraction = nil;
-+  mEditable.mTextDropInteraction = nil;
-+  mEditable.mTextDropSession = nil;
++  mEditable.mDropInteraction = nil;
++  mEditable.mDropSession = nil;
 +}
 +
 +- (void)_dragInteraction:(UIDragInteraction*)aInteraction
@@ -155,7 +245,7 @@ index 000000000000..1294282d8830
 +    return;
 +  }
 +
-+  if (mEditable.mTextDragSession || mEditable.mTextDropSession) {
++  if (mEditable.mTextDragSession || mEditable.mDropSession) {
 +    aCompletion();
 +    return;
 +  }
@@ -180,7 +270,6 @@ index 000000000000..1294282d8830
 +
 +  mEditable.mTextDragSession = [aSession retain];
 +
-+  // Set the drag source in the parent before the child sends its data.
 +  RefPtr<nsWindow> widget = mGeckoChild;
 +  WidgetMouseEvent event(true, eMouseTouchDrag, widget,
 +                         WidgetMouseEvent::eReal);
@@ -270,7 +359,7 @@ index 000000000000..1294282d8830
 +    return @[];
 +  }
 +
-+  RefPtr<nsDragSession> session = CurrentTextDragSession(mGeckoChild, false);
++  RefPtr<nsDragSession> session = CurrentDragSession(mGeckoChild, false);
 +  if (!session || !mEditable.mTextDragItems.count) {
 +    [self finishTextDrag];
 +    return @[];
@@ -299,7 +388,7 @@ index 000000000000..1294282d8830
 +
 +- (BOOL)dragInteraction:(UIDragInteraction*)aInteraction
 +    sessionAllowsMoveOperation:(id<UIDragSession>)aSession {
-+  RefPtr<nsDragSession> session = CurrentTextDragSession(mGeckoChild, false);
++  RefPtr<nsDragSession> session = CurrentDragSession(mGeckoChild, false);
 +  return session &&
 +         (session->AllowedActions() & nsIDragService::DRAGDROP_ACTION_MOVE);
 +}
@@ -322,7 +411,7 @@ index 000000000000..1294282d8830
 +- (void)dragInteraction:(UIDragInteraction*)aInteraction
 +                session:(id<UIDragSession>)aSession
 +    didEndWithOperation:(UIDropOperation)aOperation {
-+  RefPtr<nsDragSession> session = CurrentTextDragSession(mGeckoChild, false);
++  RefPtr<nsDragSession> session = CurrentDragSession(mGeckoChild, false);
 +  if (session && mEditable.mTextDragSession == aSession) {
 +    if (aOperation == UIDropOperationCancel) {
 +      session->UserCancelled();
@@ -339,14 +428,14 @@ index 000000000000..1294282d8830
 +    }
 +  }
 +
-+  if (!mEditable.mLoadingTextDrop) {
++  if (!mEditable.mLoadingDrop) {
 +    [self finishTextDrag];
 +  }
 +}
 +
 +- (void)finishTextDrag {
 +  if (mEditable.mTextDragSession) {
-+    RefPtr<nsDragSession> session = CurrentTextDragSession(mGeckoChild, false);
++    RefPtr<nsDragSession> session = CurrentDragSession(mGeckoChild, false);
 +    if (session) {
 +      session->SetDragEndPoint(
 +          UIKitPointsToDevPixels(
@@ -371,18 +460,19 @@ index 000000000000..1294282d8830
 +
 +- (BOOL)dropInteraction:(UIDropInteraction*)aInteraction
 +       canHandleSession:(id<UIDropSession>)aSession {
-+  return mGeckoChild && !mGeckoChild->Destroyed() &&
-+         [aSession canLoadObjectsOfClass:NSString.class];
++  const bool hasContent = [aSession canLoadObjectsOfClass:NSString.class] ||
++                          HasFileDragItems(aSession);
++  return mGeckoChild && !mGeckoChild->Destroyed() && hasContent;
 +}
 +
 +- (void)dropInteraction:(UIDropInteraction*)aInteraction
 +        sessionDidEnter:(id<UIDropSession>)aSession {
-+  [mEditable.mTextDropSession release];
-+  mEditable.mTextDropSession = [aSession retain];
++  [mEditable.mDropSession release];
++  mEditable.mDropSession = [aSession retain];
 +  [self updateSelectionActivation];
 +  [self updateEditMenu];
 +
-+  RefPtr<nsDragSession> session = CurrentTextDragSession(mGeckoChild, true);
++  RefPtr<nsDragSession> session = CurrentDragSession(mGeckoChild, true);
 +  if (!session) {
 +    return;
 +  }
@@ -395,28 +485,33 @@ index 000000000000..1294282d8830
 +      nsCOMPtr<nsITransferable> transferable =
 +          do_CreateInstance("@mozilla.org/widget/transferable;1");
 +      transferable->Init(nullptr);
-+      if ([item.itemProvider canLoadObjectOfClass:NSString.class]) {
-+        SetTextDragString(transferable, kTextMime, @"");
-+      }
-+      if ([item.itemProvider
-+              hasItemConformingToTypeIdentifier:@"public.html"]) {
-+        SetTextDragString(transferable, kHTMLMime, @"");
++      if (FileDragType(item.itemProvider)) {
++        RefPtr<dom::BlobImpl> placeholder = new dom::EmptyBlobImpl(u""_ns);
++        transferable->SetTransferData(kFileMime, placeholder);
++      } else {
++        if ([item.itemProvider canLoadObjectOfClass:NSString.class]) {
++          SetTextDragString(transferable, kTextMime, @"");
++        }
++        if ([item.itemProvider
++                hasItemConformingToTypeIdentifier:@"public.html"]) {
++          SetTextDragString(transferable, kHTMLMime, @"");
++        }
 +      }
 +      transferables->AppendElement(transferable);
 +    }
 +    session->SetTransferables(transferables);
 +  }
 +
-+  [self dispatchTextDragEvent:eDragEnter session:aSession];
++  [self dispatchDropEvent:eDragEnter session:aSession];
 +}
 +
-+- (void)dispatchTextDragEvent:(EventMessage)aMessage
-+                      session:(id<UIDropSession>)aSession {
++- (void)dispatchDropEvent:(EventMessage)aMessage
++                  session:(id<UIDropSession>)aSession {
 +  if (!mGeckoChild || mGeckoChild->Destroyed()) {
 +    return;
 +  }
 +
-+  RefPtr<nsDragSession> session = CurrentTextDragSession(mGeckoChild, false);
++  RefPtr<nsDragSession> session = CurrentDragSession(mGeckoChild, false);
 +  if (!session) {
 +    return;
 +  }
@@ -432,7 +527,7 @@ index 000000000000..1294282d8830
 +  }
 +
 +  WidgetDragEvent event(true, aMessage, mGeckoChild);
-+  event.mOnlyEditableText = true;
++  event.mOnlyEditableText = !HasFileDragItems(aSession);
 +  event.mRefPoint = UIKitPointsToDevPixels([aSession locationInView:self],
 +                                           self.contentScaleFactor);
 +  event.mInputSource = dom::MouseEvent_Binding::MOZ_SOURCE_TOUCH;
@@ -442,10 +537,10 @@ index 000000000000..1294282d8830
 +
 +- (UIDropProposal*)dropInteraction:(UIDropInteraction*)aInteraction
 +                  sessionDidUpdate:(id<UIDropSession>)aSession {
-+  RefPtr<nsDragSession> session = CurrentTextDragSession(mGeckoChild, false);
++  RefPtr<nsDragSession> session = CurrentDragSession(mGeckoChild, false);
 +  uint32_t action =
 +      session ? session->DropAction() : nsIDragService::DRAGDROP_ACTION_NONE;
-+  [self dispatchTextDragEvent:eDragOver session:aSession];
++  [self dispatchDropEvent:eDragOver session:aSession];
 +
 +  UIDropOperation operation = UIDropOperationCancel;
 +  if (action & nsIDragService::DRAGDROP_ACTION_MOVE &&
@@ -460,20 +555,20 @@ index 000000000000..1294282d8830
 +
 +- (void)dropInteraction:(UIDropInteraction*)aInteraction
 +         sessionDidExit:(id<UIDropSession>)aSession {
-+  [self dispatchTextDragEvent:eDragExit session:aSession];
-+  RefPtr<nsDragSession> session = CurrentTextDragSession(mGeckoChild, false);
++  [self dispatchDropEvent:eDragExit session:aSession];
++  RefPtr<nsDragSession> session = CurrentDragSession(mGeckoChild, false);
 +  if (session && !session->HasGeckoSource()) {
 +    session->EndDragSession(false, 0);
 +  }
 +
-+  [mEditable.mTextDropSession release];
-+  mEditable.mTextDropSession = nil;
++  [mEditable.mDropSession release];
++  mEditable.mDropSession = nil;
 +  [self updateSelectionActivation];
 +}
 +
 +- (void)dropInteraction:(UIDropInteraction*)aInteraction
 +            performDrop:(id<UIDropSession>)aSession {
-+  RefPtr<nsDragSession> session = CurrentTextDragSession(mGeckoChild, false);
++  RefPtr<nsDragSession> session = CurrentDragSession(mGeckoChild, false);
 +  if (!session) {
 +    return;
 +  }
@@ -481,19 +576,21 @@ index 000000000000..1294282d8830
 +  if ([aSession.localDragSession.localContext
 +          isKindOfClass:ChildViewTextDragContext.class]) {
 +    session->SetDragAction(session->DropAction());
-+    [self dispatchTextDragEvent:eDrop session:aSession];
-+    [self dispatchTextDragEvent:eDragExit session:aSession];
++    [self dispatchDropEvent:eDrop session:aSession];
++    [self dispatchDropEvent:eDragExit session:aSession];
 +    return;
 +  }
 +
-+  mEditable.mLoadingTextDrop = YES;
++  mEditable.mLoadingDrop = YES;
 +  CGPoint point = [aSession locationInView:self];
++  const bool onlyEditableText = !HasFileDragItems(aSession);
 +  nsCOMPtr<nsIMutableArray> transferables =
 +      do_CreateInstance(NS_ARRAY_CONTRACTID);
 +  dispatch_group_t group = dispatch_group_create();
 +  for (UIDragItem* item in aSession.items) {
 +    NSItemProvider* provider = item.itemProvider;
-+    if (![provider canLoadObjectOfClass:NSString.class]) {
++    NSString* fileType = FileDragType(provider);
++    if (!fileType && ![provider canLoadObjectOfClass:NSString.class]) {
 +      continue;
 +    }
 +
@@ -502,11 +599,28 @@ index 000000000000..1294282d8830
 +    transferable->Init(nullptr);
 +    transferables->AppendElement(transferable);
 +
++    nsITransferable* rawTransferable = transferable;
++
++    if (fileType) {
++      NSString* suggestedName = provider.suggestedName;
++      dispatch_group_enter(group);
++      auto loadFile = ^(NSURL* aURL, NSError* aError) {
++        NSURL* stagedURL = StageDroppedFile(aURL, suggestedName, fileType);
++        dispatch_async(dispatch_get_main_queue(), ^{
++          SetDroppedFile(rawTransferable, stagedURL);
++          dispatch_group_leave(group);
++        });
++      };
++      [provider loadFileRepresentationForTypeIdentifier:fileType
++                                      completionHandler:loadFile];
++      continue;
++    }
++
 +    dispatch_group_enter(group);
 +    auto loadText = ^(id<NSItemProviderReading> aObject, NSError* aError) {
 +      dispatch_async(dispatch_get_main_queue(), ^{
 +        if ([(id)aObject isKindOfClass:NSString.class]) {
-+          SetTextDragString(transferable, kTextMime, (NSString*)aObject);
++          SetTextDragString(rawTransferable, kTextMime, (NSString*)aObject);
 +        }
 +        dispatch_group_leave(group);
 +      });
@@ -521,7 +635,7 @@ index 000000000000..1294282d8830
 +            NSString* html = [[[NSString alloc]
 +                initWithData:aData
 +                    encoding:NSUTF8StringEncoding] autorelease];
-+            SetTextDragString(transferable, kHTMLMime, html);
++            SetTextDragString(rawTransferable, kHTMLMime, html);
 +          }
 +          dispatch_group_leave(group);
 +        });
@@ -532,25 +646,25 @@ index 000000000000..1294282d8830
 +  }
 +
 +  dispatch_group_notify(group, dispatch_get_main_queue(), ^{
-+    RefPtr<nsDragSession> current = CurrentTextDragSession(mGeckoChild, false);
++    RefPtr<nsDragSession> current = CurrentDragSession(mGeckoChild, false);
 +    if (mGeckoChild && !mGeckoChild->Destroyed() && current == session) {
 +      session->SetTransferables(transferables);
 +      session->SetDragAction(session->DropAction());
 +
 +      WidgetDragEvent event(true, eDrop, mGeckoChild);
-+      event.mOnlyEditableText = true;
++      event.mOnlyEditableText = onlyEditableText;
 +      event.mRefPoint = UIKitPointsToDevPixels(point, self.contentScaleFactor);
 +      RefPtr<nsWindow> widget = mGeckoChild;
 +      widget->DispatchInputEvent(&event);
 +
 +      WidgetDragEvent exit(true, eDragExit, widget);
 +      exit.mRefPoint = event.mRefPoint;
-+      exit.mOnlyEditableText = true;
++      exit.mOnlyEditableText = onlyEditableText;
 +      widget->DispatchInputEvent(&exit);
 +      session->EndDragSession(false, 0);
 +    }
 +
-+    mEditable.mLoadingTextDrop = NO;
++    mEditable.mLoadingDrop = NO;
 +    [self refreshSelectionUI];
 +  });
 +  dispatch_release(group);
@@ -558,16 +672,16 @@ index 000000000000..1294282d8830
 +
 +- (void)dropInteraction:(UIDropInteraction*)aInteraction
 +          sessionDidEnd:(id<UIDropSession>)aSession {
-+  if (!mEditable.mLoadingTextDrop) {
-+    [self dispatchTextDragEvent:eDragExit session:aSession];
-+    RefPtr<nsDragSession> session = CurrentTextDragSession(mGeckoChild, false);
++  if (!mEditable.mLoadingDrop) {
++    [self dispatchDropEvent:eDragExit session:aSession];
++    RefPtr<nsDragSession> session = CurrentDragSession(mGeckoChild, false);
 +    if (session && !session->HasGeckoSource()) {
 +      session->EndDragSession(false, 0);
 +    }
 +  }
 +
-+  [mEditable.mTextDropSession release];
-+  mEditable.mTextDropSession = nil;
++  [mEditable.mDropSession release];
++  mEditable.mDropSession = nil;
 +  [self updateSelectionActivation];
 +}
 +

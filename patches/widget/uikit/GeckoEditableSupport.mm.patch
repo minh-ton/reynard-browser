@@ -1,6 +1,6 @@
 diff --git a/widget/uikit/GeckoEditableSupport.mm b/widget/uikit/GeckoEditableSupport.mm
 new file mode 100644
-index 000000000000..ddbbc816898f
+index 000000000000..d4d186746023
 --- /dev/null
 +++ b/widget/uikit/GeckoEditableSupport.mm
 @@ -0,0 +1,4362 @@
@@ -252,9 +252,9 @@ index 000000000000..ddbbc816898f
 +- (void)_transpose;
 +@end
 +
-+@interface ChildView (TextDrag)
-+- (void)setupTextDragInteractions;
-+- (void)teardownTextDragInteractions;
++@interface ChildView (DragDrop)
++- (void)setupDragDropInteractions;
++- (void)teardownDragDropInteractions;
 +@end
 +
 +@interface ChildView (PasswordAutofill)
@@ -1672,7 +1672,7 @@ index 000000000000..ddbbc816898f
 +  mEditable.mReadOnlyTextInteraction.textInput = self;
 +  mEditable.mReadOnlyTextInteraction.delegate = self;
 +
-+  [self setupTextDragInteractions];
++  [self setupDragDropInteractions];
 +  [self updateTextInteractions];
 +
 +  if (NSString* name = KeyboardDismissalNotificationName()) {
@@ -1694,7 +1694,7 @@ index 000000000000..ddbbc816898f
 +  [self teardownAutofill];
 +  [self textStyleMenuDidHide:nil];
 +  [self cancelAutoscroll];
-+  [self teardownTextDragInteractions];
++  [self teardownDragDropInteractions];
 +  [NSObject cancelPreviousPerformRequestsWithTarget:self];
 +  [mEditable.mTextInteractionAssistantDelegate detach];
 +
@@ -1875,7 +1875,7 @@ index 000000000000..ddbbc816898f
 +
 +- (void)updateSelectionActivation {
 +  id<GeckoTextInteractionAssistant> assistant = [self interactionAssistant];
-+  BOOL dragging = mEditable.mTextDragSession || mEditable.mTextDropSession;
++  BOOL dragging = mEditable.mTextDragSession || mEditable.mDropSession;
 +  BOOL shouldActivate = !dragging && [self isTextSelectable];
 +  if (shouldActivate) {
 +    shouldActivate = [self isFirstResponder] && self.selectedTextRange;
@@ -3774,7 +3774,7 @@ index 000000000000..ddbbc816898f
 +
 +- (void)updateEditMenu {
 +  if (![self isFirstResponder] || mEditable.mTextDragSession ||
-+      mEditable.mTextDropSession) {
++      mEditable.mDropSession) {
 +    [[self selectionCommandController] hideSelectionCommands];
 +  }
 +

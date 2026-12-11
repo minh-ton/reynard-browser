@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/moz.build b/widget/uikit/moz.build
-index 3f86e230427a..bf6e1cc3c680 100644
+index 3f86e230427a..985fa2951f19 100644
 --- a/widget/uikit/moz.build
 +++ b/widget/uikit/moz.build
 @@ -8,36 +8,66 @@ with Files("**"):
@@ -36,12 +36,12 @@ index 3f86e230427a..bf6e1cc3c680 100644
 +    "CompositorWidgetParent.cpp",
      "EventDispatcher.mm",
 +    "ExternalResponseService.mm",
++    "GeckoDragDropSupport.mm",
 +    "GeckoEditableSupport.mm",
 +    "GeckoGamepadSupport.mm",
 +    "GeckoKeyboardSupport.mm",
 +    "GeckoPencilSupport.mm",
 +    "GeckoPointerSupport.mm",
-+    "GeckoTextDragSupport.mm",
 +    "GeckoTouchSupport.mm",
 +    "GeckoVideoFullscreenSupport.mm",
 +    "GeckoViewPrintSupport.mm",

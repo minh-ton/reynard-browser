@@ -1,6 +1,6 @@
 diff --git a/widget/uikit/GeckoEditableSupport.h b/widget/uikit/GeckoEditableSupport.h
 new file mode 100644
-index 000000000000..7e9570ac136e
+index 000000000000..41fefecea683
 --- /dev/null
 +++ b/widget/uikit/GeckoEditableSupport.h
 @@ -0,0 +1,131 @@
@@ -74,12 +74,12 @@ index 000000000000..7e9570ac136e
 +  BOOL mFloatingCursorActive;
 +
 +  UIDragInteraction* mTextDragInteraction;
-+  UIDropInteraction* mTextDropInteraction;
++  UIDropInteraction* mDropInteraction;
 +  id<UIDragSession> mTextDragSession;
-+  id<UIDropSession> mTextDropSession;
++  id<UIDropSession> mDropSession;
 +  NSArray<UIDragItem*>* mTextDragItems;
 +  UIView* mTextDragPreview;
-+  BOOL mLoadingTextDrop;
++  BOOL mLoadingDrop;
 +
 +  BOOL mPendingSelectionGeometryRefresh;
 +  BOOL mPendingKeyboardContextUpdate;
