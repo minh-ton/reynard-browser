@@ -20,6 +20,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         static let returnAnimationDuration: TimeInterval = 0.45
         static let returnSpringDamping: CGFloat = 0.9
         static let scrollToTopTriggerOffset: CGFloat = 1
+        static let restorationThumbnailFadeDuration: TimeInterval = 0.2
     }
     
     enum VisibilityState: Equatable {
@@ -40,6 +41,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     private let contentContainerView = UIView()
     private let webView = GeckoView()
     private let pageBackgroundView = UIView()
+    private let restorationThumbnailView = UIImageView()
     private let errorView = WebContentErrorView()
     private let scrollToTopTriggerView = UIScrollView() // For scrolling up when tap the iOS status bar
     private let refreshIndicatorContainer = UIView()
@@ -95,6 +97,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         webView.translatesAutoresizingMaskIntoConstraints = false
         pageBackgroundView.translatesAutoresizingMaskIntoConstraints = false
         errorView.translatesAutoresizingMaskIntoConstraints = false
+        restorationThumbnailView.translatesAutoresizingMaskIntoConstraints = false
         scrollToTopTriggerView.translatesAutoresizingMaskIntoConstraints = false
         refreshIndicatorContainer.translatesAutoresizingMaskIntoConstraints = false
         refreshIndicator.translatesAutoresizingMaskIntoConstraints = false
@@ -105,12 +108,15 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         pageBackgroundView.backgroundColor = .systemBackground
         updateRefreshIndicatorTint()
         errorView.isHidden = true
+        restorationThumbnailView.isHidden = true
+        restorationThumbnailView.isUserInteractionEnabled = true
         refreshIndicator.hidesWhenStopped = false
         refreshIndicatorContainer.addSubview(refreshIndicator)
         addSubview(contentContainerView)
         contentContainerView.addSubview(scrollToTopTriggerView)
         contentContainerView.addSubview(pageBackgroundView)
         contentContainerView.addSubview(webView)
+        contentContainerView.addSubview(restorationThumbnailView)
         contentContainerView.addSubview(refreshIndicatorContainer)
         contentContainerView.addSubview(errorView)
         resetRefreshIndicator()
@@ -142,6 +148,11 @@ final class WebContentView: UIView, UIScrollViewDelegate {
             webView.leadingAnchor.constraint(equalTo: leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: trailingAnchor),
             webView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            
+            restorationThumbnailView.topAnchor.constraint(equalTo: contentContainerView.topAnchor),
+            restorationThumbnailView.leadingAnchor.constraint(equalTo: contentContainerView.leadingAnchor),
+            restorationThumbnailView.trailingAnchor.constraint(equalTo: contentContainerView.trailingAnchor),
+            restorationThumbnailView.bottomAnchor.constraint(equalTo: contentContainerView.bottomAnchor),
             
             errorView.leadingAnchor.constraint(equalTo: leadingAnchor),
             errorView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -200,6 +211,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     
     func setTab(_ tab: Tab?, pageBackgroundColor: UIColor? = nil) {
         updateLoadError(for: tab)
+        updateRestorationThumbnail(for: tab, animated: false)
         pageBackgroundView.backgroundColor = pageBackgroundColor ?? .systemBackground
         updateRefreshIndicatorTint()
         
@@ -217,6 +229,29 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     func setPageBackgroundColor(_ color: UIColor) {
         pageBackgroundView.backgroundColor = color
         updateRefreshIndicatorTint()
+    }
+    
+    func updateRestorationThumbnail(for tab: Tab?, animated: Bool) {
+        let image = tab?.state.restorationThumbnail
+        let fadesOut = image == nil && animated && !restorationThumbnailView.isHidden
+        restorationThumbnailView.layer.removeAllAnimations()
+        guard fadesOut else {
+            restorationThumbnailView.image = image
+            restorationThumbnailView.alpha = 1
+            restorationThumbnailView.isHidden = image == nil
+            return
+        }
+        
+        UIView.animate(withDuration: UX.restorationThumbnailFadeDuration, delay: 0, options: .curveEaseIn) {
+            self.restorationThumbnailView.alpha = 0
+        } completion: { finished in
+            guard finished else {
+                return
+            }
+            
+            self.restorationThumbnailView.image = nil
+            self.restorationThumbnailView.isHidden = true
+        }
     }
     
     func resetScrollTracking() {

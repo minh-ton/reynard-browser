@@ -46,7 +46,6 @@ final class TabOverviewCard: UICollectionViewCell {
     private(set) var tabID: UUID?
     
     private static let fallbackFaviconImage = UIImage(named: "reynard.globe")
-    private(set) var previewImage: UIImage?
     
     private var isSettlingDrop = false {
         didSet {
@@ -174,7 +173,6 @@ final class TabOverviewCard: UICollectionViewCell {
         super.prepareForReuse()
         tabID = nil
         isSettlingDrop = false
-        previewImage = nil
         webpagePreviewImageView.image = nil
         faviconImageView.image = Self.fallbackFaviconImage
         onClose = nil
@@ -190,7 +188,6 @@ final class TabOverviewCard: UICollectionViewCell {
     ) {
         tabID = tab.id
         tabTitleLabel.text = tab.title.isEmpty ? NSLocalizedString("Homepage", comment: "") : tab.title
-        previewImage = tab.thumbnail
         webpagePreviewImageView.image = visiblePreviewImage(
             from: tab.thumbnail,
             cropRect: visiblePreviewCropRect

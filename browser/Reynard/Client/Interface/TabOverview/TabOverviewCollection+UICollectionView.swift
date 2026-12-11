@@ -50,10 +50,7 @@ extension TabOverviewCollection: UICollectionViewDataSource, UICollectionViewDel
               let tabOverview else {
             return
         }
-        let selectedTab = tabs(for: tabMode)[indexPath.item]
-        let previewImage = (collectionView.cellForItem(at: indexPath) as? TabOverviewCard)?.previewImage
-        ?? selectedTab.thumbnail
-        tabOverview.prepareDismissSelection(to: indexPath.item, mode: tabMode.tabMode, previewImage: previewImage)
+        tabOverview.prepareDismissSelection(to: indexPath.item, mode: tabMode.tabMode)
         if !tabOverview.isTransitionRunning {
             tabOverview.reloadTabs()
         }

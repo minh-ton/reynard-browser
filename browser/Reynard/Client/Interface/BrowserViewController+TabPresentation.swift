@@ -325,27 +325,20 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
     }
     
     func createTabFromOverview(mode: TabMode) {
-        tabOverview.finishPresentationTransition()
         tabOverview.holdTabChanges()
         let tab = tabManager.createTab(
             selecting: true,
             target: .end,
             mode: mode
         )
-        applyNewTabDisplayOption(to: tab) { [weak self] previewImage in
-            guard let self else {
-                return
-            }
-            
-            self.tabOverview.releaseTabChanges()
-            guard self.tabManager.selectedTab === tab else {
-                return
-            }
-            
-            self.tabOverview.prepareDismissSelection(to: self.tabManager.selectedTabIndex, mode: mode, previewImage: previewImage)
-            self.scrollTabOverviewToTab(at: self.tabManager.selectedTabIndex)
-            self.tabBar.setPendingExpansion(to: tab)
-            self.setTabOverviewVisible(false, animated: true)
+        if Prefs.NewTabSettings.newTabDisplayOption == .customURL {
+            applyNewTabDisplayOption(to: tab)
         }
+        tabOverview.releaseTabChanges()
+        
+        tabOverview.prepareDismissSelection(to: tabManager.selectedTabIndex, mode: mode)
+        scrollTabOverviewToTab(at: tabManager.selectedTabIndex)
+        tabBar.setPendingExpansion(to: tab)
+        setTabOverviewVisible(false, animated: true)
     }
 }

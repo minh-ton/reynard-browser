@@ -556,6 +556,10 @@ final class ContentView: UIView, UIGestureRecognizerDelegate {
         onAppearanceChanged?()
     }
     
+    func updateRestorationThumbnail(for tab: Tab) {
+        webContentView.updateRestorationThumbnail(for: tab, animated: true)
+    }
+    
     func resetScrollTracking() {
         webContentView.resetScrollTracking()
     }
