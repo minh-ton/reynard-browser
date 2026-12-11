@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/nsWindow.mm b/widget/uikit/nsWindow.mm
-index c1c4c3deb341..8a6e0241ab91 100644
+index c1c4c3deb341..5fd0c59997bb 100644
 --- a/widget/uikit/nsWindow.mm
 +++ b/widget/uikit/nsWindow.mm
 @@ -11,12 +11,16 @@
@@ -916,7 +916,7 @@ index c1c4c3deb341..8a6e0241ab91 100644
    if (mWidgetListener) {
      mWidgetListener->WindowResized(this, innerBounds.Size());
    }
-@@ -993,46 +1134,170 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -993,45 +1134,169 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  }
  
  LayoutDeviceIntRect nsWindow::GetScreenBounds() {
@@ -966,35 +966,35 @@ index c1c4c3deb341..8a6e0241ab91 100644
 +  [[mNativeView window] makeKeyWindow];
 +  [mNativeView becomeFirstResponder];
 +}
-+
-+bool nsWindow::FocusForHardwareKeyboard() {
-+  if (!mNativeView || ![mNativeView window]) {
-+    return false;
-+  }
  
 -  if (!mParent && mNativeView.window) {
 -    // convert to screen coords
 -    temp = [mNativeView.window convertPoint:temp toWindow:nil];
++bool nsWindow::FocusForHardwareKeyboard() {
++  if (!mNativeView || ![mNativeView window]) {
++    return false;
+   }
+ 
+-  offset.x += static_cast<int32_t>(temp.x);
+-  offset.y += static_cast<int32_t>(temp.y);
 +  const bool wasSuppressed = mSoftwareKeyboardSuppressed;
 +  mSoftwareKeyboardSuppressed = true;
 +  if (![mNativeView becomeFirstResponder]) {
 +    mSoftwareKeyboardSuppressed = wasSuppressed;
 +    return false;
-   }
++  }
 +  [mNativeView reloadInputViews];
 +  return true;
 +}
-+
+ 
+-  return offset;
 +void nsWindow::DismissSoftwareKeyboard() {
 +  mSoftwareKeyboardSuppressed = true;
 +  [mNativeView dismissSoftwareKeyboard];
-+}
+ }
  
--  offset.x += static_cast<int32_t>(temp.x);
--  offset.y += static_cast<int32_t>(temp.y);
 +// Rendering
- 
--  return offset;
++
 +void nsWindow::Invalidate(const LayoutDeviceIntRect& aRect) {
 +  if (!mNativeView || !mVisible) return;
 +
@@ -1007,8 +1007,8 @@ index c1c4c3deb341..8a6e0241ab91 100644
 +  if (mWidgetListener) {
 +    mWidgetListener->PaintWindow(this);
 +  }
- }
- 
++}
++
 +// Text input
 +
  void nsWindow::SetInputContext(const InputContext& aContext,
@@ -1038,17 +1038,14 @@ index c1c4c3deb341..8a6e0241ab91 100644
 +  if (mTextInputHandler) {
 +    mTextInputHandler->InvalidateTextInputState(true);
 +  }
- 
--  if (IsVirtualKeyboardDisabled()) {
--    [mNativeView resignFirstResponder];
++
 +  // Keep the keyboard session when selection crosses a non-editable child.
 +  if (selectionChangedIME &&
 +      aAction.mFocusChange == InputContextAction::FOCUS_NOT_CHANGED) {
 +    [mNativeView updateTextInteractions];
-     return;
-   }
- 
--  [mNativeView becomeFirstResponder];
++    return;
++  }
++
 +  if (IsVirtualKeyboardDisabled()) {
 +    mSoftwareKeyboardSuppressed = true;
 +  } else if (allowsSoftwareKeyboard) {
@@ -1056,9 +1053,8 @@ index c1c4c3deb341..8a6e0241ab91 100644
 +  }
 +  [mNativeView updateTextInteractions];
  
--  if (aAction.UserMightRequestOpenVKB() || changingEnabledState) {
--    // TODO(m_kato):
-+  if (IsVirtualKeyboardDisabled()) {
+   if (IsVirtualKeyboardDisabled()) {
+-    [mNativeView resignFirstResponder];
 +    [mNativeView cancelResponderBlur];
 +
 +    const bool shouldKeepResponderForSelection =
@@ -1075,14 +1071,16 @@ index c1c4c3deb341..8a6e0241ab91 100644
 +      [mNativeView reloadInputViews];
 +    }
 +
-+    return;
-+  }
-+
+     return;
+   }
+ 
+-  [mNativeView becomeFirstResponder];
 +  if (aAction.mFocusChange == InputContextAction::LOST_FOCUS) {
 +    [mNativeView scheduleResponderBlur];
 +    return;
 +  }
-+
+ 
+-  if (aAction.UserMightRequestOpenVKB() || changingEnabledState) {
 +  // Existing first-responder ownership may be hardware-only. Software keyboard
 +  // authorization is tracked separately by mSoftwareKeyboardSuppressed.
 +  const bool shouldBecomeFirstResponder =
@@ -1097,10 +1095,9 @@ index c1c4c3deb341..8a6e0241ab91 100644
 +
 +  if (shouldBecomeFirstResponder &&
 +      (aAction.UserMightRequestOpenVKB() || changingEnabledState)) {
-+    // TODO(m_kato):
+     // TODO(m_kato):
      // It is unnecessary to call reloadInputViews with changingEnabledState if
      // virtual keyboard is disappeared.
-     [mNativeView reloadInputViews];
 @@ -1051,16 +1316,65 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return mInputContext;
  }
@@ -1190,7 +1187,7 @@ index c1c4c3deb341..8a6e0241ab91 100644
  int32_t nsWindow::RoundsWidgetCoordinatesTo() {
    if (BackingScaleFactor() == 2.0) {
      return 2;
-@@ -1118,10 +1441,291 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1118,10 +1441,267 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return 1;
  }
  
@@ -1343,54 +1340,30 @@ index c1c4c3deb341..8a6e0241ab91 100644
 +      }));
 +}
 +
-+namespace {
-+class SnapshotRequest {
-+ public:
-+  NS_INLINE_DECL_THREADSAFE_REFCOUNTING(SnapshotRequest)
-+
-+  void Finish(CFTypeRefPtr<IOSurfaceRef> aSurface) {
-+    MonitorAutoLock lock(mMonitor);
-+    mSurface = aSurface;
-+    mDone = true;
-+    lock.Notify();
-+  }
-+
-+  CFTypeRefPtr<IOSurfaceRef> Wait(TimeDuration aTimeout) {
-+    const TimeStamp deadline = TimeStamp::Now() + aTimeout;
-+    MonitorAutoLock lock(mMonitor);
-+    while (!mDone && TimeStamp::Now() < deadline) {
-+      lock.Wait(deadline - TimeStamp::Now());
-+    }
-+    return mSurface;
-+  }
-+
-+ private:
-+  ~SnapshotRequest() = default;
-+
-+  Monitor mMonitor{"SnapshotRequest"};
-+  bool mDone = false;
-+  CFTypeRefPtr<IOSurfaceRef> mSurface;
-+};
-+}  // namespace
-+
-+CFTypeRefPtr<IOSurfaceRef> nsWindow::Snapshot() {
++void nsWindow::Snapshot(
++    float aScale, std::function<void(CFTypeRefPtr<IOSurfaceRef>)>&& aCallback) {
 +  RefPtr<NativeLayerRootRemoteMacParent> actor =
 +      mNativeLayerRootRemoteMacParent;
 +  if (!actor) {
-+    return nullptr;
++    aCallback(nullptr);
++    return;
 +  }
 +
-+  auto size = GetClientBounds().Size().ToUnknownSize();
-+  auto request = MakeRefPtr<SnapshotRequest>();
++  auto size = gfx::IntSize::Round(
++      gfx::Size(GetClientBounds().Size().ToUnknownSize()) * aScale);
 +  InvokeAsync(CompositorThread(), __func__,
-+              [actor, size] { return actor->SendSnapshot(size); })
-+      ->Then(
-+          CompositorThread(), __func__,
-+          [request](Maybe<IOSurfacePort>&& aSurface) {
-+            request->Finish(aSurface ? aSurface->GetSurface() : nullptr);
-+          },
-+          [request](ipc::ResponseRejectReason) { request->Finish(nullptr); });
-+  return request->Wait(TimeDuration::FromMilliseconds(500));
++              [actor, size, aScale] {
++                return actor->SendSnapshot(size, aScale);
++              })
++      ->Then(GetMainThreadSerialEventTarget(), __func__,
++             [callback = std::move(aCallback)](
++                 const PNativeLayerRemoteParent::SnapshotPromise::
++                     ResolveOrRejectValue& aValue) {
++               const bool hasSurface =
++                   aValue.IsResolve() && aValue.ResolveValue().isSome();
++               callback(hasSurface ? aValue.ResolveValue()->GetSurface()
++                                   : nullptr);
++             });
 +}
 +
 +void nsWindow::GetCompositorWidgetInitData(
@@ -1482,7 +1455,7 @@ index c1c4c3deb341..8a6e0241ab91 100644
  void nsWindow::HandleMainThreadCATransaction() {
    // Trigger a synchronous OMTC composite. This will call NextSurface and
    // NotifySurfaceReady on the compositor thread to update mNativeLayerRoot's
-@@ -1132,11 +1736,8 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1132,11 +1712,8 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    {
      // Apply the changes inside mNativeLayerRoot to the underlying CALayers. Now
      // is a good time to call this because we know we're currently inside a main
@@ -1496,7 +1469,7 @@ index c1c4c3deb341..8a6e0241ab91 100644
      mNativeLayerRoot->CommitToScreen();
    }
  
-@@ -1177,6 +1778,10 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1177,6 +1754,10 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  }
  
  void nsWindow::MaybeScheduleUnsuspendAsyncCATransactions() {
@@ -1507,7 +1480,7 @@ index c1c4c3deb341..8a6e0241ab91 100644
    if (mNativeLayerRoot->AreOffMainThreadCommitsSuspended() &&
        !mUnsuspendAsyncCATransactionsRunnable) {
      mUnsuspendAsyncCATransactionsRunnable = NewCancelableRunnableMethod(
-@@ -1199,6 +1804,21 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1199,6 +1780,21 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    }
  }
  
@@ -1529,7 +1502,7 @@ index c1c4c3deb341..8a6e0241ab91 100644
  EventDispatcher* nsWindow::GetEventDispatcher() const {
    if (mIOSView) {
      return mIOSView->mEventDispatcher;
-@@ -1206,28 +1826,155 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1206,28 +1802,155 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return nullptr;
  }
  
@@ -1615,8 +1588,8 @@ index c1c4c3deb341..8a6e0241ab91 100644
 +  }
 +
 +  ProcessUntransformedAPZEvent(&event, result);
- }
- 
++}
++
 +void nsWindow::DispatchTouchStart(MultiTouchInput& aInput,
 +                                  uint64_t aSequenceId) {
 +  MOZ_ASSERT(NS_IsMainThread());
@@ -1692,28 +1665,39 @@ index c1c4c3deb341..8a6e0241ab91 100644
 +                                          handling:handling
 +                                   scrollableEdges:scrollableEdges
 +                                    overscrollAxes:overscrollAxes];
-+}
-+
+ }
+ 
 +// GeckoView integration
 +
  NS_IMPL_ISUPPORTS(IOSView, nsIGeckoViewEventDispatcher, nsIGeckoViewView)
  
  nsresult IOSView::GetInitData(JSContext* aCx,
-@@ -1248,6 +1995,154 @@ - (UIView*)view {
+@@ -1248,6 +1971,165 @@ - (UIView*)view {
    return mWindow ? (UIView*)mWindow->GetNativeData(NS_NATIVE_WIDGET) : nil;
  }
  
-+- (UIImage*)snapshot {
-+  CFTypeRefPtr<IOSurfaceRef> surface = mWindow ? mWindow->Snapshot() : nullptr;
-+  if (!surface) {
-+    return nil;
++- (void)snapshotWithScale:(CGFloat)scale
++                completion:(void (^)(UIImage* _Nullable))completion {
++  if (!mWindow) {
++    completion(nil);
++    return;
 +  }
 +
-+  auto image = CFTypeRefPtr<CGImageRef>::WrapUnderCreateRule(
-+      UICreateCGImageFromIOSurface(surface.get()));
-+  return [UIImage imageWithCGImage:image.get()
-+                             scale:mWindow->BackingScaleFactor()
-+                       orientation:UIImageOrientationDownMirrored];
++  const CGFloat imageScale = mWindow->BackingScaleFactor() * scale;
++  void (^callback)(UIImage*) = [completion copy];
++  mWindow->Snapshot(
++      scale, [callback, imageScale](CFTypeRefPtr<IOSurfaceRef> aSurface) {
++        UIImage* image = nil;
++        if (aSurface) {
++          auto cgImage = CFTypeRefPtr<CGImageRef>::WrapUnderCreateRule(
++              UICreateCGImageFromIOSurface(aSurface.get()));
++          image = [UIImage imageWithCGImage:cgImage.get()
++                                      scale:imageScale
++                                orientation:UIImageOrientationDownMirrored];
++        }
++        callback(image);
++        [callback release];
++      });
 +}
 +
 +- (void)setInteractionDelegate:(id<GeckoViewInteractionDelegate>)delegate {
@@ -1854,7 +1838,7 @@ index c1c4c3deb341..8a6e0241ab91 100644
  - (void)close {
    if (mWindow) {
      if (IOSView* iosView = mWindow->GetIOSView()) {
-@@ -1261,6 +2156,7 @@ - (void)close {
+@@ -1261,6 +2143,7 @@ - (void)close {
      outerWin->ForceClose();
    }
  }

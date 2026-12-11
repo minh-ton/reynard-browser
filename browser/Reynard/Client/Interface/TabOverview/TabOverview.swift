@@ -12,8 +12,7 @@ protocol TabOverviewDataSource: TabListSource {
     func closeTab(at index: Int, mode: TabMode)
     func moveTab(from sourceIndex: Int, to destinationIndex: Int, mode: TabMode)
     func moveTab(withID tabID: UUID, to destinationIndex: Int)
-    @discardableResult
-    func captureThumbnail(forTabAt index: Int, mode: TabMode) -> UIImage?
+    func captureThumbnail(forTabAt index: Int, mode: TabMode)
 }
 
 protocol TabOverviewDelegate: AnyObject {
@@ -256,6 +255,10 @@ final class TabOverview: UIView {
     
     func refreshForCurrentOrientation() {
         presentation.refreshForCurrentOrientation()
+    }
+    
+    func finishPresentationTransition() {
+        presentation.finishPresentationTransition()
     }
     
     func invalidateCollectionLayouts() {

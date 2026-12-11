@@ -50,7 +50,6 @@ final class TabSessionState {
     var isSuppressingInitialBlankPageLoad = false
     var openerTabID: UUID?
     var navigationState = NavigationAvailability(canGoBack: false, canGoForward: false)
-    var preparedNavigationThumbnailURL: String?
     var committedEngineURL: String?
     var displayedHistoryEntry: GeckoSessionHistoryIdentifier?
     var displayState: TabDisplayState = .committed
