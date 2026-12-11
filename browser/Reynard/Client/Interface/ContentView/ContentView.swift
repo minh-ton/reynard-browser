@@ -77,6 +77,7 @@ final class ContentView: UIView, UIGestureRecognizerDelegate {
     private var contentBottomInset: CGFloat = 0
     private var webContentBottomOffset: CGFloat = 0
     private var focusedInputOffset: CGFloat = 0
+    private var transitionTransform: CGAffineTransform = .identity
     private var keyboardLayoutTask: Task<Void, Never>?
     private var resizesPageWithToolbar = false
     
@@ -351,7 +352,7 @@ final class ContentView: UIView, UIGestureRecognizerDelegate {
         topConstraint = nextTopConstraint
         bottomConstraint = nextBottomConstraint
         updateLayoutOffsets()
-        transform = focusedInputTransform
+        transform = contentTransform
         updatePullToRefreshAvailability()
     }
     
@@ -402,6 +403,10 @@ final class ContentView: UIView, UIGestureRecognizerDelegate {
             return .identity
         }
         return CGAffineTransform(translationX: 0, y: -focusedInputOffset)
+    }
+    
+    private var contentTransform: CGAffineTransform {
+        return focusedInputTransform.concatenating(transitionTransform)
     }
     
     // MARK: - Focused Input Relocation
@@ -486,7 +491,7 @@ final class ContentView: UIView, UIGestureRecognizerDelegate {
     
     private func animateLayout(duration: TimeInterval, options: UIView.AnimationOptions) {
         guard duration > 0 else {
-            transform = focusedInputTransform
+            transform = contentTransform
             superview?.layoutIfNeeded()
             return
         }
@@ -496,7 +501,7 @@ final class ContentView: UIView, UIGestureRecognizerDelegate {
             delay: 0,
             options: [options, .beginFromCurrentState, .allowUserInteraction]
         ) {
-            self.transform = self.focusedInputTransform
+            self.transform = self.contentTransform
             self.superview?.layoutIfNeeded()
         }
     }
@@ -977,7 +982,8 @@ final class ContentView: UIView, UIGestureRecognizerDelegate {
     // MARK: - Presentation
     
     func setTransitionTransform(_ transform: CGAffineTransform) {
-        self.transform = transform
+        transitionTransform = transform
+        self.transform = contentTransform
     }
     
     func setTransitionHidden(_ hidden: Bool) {

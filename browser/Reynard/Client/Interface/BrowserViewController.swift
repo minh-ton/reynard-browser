@@ -291,6 +291,11 @@ final class BrowserViewController: UIViewController {
     
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
+        let changesBrowserLayout = previousTraitCollection.map(traitCollection.hasDifferentBrowserLayout(comparedTo:)) ?? true
+        guard changesBrowserLayout else {
+            return
+        }
+        
         DispatchQueue.main.async { [weak self] in
             guard let self,
                   self.isViewLoaded,
