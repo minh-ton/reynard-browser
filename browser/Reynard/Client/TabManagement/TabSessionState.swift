@@ -5,8 +5,8 @@
 //  Created by Minh Ton on 16/6/26.
 //
 
-import Foundation
 import GeckoView
+import UIKit
 
 enum TabLoadingState: Equatable {
     case idle
@@ -46,6 +46,7 @@ final class TabSessionState {
     var readerMode = ReaderModeState()
     var tabSessionState: GeckoSessionState?
     var restoreState: TabRestoreState = .none
+    var restorationThumbnail: UIImage?
     var suppressInitialNavigation = true
     var isSuppressingInitialBlankPageLoad = false
     var openerTabID: UUID?

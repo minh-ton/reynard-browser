@@ -55,7 +55,6 @@ final class TabOverviewPresentation {
     private var dismissalTargetTabMode: TabMode?
     private var pendingSelectionTabIndex: Int?
     private var pendingSelectionTabMode: TabMode?
-    private var pendingSelectionPreviewImage: UIImage?
     private var activePresentationTransition: ActivePresentationTransition?
     private var presentationToken = 0
     
@@ -108,12 +107,11 @@ final class TabOverviewPresentation {
     
     // MARK: - Selection
     
-    func prepareDismissSelection(to index: Int, mode: TabMode, previewImage: UIImage?) {
+    func prepareDismissSelection(to index: Int, mode: TabMode) {
         dismissalTargetTabIndex = index
         dismissalTargetTabMode = mode
         pendingSelectionTabIndex = index
         pendingSelectionTabMode = mode
-        pendingSelectionPreviewImage = previewImage
     }
     
     // MARK: - Presentation
@@ -148,7 +146,6 @@ final class TabOverviewPresentation {
             dismissalTargetTabIndex = dataSource.selectedTabIndex
             pendingSelectionTabIndex = nil
             pendingSelectionTabMode = nil
-            pendingSelectionPreviewImage = nil
             dataSource.captureThumbnail(forTabAt: dataSource.selectedTabIndex, mode: dataSource.selectedTabMode)
             tabOverview.reloadTabs()
             tabOverview.isHidden = false
@@ -354,7 +351,7 @@ final class TabOverviewPresentation {
         tabOverview.isHidden = false
         tabOverview.alpha = 1
         tabOverview.bottomToolbar.alpha = 1
-        context.containerView.bringSubviewToFront(tabOverview)
+        context.containerView.insertSubview(tabOverview, belowSubview: context.contentView)
         context.contentView.setTransitionTransform(.identity)
         context.containerView.layoutIfNeeded()
         
@@ -363,20 +360,15 @@ final class TabOverviewPresentation {
         
         guard let selectedCell = selectedTabCard(at: overviewIndex),
               let sourceFrame = selectedTabCardPreviewFrame(at: overviewIndex),
-              let collectionSnapshot = makeCollectionSnapshot(selectedCollection, hidingPreviewOf: selectedCell),
               let bottomChromeView = tabOverview.bottomToolbar.snapshotView(afterScreenUpdates: false) else {
             finishDismissalWithoutAnimation()
             return
         }
         
-        let pageSnapshot = makeDismissalPreviewSnapshot(for: overviewIndex)
-        guard let pageSnapshot else {
-            finishDismissalWithoutAnimation()
-            return
-        }
-        
         commitPendingTabSelection()
+        presentationProgress = 0
         context.updateLayout(animated: false, duration: 0)
+        context.tabBar.updateLayout()
         context.containerView.layoutIfNeeded()
         
         guard let thumbnailGeometry = context.contentView.thumbnailGeometry(in: context.containerView) else {
@@ -385,63 +377,51 @@ final class TabOverviewPresentation {
         }
         let fullImageFrame = thumbnailGeometry.fullFrame
         let visibleCropRect = thumbnailGeometry.cropRect
+        let contentFrame = context.contentView.frame(in: context.containerView)
+        let borrowedContentFrame = TabOverviewBorrowedContentFrame(contentFrame: contentFrame)
+        let standardCollectionTransform = selectedCollection.transform
         
-        configurePageSnapshot(
-            pageSnapshot,
-            containerFrame: fullImageFrame,
+        configureBorrowedContent(
+            borrowedContentFrame,
+            fullImageFrame: fullImageFrame,
             clipFrame: sourceFrame,
             imageFrame: aspectFillFrame(
-                for: pageSnapshot.image.size,
+                for: fullImageFrame.size,
                 cropRect: visibleCropRect,
                 in: sourceFrame
             ),
             cornerRadius: UX.transitionPreviewCornerRadius
         )
+        borrowedContentFrame.attach(to: context.contentView)
+        selectedCell.setPreviewSurfaceHidden(true)
         bottomChromeView.frame = tabOverview.bottomToolbar.frame
-        
-        context.containerView.addSubview(collectionSnapshot)
-        context.containerView.addSubview(pageSnapshot)
         context.containerView.addSubview(bottomChromeView)
-        selectedCollection.alpha = 0
-        
-        state = .dismissing
-        presentationProgress = 0
-        context.updateLayout(animated: false, duration: 0)
-        context.tabBar.updateLayout()
         
         context.browserChrome.setChromeTransition(topAlpha: 1, bottomAlpha: 0, bottomTranslationY: 0)
-        context.contentView.setTransitionHidden(true)
         tabOverview.bottomToolbar.alpha = 0
         bringBrowserChromeToFrontForDismissal()
         
         UIView.animate(withDuration: UX.dismissalAnimationDuration, delay: 0, usingSpringWithDamping: UX.dismissalSpringDamping, initialSpringVelocity: 1, options: [.curveEaseInOut]) {
-            self.configurePageSnapshot(
-                pageSnapshot,
-                containerFrame: fullImageFrame,
+            self.configureBorrowedContent(
+                borrowedContentFrame,
+                fullImageFrame: fullImageFrame,
                 clipFrame: fullImageFrame,
-                imageFrame: self.aspectFillFrame(
-                    for: pageSnapshot.image.size,
-                    cropRect: CGRect(origin: .zero, size: CGSize(width: 1, height: 1)),
-                    in: fullImageFrame
-                ),
+                imageFrame: fullImageFrame,
                 cornerRadius: 0
             )
             bottomChromeView.alpha = 0
             self.tabOverview.alpha = 0
-            collectionSnapshot.alpha = 0
-            collectionSnapshot.transform = CGAffineTransform(
-                scaleX: UX.transitionCollectionInitialScale,
+            selectedCollection.transform = standardCollectionTransform.scaledBy(
+                x: UX.transitionCollectionInitialScale,
                 y: UX.transitionCollectionInitialScale
             )
             self.context.browserChrome.setChromeTransition(topAlpha: 1, bottomAlpha: 1, bottomTranslationY: 0)
         } completion: { _ in
-            collectionSnapshot.removeFromSuperview()
-            pageSnapshot.removeFromSuperview()
             bottomChromeView.removeFromSuperview()
-            selectedCell.setTransitionState(.visible)
-            
-            self.context.contentView.setTransitionHidden(false)
-            selectedCollection.alpha = 1
+            borrowedContentFrame.detach(from: self.context.contentView)
+            self.context.contentView.setTransitionTransform(.identity)
+            selectedCell.setPreviewSurfaceHidden(false)
+            selectedCollection.transform = standardCollectionTransform
             self.tabOverview.collection.setPresentationVerticalOffset(0)
             self.tabOverview.isHidden = true
             self.tabOverview.bottomToolbar.alpha = 1
@@ -585,7 +565,7 @@ final class TabOverviewPresentation {
         tabOverview.isHidden = false
         tabOverview.alpha = 1
         tabOverview.setActiveToolbarAlpha(1)
-        context.containerView.bringSubviewToFront(tabOverview)
+        context.containerView.insertSubview(tabOverview, belowSubview: context.contentView)
         context.contentView.setTransitionTransform(.identity)
         context.containerView.layoutIfNeeded()
         
@@ -596,20 +576,15 @@ final class TabOverviewPresentation {
         selectedCollection.layoutIfNeeded()
         
         guard let selectedCell = selectedTabCard(at: overviewIndex),
-              let sourceFrame = selectedTabCardPreviewFrame(at: overviewIndex),
-              let collectionSnapshot = makeCollectionSnapshot(selectedCollection, hidingPreviewOf: selectedCell) else {
-            finishDismissalWithoutAnimation()
-            return
-        }
-        
-        let pageSnapshot = makeDismissalPreviewSnapshot(for: overviewIndex)
-        guard let pageSnapshot else {
+              let sourceFrame = selectedTabCardPreviewFrame(at: overviewIndex) else {
             finishDismissalWithoutAnimation()
             return
         }
         
         commitPendingTabSelection()
+        presentationProgress = 0
         context.updateLayout(animated: false, duration: 0)
+        context.tabBar.updateLayout()
         context.containerView.layoutIfNeeded()
         
         guard let thumbnailGeometry = context.contentView.thumbnailGeometry(in: context.containerView) else {
@@ -618,61 +593,50 @@ final class TabOverviewPresentation {
         }
         let fullImageFrame = thumbnailGeometry.fullFrame
         let visibleCropRect = thumbnailGeometry.cropRect
+        let contentFrame = context.contentView.frame(in: context.containerView)
+        let borrowedContentFrame = TabOverviewBorrowedContentFrame(contentFrame: contentFrame)
+        let standardCollectionTransform = selectedCollection.transform
         
-        configurePageSnapshot(
-            pageSnapshot,
-            containerFrame: fullImageFrame,
+        configureBorrowedContent(
+            borrowedContentFrame,
+            fullImageFrame: fullImageFrame,
             clipFrame: sourceFrame,
             imageFrame: aspectFillFrame(
-                for: pageSnapshot.image.size,
+                for: fullImageFrame.size,
                 cropRect: visibleCropRect,
                 in: sourceFrame
             ),
             cornerRadius: UX.transitionPreviewCornerRadius
         )
-        context.containerView.addSubview(collectionSnapshot)
-        context.containerView.addSubview(pageSnapshot)
-        selectedCollection.alpha = 0
+        borrowedContentFrame.attach(to: context.contentView)
+        selectedCell.setPreviewSurfaceHidden(true)
         
-        state = .dismissing
-        presentationProgress = 0
-        context.updateLayout(animated: false, duration: 0)
-        context.tabBar.updateLayout()
-        
-        context.contentView.setTransitionHidden(true)
         context.browserChrome.setChromeTransition(topAlpha: 0, bottomAlpha: 0, bottomTranslationY: 0)
         context.tabBar.setPresentationAlpha(0)
         context.containerView.bringSubviewToFront(context.tabBar)
         bringBrowserChromeToFrontForDismissal()
         
         UIView.animate(withDuration: UX.dismissalAnimationDuration, delay: 0, usingSpringWithDamping: UX.dismissalSpringDamping, initialSpringVelocity: 1, options: [.curveEaseInOut]) {
-            self.configurePageSnapshot(
-                pageSnapshot,
-                containerFrame: fullImageFrame,
+            self.configureBorrowedContent(
+                borrowedContentFrame,
+                fullImageFrame: fullImageFrame,
                 clipFrame: fullImageFrame,
-                imageFrame: self.aspectFillFrame(
-                    for: pageSnapshot.image.size,
-                    cropRect: CGRect(origin: .zero, size: CGSize(width: 1, height: 1)),
-                    in: fullImageFrame
-                ),
+                imageFrame: fullImageFrame,
                 cornerRadius: 0
             )
             self.tabOverview.alpha = 0
-            collectionSnapshot.alpha = 0
-            collectionSnapshot.transform = CGAffineTransform(
-                scaleX: UX.transitionCollectionInitialScale,
+            selectedCollection.transform = standardCollectionTransform.scaledBy(
+                x: UX.transitionCollectionInitialScale,
                 y: UX.transitionCollectionInitialScale
             )
             self.tabOverview.setActiveToolbarAlpha(0)
             self.context.browserChrome.setChromeTransition(topAlpha: 1, bottomAlpha: 1, bottomTranslationY: 0)
             self.context.tabBar.setPresentationAlpha(1)
         } completion: { _ in
-            collectionSnapshot.removeFromSuperview()
-            pageSnapshot.removeFromSuperview()
-            selectedCell.setTransitionState(.visible)
-            
-            self.context.contentView.setTransitionHidden(false)
-            selectedCollection.alpha = 1
+            borrowedContentFrame.detach(from: self.context.contentView)
+            self.context.contentView.setTransitionTransform(.identity)
+            selectedCell.setPreviewSurfaceHidden(false)
+            selectedCollection.transform = standardCollectionTransform
             self.tabOverview.collection.setPresentationVerticalOffset(0)
             self.tabOverview.isHidden = true
             self.tabOverview.setActiveToolbarAlpha(1)
@@ -721,49 +685,6 @@ final class TabOverviewPresentation {
     
     private func tabs(for mode: TabMode) -> [Tab] {
         return mode == .private ? dataSource.privateTabs : dataSource.regularTabs
-    }
-    
-    private func makeDismissalPreviewSnapshot(for index: Int) -> TabOverviewPageSnapshotView? {
-        let mode = dismissalTargetTabMode ?? dataSource.selectedTabMode
-        let tabs = tabs(for: mode)
-        let image = pendingSelectionPreviewImage ?? tabs[safe: index]?.thumbnail
-        guard let image else {
-            return nil
-        }
-        
-        return makePageSnapshot(image: image)
-    }
-    
-    private func makePageSnapshot(image: UIImage) -> TabOverviewPageSnapshotView {
-        return TabOverviewPageSnapshotView(image: image)
-    }
-    
-    private func makeCollectionSnapshot(
-        _ collectionView: UICollectionView,
-        hidingPreviewOf selectedCell: TabOverviewCard
-    ) -> UIView? {
-        selectedCell.setPreviewSurfaceHidden(true)
-        defer { selectedCell.setPreviewSurfaceHidden(false) }
-        guard let snapshot = collectionView.snapshotView(afterScreenUpdates: true) else {
-            return nil
-        }
-        snapshot.frame = collectionView.convert(collectionView.bounds, to: context.containerView)
-        return snapshot
-    }
-    
-    private func configurePageSnapshot(
-        _ snapshot: TabOverviewPageSnapshotView,
-        containerFrame: CGRect,
-        clipFrame: CGRect,
-        imageFrame: CGRect,
-        cornerRadius: CGFloat
-    ) {
-        snapshot.frame = containerFrame
-        snapshot.setFrames(
-            clipFrame: clipFrame.offsetBy(dx: -containerFrame.minX, dy: -containerFrame.minY),
-            imageFrame: imageFrame.offsetBy(dx: -clipFrame.minX, dy: -clipFrame.minY)
-        )
-        snapshot.setPreviewStyle(cornerRadius: cornerRadius)
     }
     
     private func configureBorrowedContent(
@@ -868,14 +789,6 @@ final class TabOverviewPresentation {
         state = .presented
     }
     
-    func finishPresentationTransition() {
-        guard let activePresentationTransition else {
-            return
-        }
-        
-        completePresentationTransition(activePresentationTransition)
-    }
-    
     func finishPresentationForScrolling(in collectionView: UICollectionView) {
         guard let transition = activePresentationTransition,
               transition.selectedCollectionView === collectionView else {
@@ -946,7 +859,6 @@ final class TabOverviewPresentation {
             dismissalTargetTabIndex = nil
             dismissalTargetTabMode = nil
             pendingSelectionTabMode = nil
-            pendingSelectionPreviewImage = nil
         }
         
         guard let target = pendingSelectionTabIndex,
@@ -977,61 +889,6 @@ final class TabOverviewPresentation {
             return nil
         }
         return cell.webpagePreviewRegionFrame(in: context.containerView)
-    }
-}
-
-private final class TabOverviewPageSnapshotView: UIView {
-    private enum UX {
-        static let borderWidth: CGFloat = 0.5
-        static let shadowOpacity: Float = 0.12
-        static let shadowRadius: CGFloat = 8
-        static let shadowOffset = CGSize(width: 0, height: 3)
-    }
-    
-    let image: UIImage
-    private let shadowView: UIView
-    private let clippingView: UIView
-    private let imageView: UIImageView
-    
-    init(image: UIImage) {
-        self.image = image
-        shadowView = UIView()
-        clippingView = UIView()
-        imageView = UIImageView(image: image)
-        super.init(frame: .zero)
-        clipsToBounds = false
-        isUserInteractionEnabled = false
-        shadowView.backgroundColor = .systemBackground
-        shadowView.layer.cornerCurve = .continuous
-        shadowView.layer.shadowColor = UIColor.black.cgColor
-        shadowView.layer.shadowOpacity = 0
-        shadowView.layer.shadowRadius = UX.shadowRadius
-        shadowView.layer.shadowOffset = UX.shadowOffset
-        clippingView.clipsToBounds = true
-        clippingView.layer.borderColor = UIColor.separator.withAlphaComponent(0.2).cgColor
-        imageView.contentMode = .scaleToFill
-        addSubview(shadowView)
-        addSubview(clippingView)
-        clippingView.addSubview(imageView)
-    }
-    
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-    
-    func setFrames(clipFrame: CGRect, imageFrame: CGRect) {
-        shadowView.frame = clipFrame
-        clippingView.frame = clipFrame
-        imageView.frame = imageFrame
-    }
-    
-    func setPreviewStyle(cornerRadius: CGFloat) {
-        let displaysCardStyle = cornerRadius > 0
-        shadowView.layer.cornerRadius = cornerRadius
-        shadowView.layer.shadowOpacity = displaysCardStyle ? UX.shadowOpacity : 0
-        clippingView.layer.cornerRadius = cornerRadius
-        clippingView.layer.cornerCurve = .continuous
-        clippingView.layer.borderWidth = displaysCardStyle ? UX.borderWidth : 0
     }
 }
 

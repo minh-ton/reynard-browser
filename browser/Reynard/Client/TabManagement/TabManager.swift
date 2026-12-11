@@ -46,6 +46,7 @@ enum TabManagerUpdateReason {
     case loading
     case loadError
     case thumbnail
+    case restorationThumbnail
     case pageBackgroundColor
     case firstContentfulPaint
     case readerMode
@@ -130,6 +131,8 @@ final class TabManager: NSObject {
             selectedIndex = -1
         }
     }
+    
+    private static let restorationThumbnailTimeout: TimeInterval = 5
     
     private let regularTabList = TabList()
     private let privateTabList = TabList()
@@ -957,8 +960,32 @@ final class TabManager: NSObject {
             tab.state.suppressInitialNavigation = false
             tab.sessionHandler.load(url)
         case .none:
-            break
+            return
         }
+        
+        guard let thumbnail = tab.thumbnail else {
+            return
+        }
+        
+        tab.state.restorationThumbnail = thumbnail
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.restorationThumbnailTimeout) { [weak self, weak tab] in
+            guard let self,
+                  let tab,
+                  tab.state.restorationThumbnail === thumbnail else {
+                return
+            }
+            
+            self.clearRestorationThumbnail(of: tab)
+        }
+    }
+    
+    func clearRestorationThumbnail(of tab: Tab) {
+        guard tab.state.restorationThumbnail != nil else {
+            return
+        }
+        
+        tab.state.restorationThumbnail = nil
+        notifyUpdate(for: tab, reason: .restorationThumbnail)
     }
     
     // MARK: - Session Recovery

@@ -257,10 +257,6 @@ final class TabOverview: UIView {
         presentation.refreshForCurrentOrientation()
     }
     
-    func finishPresentationTransition() {
-        presentation.finishPresentationTransition()
-    }
-    
     func invalidateCollectionLayouts() {
         collection.invalidateCardLayouts()
     }
@@ -275,13 +271,13 @@ final class TabOverview: UIView {
         collection.itemIndex(forTabAt: index)
     }
     
-    func prepareDismissSelection(to index: Int, mode: TabMode, previewImage: UIImage?) {
-        presentation.prepareDismissSelection(to: index, mode: mode, previewImage: previewImage)
+    func prepareDismissSelection(to index: Int, mode: TabMode) {
+        presentation.prepareDismissSelection(to: index, mode: mode)
     }
     
     func prepareDismissSelectionForCurrentTab() {
         guard let dataSource else { return }
-        presentation.prepareDismissSelection(to: dataSource.selectedTabIndex, mode: dataSource.selectedTabMode, previewImage: nil)
+        presentation.prepareDismissSelection(to: dataSource.selectedTabIndex, mode: dataSource.selectedTabMode)
     }
     
     // MARK: - View Setup

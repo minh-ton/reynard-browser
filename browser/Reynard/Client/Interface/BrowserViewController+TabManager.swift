@@ -188,6 +188,11 @@ extension BrowserViewController: TabManagerDelegate {
             ? tabOverview.refreshTab(at: index, mode: tabManager.selectedTabMode)
             : tabOverview.reloadTabs()
             
+        case .restorationThumbnail:
+            if isSelectedTab {
+                contentView.updateRestorationThumbnail(for: tab)
+            }
+            
         case .pageBackgroundColor:
             guard isSelectedTab else {
                 return
