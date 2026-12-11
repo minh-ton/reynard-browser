@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/NativeLayerRootRemoteMacChild.mm b/gfx/layers/NativeLayerRootRemoteMacChild.mm
-index 2f0a0497ab13..9c5e4f43c602 100644
+index 2f0a0497ab13..678343d6816f 100644
 --- a/gfx/layers/NativeLayerRootRemoteMacChild.mm
 +++ b/gfx/layers/NativeLayerRootRemoteMacChild.mm
 @@ -3,8 +3,13 @@
@@ -120,11 +120,11 @@ index 2f0a0497ab13..9c5e4f43c602 100644
 +}
 +
 +mozilla::ipc::IPCResult NativeLayerRemoteChild::RecvSnapshot(
-+    const IntSize& aSize, SnapshotResolver&& aResolve) {
++    const IntSize& aSize, float aScale, SnapshotResolver&& aResolve) {
 +  Maybe<IOSurfacePort> surface;
 +#ifdef MOZ_WIDGET_UIKIT
 +  if (mHostedRoot) {
-+    if (auto snapshot = mHostedRoot->Snapshot(aSize)) {
++    if (auto snapshot = mHostedRoot->Snapshot(aSize, aScale)) {
 +      surface = Some(IOSurfacePort::FromSurface(snapshot));
 +    }
 +  }

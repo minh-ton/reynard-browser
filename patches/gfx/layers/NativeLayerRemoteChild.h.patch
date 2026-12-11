@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/NativeLayerRemoteChild.h b/gfx/layers/NativeLayerRemoteChild.h
-index eca4b52c8ca6..dd3a2c7da501 100644
+index eca4b52c8ca6..52021a772508 100644
 --- a/gfx/layers/NativeLayerRemoteChild.h
 +++ b/gfx/layers/NativeLayerRemoteChild.h
 @@ -6,15 +6,36 @@
@@ -21,7 +21,7 @@ index eca4b52c8ca6..dd3a2c7da501 100644
 +                                               const uint64_t& aHandle);
 +  mozilla::ipc::IPCResult RecvStopVideoFrames();
 +  mozilla::ipc::IPCResult RecvSetHostedWindowIsFullscreen(bool aFullscreen);
-+  mozilla::ipc::IPCResult RecvSnapshot(const IntSize& aSize,
++  mozilla::ipc::IPCResult RecvSnapshot(const IntSize& aSize, float aScale,
 +                                       SnapshotResolver&& aResolve);
 +
 +#ifdef MOZ_WIDGET_UIKIT

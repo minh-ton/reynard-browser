@@ -266,19 +266,45 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         return convert(thumbnailBounds, to: view)
     }
     
-    func makeThumbnail() -> UIImage? {
+    func makeThumbnail(completion: @escaping (UIImage?) -> Void) {
         layoutIfNeeded()
         let captureBounds = contentContainerView.bounds
         guard captureBounds.width > 1, captureBounds.height > 1 else {
-            return nil
+            completion(nil)
+            return
         }
         
-        let pageSnapshot = errorView.isHidden ? webView.session?.snapshot() : nil
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.scale *= TabThumbnailController.thumbnailScale
+        guard errorView.isHidden, let session = webView.session else {
+            completion(UIGraphicsImageRenderer(size: captureBounds.size, format: format).image { _ in
+                contentContainerView.drawHierarchy(in: captureBounds, afterScreenUpdates: false)
+            })
+            return
+        }
+        
+        let backgroundColor = (pageBackgroundView.isHidden
+                               ? contentContainerView.backgroundColor
+                               : pageBackgroundView.backgroundColor)?.resolvedColor(with: traitCollection)
+        format.opaque = backgroundColor?.cgColor.alpha == 1
+        let renderer = UIGraphicsImageRenderer(size: captureBounds.size, format: format)
         let pageFrame = webView.convert(webView.bounds, to: contentContainerView)
-        let renderer = UIGraphicsImageRenderer(size: captureBounds.size)
-        return renderer.image { _ in
-            contentContainerView.drawHierarchy(in: captureBounds, afterScreenUpdates: false)
-            pageSnapshot?.draw(in: pageFrame)
+        session.snapshot(scale: TabThumbnailController.thumbnailScale) { pageSnapshot in
+            guard let pageSnapshot else {
+                completion(nil)
+                return
+            }
+            
+            TabThumbnailController.renderingQueue.async {
+                let image = renderer.image { context in
+                    backgroundColor?.setFill()
+                    context.fill(captureBounds)
+                    pageSnapshot.draw(in: pageFrame)
+                }
+                DispatchQueue.main.async {
+                    completion(image)
+                }
+            }
         }
     }
     

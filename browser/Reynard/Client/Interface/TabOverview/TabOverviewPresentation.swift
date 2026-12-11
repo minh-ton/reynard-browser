@@ -271,12 +271,7 @@ final class TabOverviewPresentation {
             return
         }
         
-        guard let previewImage = selectedCell.previewImage else {
-            finishPresentationWithoutAnimation(chromeSnapshot: bottomChromeView)
-            return
-        }
         let transitionView = selectedCell.makeTransitionSnapshot()
-        let pageSnapshot = makePageSnapshot(image: previewImage)
         
         let finalContentFrame = selectedCell.transitionSnapshotFrame(in: context.containerView)
         let closeButtonTransitionView = selectedCell.makeCloseButtonTransitionSnapshot(
@@ -291,6 +286,7 @@ final class TabOverviewPresentation {
         }
         let fullImageFrame = thumbnailGeometry.fullFrame
         let visibleCropRect = thumbnailGeometry.cropRect
+        let borrowedContentFrame = TabOverviewBorrowedContentFrame(contentFrame: contentFrame)
         
         selectedCell.setTransitionState(.hiddenForAnimation)
         tabOverview.alpha = 1
@@ -305,22 +301,17 @@ final class TabOverviewPresentation {
             sourceFrame: contentFrame
         )
         closeButtonTransitionView.transform = transitionView.transform
-        configurePageSnapshot(
-            pageSnapshot,
-            containerFrame: fullImageFrame,
+        configureBorrowedContent(
+            borrowedContentFrame,
+            fullImageFrame: fullImageFrame,
             clipFrame: fullImageFrame,
-            imageFrame: aspectFillFrame(
-                for: previewImage,
-                cropRect: CGRect(origin: .zero, size: CGSize(width: 1, height: 1)),
-                in: fullImageFrame
-            ),
+            imageFrame: fullImageFrame,
             cornerRadius: 0
         )
         context.containerView.insertSubview(transitionView, belowSubview: context.contentView)
-        context.containerView.insertSubview(pageSnapshot, aboveSubview: transitionView)
-        context.containerView.insertSubview(closeButtonTransitionView, aboveSubview: pageSnapshot)
+        borrowedContentFrame.attach(to: context.contentView)
+        context.containerView.insertSubview(closeButtonTransitionView, aboveSubview: borrowedContentFrame.borderHostView)
         
-        context.contentView.setTransitionHidden(true)
         context.browserChrome.setBottomToolbarHidden(true)
         
         let activePresentationTransition = ActivePresentationTransition(
@@ -330,19 +321,19 @@ final class TabOverviewPresentation {
             chromeSnapshotView: bottomChromeView,
             originalCollectionTransform: standardCollectionTransform
         )
-        activePresentationTransition.pageSnapshotView = pageSnapshot
+        activePresentationTransition.borrowedContentFrame = borrowedContentFrame
         activePresentationTransition.closeButtonSnapshotView = closeButtonTransitionView
         self.activePresentationTransition = activePresentationTransition
         
         UIView.animate(withDuration: UX.presentationAnimationDuration, delay: 0, usingSpringWithDamping: UX.presentationSpringDamping, initialSpringVelocity: 1, options: [.curveEaseInOut, .allowUserInteraction]) {
             transitionView.transform = .identity
             closeButtonTransitionView.transform = .identity
-            self.configurePageSnapshot(
-                pageSnapshot,
-                containerFrame: fullImageFrame,
+            self.configureBorrowedContent(
+                borrowedContentFrame,
+                fullImageFrame: fullImageFrame,
                 clipFrame: finalPreviewFrame,
                 imageFrame: self.aspectFillFrame(
-                    for: previewImage,
+                    for: fullImageFrame.size,
                     cropRect: visibleCropRect,
                     in: finalPreviewFrame
                 ),
@@ -400,7 +391,7 @@ final class TabOverviewPresentation {
             containerFrame: fullImageFrame,
             clipFrame: sourceFrame,
             imageFrame: aspectFillFrame(
-                for: pageSnapshot.image,
+                for: pageSnapshot.image.size,
                 cropRect: visibleCropRect,
                 in: sourceFrame
             ),
@@ -429,7 +420,7 @@ final class TabOverviewPresentation {
                 containerFrame: fullImageFrame,
                 clipFrame: fullImageFrame,
                 imageFrame: self.aspectFillFrame(
-                    for: pageSnapshot.image,
+                    for: pageSnapshot.image.size,
                     cropRect: CGRect(origin: .zero, size: CGSize(width: 1, height: 1)),
                     in: fullImageFrame
                 ),
@@ -511,12 +502,7 @@ final class TabOverviewPresentation {
             return
         }
         
-        guard let previewImage = selectedCell.previewImage else {
-            finishPresentationWithoutAnimation(chromeSnapshot: topChromeView)
-            return
-        }
         let transitionView = selectedCell.makeTransitionSnapshot()
-        let pageSnapshot = makePageSnapshot(image: previewImage)
         
         let finalContentFrame = selectedCell.transitionSnapshotFrame(in: context.containerView)
         let closeButtonTransitionView = selectedCell.makeCloseButtonTransitionSnapshot(
@@ -531,6 +517,7 @@ final class TabOverviewPresentation {
         }
         let fullImageFrame = thumbnailGeometry.fullFrame
         let visibleCropRect = thumbnailGeometry.cropRect
+        let borrowedContentFrame = TabOverviewBorrowedContentFrame(contentFrame: contentFrame)
         
         selectedCell.setTransitionState(.hiddenForAnimation)
         tabOverview.alpha = 1
@@ -544,21 +531,16 @@ final class TabOverviewPresentation {
             sourceFrame: contentFrame
         )
         closeButtonTransitionView.transform = transitionView.transform
-        configurePageSnapshot(
-            pageSnapshot,
-            containerFrame: fullImageFrame,
+        configureBorrowedContent(
+            borrowedContentFrame,
+            fullImageFrame: fullImageFrame,
             clipFrame: fullImageFrame,
-            imageFrame: aspectFillFrame(
-                for: previewImage,
-                cropRect: CGRect(origin: .zero, size: CGSize(width: 1, height: 1)),
-                in: fullImageFrame
-            ),
+            imageFrame: fullImageFrame,
             cornerRadius: 0
         )
         context.containerView.insertSubview(transitionView, belowSubview: context.contentView)
-        context.containerView.insertSubview(pageSnapshot, aboveSubview: transitionView)
-        context.containerView.insertSubview(closeButtonTransitionView, aboveSubview: pageSnapshot)
-        context.contentView.setTransitionHidden(true)
+        borrowedContentFrame.attach(to: context.contentView)
+        context.containerView.insertSubview(closeButtonTransitionView, aboveSubview: borrowedContentFrame.borderHostView)
         context.browserChrome.setBottomToolbarHidden(true)
         
         let activePresentationTransition = ActivePresentationTransition(
@@ -568,19 +550,19 @@ final class TabOverviewPresentation {
             chromeSnapshotView: topChromeView,
             originalCollectionTransform: standardCollectionTransform
         )
-        activePresentationTransition.pageSnapshotView = pageSnapshot
+        activePresentationTransition.borrowedContentFrame = borrowedContentFrame
         activePresentationTransition.closeButtonSnapshotView = closeButtonTransitionView
         self.activePresentationTransition = activePresentationTransition
         
         UIView.animate(withDuration: UX.presentationAnimationDuration, delay: 0, usingSpringWithDamping: UX.presentationSpringDamping, initialSpringVelocity: 1, options: [.curveEaseInOut, .allowUserInteraction]) {
             transitionView.transform = .identity
             closeButtonTransitionView.transform = .identity
-            self.configurePageSnapshot(
-                pageSnapshot,
-                containerFrame: fullImageFrame,
+            self.configureBorrowedContent(
+                borrowedContentFrame,
+                fullImageFrame: fullImageFrame,
                 clipFrame: finalPreviewFrame,
                 imageFrame: self.aspectFillFrame(
-                    for: previewImage,
+                    for: fullImageFrame.size,
                     cropRect: visibleCropRect,
                     in: finalPreviewFrame
                 ),
@@ -642,7 +624,7 @@ final class TabOverviewPresentation {
             containerFrame: fullImageFrame,
             clipFrame: sourceFrame,
             imageFrame: aspectFillFrame(
-                for: pageSnapshot.image,
+                for: pageSnapshot.image.size,
                 cropRect: visibleCropRect,
                 in: sourceFrame
             ),
@@ -669,7 +651,7 @@ final class TabOverviewPresentation {
                 containerFrame: fullImageFrame,
                 clipFrame: fullImageFrame,
                 imageFrame: self.aspectFillFrame(
-                    for: pageSnapshot.image,
+                    for: pageSnapshot.image.size,
                     cropRect: CGRect(origin: .zero, size: CGSize(width: 1, height: 1)),
                     in: fullImageFrame
                 ),
@@ -784,12 +766,39 @@ final class TabOverviewPresentation {
         snapshot.setPreviewStyle(cornerRadius: cornerRadius)
     }
     
+    private func configureBorrowedContent(
+        _ borrowedContentFrame: TabOverviewBorrowedContentFrame,
+        fullImageFrame: CGRect,
+        clipFrame: CGRect,
+        imageFrame: CGRect,
+        cornerRadius: CGFloat
+    ) {
+        let contentFrame = borrowedContentFrame.contentFrame
+        let contentCenter = CGPoint(x: contentFrame.midX, y: contentFrame.midY)
+        let scale = imageFrame.width / fullImageFrame.width
+        let transform = CGAffineTransform(
+            a: scale,
+            b: 0,
+            c: 0,
+            d: scale,
+            tx: imageFrame.minX - contentCenter.x - (scale * (fullImageFrame.minX - contentCenter.x)),
+            ty: imageFrame.minY - contentCenter.y - (scale * (fullImageFrame.minY - contentCenter.y))
+        )
+        let localClipFrame = CGRect(
+            x: ((clipFrame.minX - transform.tx - contentCenter.x) / scale) + contentCenter.x - contentFrame.minX,
+            y: ((clipFrame.minY - transform.ty - contentCenter.y) / scale) + contentCenter.y - contentFrame.minY,
+            width: clipFrame.width / scale,
+            height: clipFrame.height / scale
+        )
+        context.contentView.setTransitionTransform(transform)
+        borrowedContentFrame.update(transform: transform, clipFrame: localClipFrame, cornerRadius: cornerRadius, scale: scale)
+    }
+    
     private func aspectFillFrame(
-        for image: UIImage,
+        for imageSize: CGSize,
         cropRect: CGRect,
         in containerFrame: CGRect
     ) -> CGRect {
-        let imageSize = image.size
         guard imageSize.width > 0,
               imageSize.height > 0,
               cropRect.width > 0,
@@ -859,6 +868,14 @@ final class TabOverviewPresentation {
         state = .presented
     }
     
+    func finishPresentationTransition() {
+        guard let activePresentationTransition else {
+            return
+        }
+        
+        completePresentationTransition(activePresentationTransition)
+    }
+    
     func finishPresentationForScrolling(in collectionView: UICollectionView) {
         guard let transition = activePresentationTransition,
               transition.selectedCollectionView === collectionView else {
@@ -884,13 +901,14 @@ final class TabOverviewPresentation {
     private func finishPresentationTransition(_ transition: ActivePresentationTransition) {
         transition.cardSnapshotView?.layer.removeAllAnimations()
         transition.closeButtonSnapshotView?.layer.removeAllAnimations()
-        transition.pageSnapshotView?.layer.removeAllAnimations()
+        context.contentView.layer.removeAllAnimations()
         transition.chromeSnapshotView?.layer.removeAllAnimations()
         transition.selectedCollectionView?.layer.removeAllAnimations()
         transition.chromeSnapshotView?.removeFromSuperview()
         transition.cardSnapshotView?.removeFromSuperview()
         transition.closeButtonSnapshotView?.removeFromSuperview()
-        transition.pageSnapshotView?.removeFromSuperview()
+        transition.borrowedContentFrame?.detach(from: context.contentView)
+        context.contentView.setTransitionTransform(.identity)
         transition.selectedTabCard?.setTransitionState(.visible)
         transition.selectedCollectionView?.transform = transition.originalCollectionTransform
     }
@@ -1017,13 +1035,76 @@ private final class TabOverviewPageSnapshotView: UIView {
     }
 }
 
+private final class TabOverviewBorrowedContentFrame {
+    private enum UX {
+        static let borderWidth: CGFloat = 0.5
+        static let shadowOpacity: Float = 0.12
+        static let shadowRadius: CGFloat = 8
+        static let shadowOffset = CGSize(width: 0, height: 3)
+    }
+    
+    let contentFrame: CGRect
+    let shadowHostView = UIView()
+    let borderHostView = UIView()
+    private let maskView = UIView()
+    private let shadowView = UIView()
+    private let borderView = UIView()
+    
+    init(contentFrame: CGRect) {
+        self.contentFrame = contentFrame
+        for hostView in [shadowHostView, borderHostView] {
+            hostView.frame = contentFrame
+            hostView.isUserInteractionEnabled = false
+        }
+        maskView.backgroundColor = .black
+        shadowView.backgroundColor = .systemBackground
+        shadowView.layer.shadowColor = UIColor.black.cgColor
+        borderView.layer.borderColor = UIColor.separator.withAlphaComponent(0.2).cgColor
+        for view in [maskView, shadowView, borderView] {
+            view.layer.cornerCurve = .continuous
+        }
+        shadowHostView.addSubview(shadowView)
+        borderHostView.addSubview(borderView)
+    }
+    
+    func attach(to contentView: UIView) {
+        contentView.superview?.insertSubview(shadowHostView, belowSubview: contentView)
+        contentView.superview?.insertSubview(borderHostView, aboveSubview: contentView)
+        contentView.mask = maskView
+        contentView.isUserInteractionEnabled = false
+    }
+    
+    func detach(from contentView: UIView) {
+        shadowHostView.removeFromSuperview()
+        borderHostView.removeFromSuperview()
+        contentView.isUserInteractionEnabled = true
+        if contentView.mask === maskView {
+            contentView.mask = nil
+        }
+    }
+    
+    func update(transform: CGAffineTransform, clipFrame: CGRect, cornerRadius: CGFloat, scale: CGFloat) {
+        let displaysCardStyle = cornerRadius > 0
+        shadowHostView.transform = transform
+        borderHostView.transform = transform
+        for view in [maskView, shadowView, borderView] {
+            view.frame = clipFrame
+            view.layer.cornerRadius = cornerRadius / scale
+        }
+        shadowView.layer.shadowOpacity = displaysCardStyle ? UX.shadowOpacity : 0
+        shadowView.layer.shadowRadius = UX.shadowRadius / scale
+        shadowView.layer.shadowOffset = CGSize(width: UX.shadowOffset.width / scale, height: UX.shadowOffset.height / scale)
+        borderView.layer.borderWidth = displaysCardStyle ? UX.borderWidth / scale : 0
+    }
+}
+
 private final class ActivePresentationTransition {
     weak var selectedTabCard: TabOverviewCard?
     weak var selectedCollectionView: UICollectionView?
     weak var cardSnapshotView: UIView?
     weak var closeButtonSnapshotView: UIView?
-    weak var pageSnapshotView: UIView?
     weak var chromeSnapshotView: UIView?
+    var borrowedContentFrame: TabOverviewBorrowedContentFrame?
     let originalCollectionTransform: CGAffineTransform
     
     init(

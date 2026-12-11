@@ -233,13 +233,12 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
     }
     
     func createTabForSwipe() -> Tab {
-        captureThumbnail(for: tabManager.selectedTab)
         let tab = tabManager.createTab(selecting: false)
         
         if Prefs.NewTabSettings.newTabDisplayOption == .customURL {
             applyNewTabDisplayOption(to: tab)
         } else {
-            captureThumbnail(for: tab)
+            tabManager.thumbnails.captureThumbnail(of: tab)
         }
         
         return tab
@@ -254,16 +253,26 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
     }
     
     func addressBarTransitionWillBegin(prepareForGesture: Bool) {
+        if let tab = tabManager.selectedTab {
+            tabManager.thumbnails.captureBeforeHiding(tab)
+        }
         toolbarController.lock(for: .addressBarTransition)
         guard prepareForGesture else {
             return
         }
         
         browserChrome.dismissActionBar(animated: false)
-        captureThumbnail(for: tabManager.selectedTab)
     }
     
     func addressBarTransitionDidEnd() {
         toolbarController.unlock(for: .addressBarTransition)
+    }
+    
+    func storedContentPreview(from tab: Tab) -> UIImage? {
+        guard homepageOverlayCoordinator.isHomepageTab(tab) else {
+            return nil
+        }
+        
+        return tab.thumbnail
     }
 }

@@ -114,16 +114,45 @@ final class HomepageOverlayCoordinator {
     
     // MARK: - Thumbnails
     
-    func makeThumbnail(for tab: Tab) -> UIImage? {
-        guard let delegate,
-              let geometry = contentView.thumbnailCaptureGeometry else {
-            return nil
+    func makeThumbnail(for tab: Tab, completion: @escaping (UIImage?) -> Void) {
+        guard let delegate else {
+            completion(nil)
+            return
         }
         
-        homepageViewController.setPrivateBrowsing(tab.isPrivate)
-        homepageViewController.setContentMode(embeddedContentMode(layout: delegate.homepageLayout))
-        homepageViewController.setShowsBackground(true)
-        return homepageViewController.makeThumbnail(size: geometry.size, visibleRect: geometry.visibleRect)
+        let isShowingHomepageTab = overlayCoordinator.isPresented(.homepage, on: .embedded)
+        && tabManager.selectedTab.map(isHomepageTab) == true
+        let isConfiguredForTab = homepageViewController.isPrivateBrowsing == tab.isPrivate
+        && homepageViewController.contentMode == embeddedContentMode(layout: delegate.homepageLayout)
+        guard isShowingHomepageTab,
+              isConfiguredForTab,
+              let geometry = contentView.thumbnailGeometry(in: contentView) else {
+            completion(nil)
+            return
+        }
+        
+        let homepageView: UIView = homepageViewController.view
+        guard let homepageImage = homepageView.renderedImage() else {
+            completion(nil)
+            return
+        }
+        
+        let homepageFrame = homepageView.convert(homepageView.bounds, to: contentView)
+            .offsetBy(dx: -geometry.fullFrame.minX, dy: -geometry.fullFrame.minY)
+        let backgroundColor = UIColor.systemBackground.resolvedColor(with: contentView.traitCollection)
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.scale *= TabThumbnailController.thumbnailScale
+        format.opaque = true
+        TabThumbnailController.renderingQueue.async {
+            let image = UIGraphicsImageRenderer(size: geometry.fullFrame.size, format: format).image { context in
+                backgroundColor.setFill()
+                context.fill(CGRect(origin: .zero, size: geometry.fullFrame.size))
+                homepageImage.draw(in: homepageFrame)
+            }
+            DispatchQueue.main.async {
+                completion(image)
+            }
+        }
     }
     
     // MARK: - Presentation

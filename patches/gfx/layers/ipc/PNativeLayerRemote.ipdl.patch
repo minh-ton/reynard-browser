@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/ipc/PNativeLayerRemote.ipdl b/gfx/layers/ipc/PNativeLayerRemote.ipdl
-index 3fab56e941d8..f160fed058fe 100644
+index 3fab56e941d8..2854f380602e 100644
 --- a/gfx/layers/ipc/PNativeLayerRemote.ipdl
 +++ b/gfx/layers/ipc/PNativeLayerRemote.ipdl
 @@ -3,6 +3,7 @@
@@ -58,7 +58,7 @@ index 3fab56e941d8..f160fed058fe 100644
 +
 +child:
 +  async SetHostedWindowIsFullscreen(bool fullscreen);
-+  async Snapshot(IntSize size) returns (IOSurfacePort? surface);
++  async Snapshot(IntSize size, float scale) returns (IOSurfacePort? surface);
 +  // Sends the frames of a video to the parent for the iOS native video
 +  // player, also while the page doesn't show the video. handle finds the
 +  // video's frames among those the content process pid sends to the

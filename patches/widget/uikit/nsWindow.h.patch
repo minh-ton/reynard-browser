@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/nsWindow.h b/widget/uikit/nsWindow.h
-index 027dbf683744..48424cd8334b 100644
+index 027dbf683744..2297833e9160 100644
 --- a/widget/uikit/nsWindow.h
 +++ b/widget/uikit/nsWindow.h
 @@ -6,25 +6,46 @@
@@ -98,7 +98,7 @@ index 027dbf683744..48424cd8334b 100644
  
    nsresult SetTitle(const nsAString& aTitle) override { return NS_OK; }
  
-@@ -92,23 +138,51 @@ class nsWindow final : public nsIWidget {
+@@ -92,23 +138,52 @@ class nsWindow final : public nsIWidget {
    void SetInputContext(const InputContext& aContext,
                         const InputContextAction& aAction) override;
    InputContext GetInputContext() override;
@@ -147,7 +147,8 @@ index 027dbf683744..48424cd8334b 100644
 +      base::ProcessId aPid, uint64_t aHandle,
 +      std::function<void(CFTypeRefPtr<IOSurfaceRef>)>&& aCallback);
 +  void StopVideoFrames();
-+  CFTypeRefPtr<IOSurfaceRef> Snapshot();
++  void Snapshot(float aScale,
++                std::function<void(CFTypeRefPtr<IOSurfaceRef>)>&& aCallback);
 +
 +  void GetCompositorWidgetInitData(
 +      mozilla::widget::CompositorWidgetInitData* aInitData) override;
@@ -158,7 +159,7 @@ index 027dbf683744..48424cd8334b 100644
    void HandleMainThreadCATransaction();
  
    // Called when the main thread enters a phase during which visual changes
-@@ -128,15 +202,28 @@ class nsWindow final : public nsIWidget {
+@@ -128,15 +203,28 @@ class nsWindow final : public nsIWidget {
    // and we can start modifying CALayers from the compositor thread again.
    void UnsuspendAsyncCATransactions();
  
@@ -190,7 +191,7 @@ index 027dbf683744..48424cd8334b 100644
  
   protected:
    virtual ~nsWindow();
-@@ -146,6 +233,10 @@ class nsWindow final : public nsIWidget {
+@@ -146,6 +234,10 @@ class nsWindow final : public nsIWidget {
    nsresult GetCurrentOffset(uint32_t& aOffset, uint32_t& aLength);
    nsresult DeleteRange(int aOffset, int aLen);
  
@@ -201,7 +202,7 @@ index 027dbf683744..48424cd8334b 100644
    void TearDownView();
  
    ChildView* mNativeView;
-@@ -155,13 +246,32 @@ class nsWindow final : public nsIWidget {
+@@ -155,13 +247,32 @@ class nsWindow final : public nsIWidget {
    nsWindow* mParent;
  
    mozilla::widget::InputContext mInputContext;

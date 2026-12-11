@@ -43,18 +43,6 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
             return
         }
         
-        if mode == tabManager.selectedTabMode,
-           tab !== tabManager.selectedTab {
-            if tabOverview.isPresented || tabOverview.isTransitionRunning {
-                tabManager.selectTab(tab)
-                return
-            }
-            
-            captureThumbnail(for: tabManager.selectedTab)
-            tabManager.selectTab(tab)
-            return
-        }
-        
         tabManager.selectTab(tab)
     }
     
@@ -91,8 +79,12 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
     
     // MARK: - TabOverviewDataSource
     
-    func captureThumbnail(forTabAt index: Int, mode: TabMode) -> UIImage? {
-        return captureThumbnail(for: tabManager.tabs(for: mode)[safe: index])
+    func captureThumbnail(forTabAt index: Int, mode: TabMode) {
+        guard let tab = tabManager.tabs(for: mode)[safe: index] else {
+            return
+        }
+        
+        tabManager.thumbnails.captureThumbnail(of: tab)
     }
     
     // MARK: - TabOverviewDelegate
@@ -190,7 +182,6 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
     }
     
     func createNewTabAnimated(mode: TabMode) {
-        captureThumbnail(for: tabManager.selectedTab)
         toolbarController.reset()
         dismissAddressBarEditingAndOverlays()
         let target: TabInsertionTarget = tabManager.selectedTabMode == mode ? .afterSelected : .end
@@ -215,7 +206,7 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
         switch Prefs.NewTabSettings.newTabDisplayOption {
         case .homepage, .blankPage:
             DispatchQueue.main.async { [weak self] in
-                completion?(self?.captureThumbnail(for: tab))
+                self?.tabManager.thumbnails.captureThumbnail(of: tab, completion: completion)
             }
         case .customURL:
             if URLUtils.normalizedNewTabURL(from: Prefs.NewTabSettings.customNewTabURL) != nil {
@@ -334,6 +325,7 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
     }
     
     func createTabFromOverview(mode: TabMode) {
+        tabOverview.finishPresentationTransition()
         tabOverview.holdTabChanges()
         let tab = tabManager.createTab(
             selecting: true,

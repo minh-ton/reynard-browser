@@ -207,6 +207,10 @@ final class ToolbarController {
         lockReasons.remove(reason)
     }
     
+    func isLocked(for reason: LockReason) -> Bool {
+        return lockReasons.contains(reason)
+    }
+    
     // MARK: - Scroll Handling
     
     private func handleScroll(delta: CGFloat, position: CGFloat) {

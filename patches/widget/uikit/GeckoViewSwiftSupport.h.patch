@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/GeckoViewSwiftSupport.h b/widget/uikit/GeckoViewSwiftSupport.h
-index d91f21ba1ab2..5b2259c064eb 100644
+index d91f21ba1ab2..ca26e8be578e 100644
 --- a/widget/uikit/GeckoViewSwiftSupport.h
 +++ b/widget/uikit/GeckoViewSwiftSupport.h
 @@ -23,11 +23,111 @@
@@ -114,7 +114,7 @@ index d91f21ba1ab2..5b2259c064eb 100644
  @end
  
  @protocol GeckoProcessExtension <NSObject>
-@@ -35,38 +135,95 @@
+@@ -35,38 +135,96 @@
  @end
  
  @protocol EventCallback <NSObject>
@@ -150,7 +150,8 @@ index d91f21ba1ab2..5b2259c064eb 100644
 -- (UIView*)view;
 +// Window
 +- (nullable UIView*)view;
-+- (nullable UIImage*)snapshot;
++- (void)snapshotWithScale:(CGFloat)scale
++               completion:(void (^)(UIImage* _Nullable))completion;
  - (void)close;
 +
 +// Interaction
