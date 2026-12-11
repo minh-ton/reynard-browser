@@ -1,0 +1,24 @@
+diff --git a/dom/webauthn/WebAuthnService.cpp b/dom/webauthn/WebAuthnService.cpp
+index 814ca20ac1ba..56352a27df3a 100644
+--- a/dom/webauthn/WebAuthnService.cpp
++++ b/dom/webauthn/WebAuthnService.cpp
+@@ -255,6 +255,9 @@ WebAuthnService::GetAssertion(uint64_t aTransactionId,
+         .signArgs = aArgs,
+         .signPromise = aPromise,
+     });
++#ifdef MOZ_WIDGET_UIKIT
++    NotifyIOSConditionalGetPending(aTransactionId, aBrowsingContextId);
++#endif
+ 
+     // Defer the observer notification to the next event-loop turn so it fires
+     // after this call has fully returned to the caller.
+@@ -482,6 +485,9 @@ WebAuthnService::Cancel(uint64_t aTransactionId) {
+   if (Maybe<ConditionalGet> found = TakeConditionalByTid(aTransactionId);
+       found.isSome()) {
+     found.ref().signPromise->Reject(NS_ERROR_DOM_NOT_ALLOWED_ERR);
++#ifdef MOZ_WIDGET_UIKIT
++    NotifyIOSConditionalGetCancelled(found.ref().browsingContextId);
++#endif
+     return NS_OK;
+   }
+ 

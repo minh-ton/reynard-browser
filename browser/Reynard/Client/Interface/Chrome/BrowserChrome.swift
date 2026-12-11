@@ -82,6 +82,8 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     var onClearFindInPage: (() -> Void)?
     var onFindInPageVisibilityChanged: ((Bool) -> Void)?
     var onKeyboardDismissal: (() -> Void)?
+    var onPasskeySignIn: (() -> Void)?
+    var onPasskeyDismissal: (() -> Void)?
     var onToolbarExpansionRequested: (() -> Void)?
     
     let addressBar: AddressBar = {
@@ -293,6 +295,14 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     
     var isShowingKeyboardDismissal: Bool {
         return actionBar.isShowingKeyboardDismissal
+    }
+    
+    var isShowingPasskey: Bool {
+        return actionBar.isShowingPasskey
+    }
+    
+    var isShowingActionBar: Bool {
+        return !actionBar.isHidden
     }
     
     func showActionBar(_ item: ActionBar.Item, animated: Bool) {
@@ -627,6 +637,8 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         actionBar.onClearFindInPage = { [weak self] in self?.onClearFindInPage?() }
         actionBar.onClose = { [weak self] in self?.dismissActionBar(animated: true) }
         actionBar.onKeyboardDismissal = { [weak self] in self?.onKeyboardDismissal?() }
+        actionBar.onPasskeySignIn = { [weak self] in self?.onPasskeySignIn?() }
+        actionBar.onPasskeyDismissal = { [weak self] in self?.onPasskeyDismissal?() }
     }
     
     @objc private func expandToolbar() {

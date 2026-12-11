@@ -93,6 +93,7 @@ extension BrowserViewController: TabManagerDelegate {
             applyFullscreenState(false, for: fullscreenSession)
         }
         
+        updatePasskeyActionBar()
         requestHomepageAddressBarFocus()
     }
     

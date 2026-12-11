@@ -107,10 +107,18 @@
         return;
     }
 
-    const publicKey = publicKeyOptions();
-    const credential = request.type === "create" ? navigator.credentials.create({ publicKey }) : navigator.credentials.get({ publicKey });
-    credential.then(
-        result => finish("Your passkey is ready.", "response", JSON.stringify(credentialJSON(result))),
-        error => finish("The passkey request did not finish.", "error", error.name)
-    );
+    function requestCredential() {
+        const publicKey = publicKeyOptions();
+        const credential = request.type === "create" ? navigator.credentials.create({ publicKey }) : navigator.credentials.get({ publicKey });
+        credential.then(
+            result => finish("Your passkey is ready.", "response", JSON.stringify(credentialJSON(result))),
+            error => finish(error.name + ": " + error.message, "error", error.name)
+        );
+    }
+
+    if (document.hasFocus()) {
+        requestCredential();
+    } else {
+        window.addEventListener("focus", requestCredential, { once: true });
+    }
 })();

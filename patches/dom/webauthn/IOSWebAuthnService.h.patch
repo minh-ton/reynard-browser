@@ -1,9 +1,9 @@
 diff --git a/dom/webauthn/IOSWebAuthnService.h b/dom/webauthn/IOSWebAuthnService.h
 new file mode 100644
-index 000000000000..578f4e368ce0
+index 000000000000..7beb3bb0d18d
 --- /dev/null
 +++ b/dom/webauthn/IOSWebAuthnService.h
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,23 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -19,6 +19,10 @@ index 000000000000..578f4e368ce0
 +namespace mozilla::dom {
 +
 +already_AddRefed<nsIWebAuthnService> NewIOSWebAuthnService();
++
++void NotifyIOSConditionalGetPending(uint64_t aTransactionId,
++                                    uint64_t aBrowsingContextId);
++void NotifyIOSConditionalGetCancelled(uint64_t aBrowsingContextId);
 +
 +}  // namespace mozilla::dom
 +

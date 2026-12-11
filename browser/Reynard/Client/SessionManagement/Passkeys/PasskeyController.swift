@@ -8,13 +8,20 @@
 import GeckoView
 import UIKit
 
+protocol PasskeyControllerDelegate: AnyObject {
+    func passkeyController(_ controller: PasskeyController, didChangeConditionalRequestOf session: GeckoSession)
+}
+
 final class PasskeyController: WebAuthnDelegate {
     private struct PendingRequest {
         let id: String
         let continuation: CheckedContinuation<[String: Any], Error>
     }
     
+    weak var delegate: PasskeyControllerDelegate?
+    
     private var pendingRequest: PendingRequest?
+    private var conditionalRequests: [ObjectIdentifier: CheckedContinuation<Void, Error>] = [:]
     
     // MARK: - WebAuthn Requests
     
@@ -40,6 +47,43 @@ final class PasskeyController: WebAuthnDelegate {
     @MainActor
     func onCancel(session: GeckoSession) {
         finishPendingRequest(with: .failure(WebAuthnError(name: "AbortError")))
+    }
+    
+    // MARK: - Conditional Requests
+    
+    @MainActor
+    func onConditionalRequest(session: GeckoSession) async throws {
+        finishConditionalRequest(of: session, with: .failure(WebAuthnError(name: "AbortError")))
+        try await withCheckedThrowingContinuation { continuation in
+            conditionalRequests[ObjectIdentifier(session)] = continuation
+            delegate?.passkeyController(self, didChangeConditionalRequestOf: session)
+        }
+    }
+    
+    @MainActor
+    func onConditionalCancel(session: GeckoSession) {
+        finishConditionalRequest(of: session, with: .failure(WebAuthnError(name: "AbortError")))
+    }
+    
+    func hasConditionalRequest(of session: GeckoSession) -> Bool {
+        return conditionalRequests[ObjectIdentifier(session)] != nil
+    }
+    
+    func resumeConditionalRequest(of session: GeckoSession) {
+        finishConditionalRequest(of: session, with: .success(()))
+    }
+    
+    func dismissConditionalRequest(of session: GeckoSession) {
+        finishConditionalRequest(of: session, with: .failure(WebAuthnError(name: "AbortError")))
+    }
+    
+    private func finishConditionalRequest(of session: GeckoSession, with result: Result<Void, Error>) {
+        guard let continuation = conditionalRequests.removeValue(forKey: ObjectIdentifier(session)) else {
+            return
+        }
+        
+        continuation.resume(with: result)
+        delegate?.passkeyController(self, didChangeConditionalRequestOf: session)
     }
     
     // MARK: - Safari Round Trip

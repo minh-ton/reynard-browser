@@ -37,6 +37,12 @@ public protocol WebAuthnDelegate: AnyObject {
     
     @MainActor
     func onCancel(session: GeckoSession)
+    
+    @MainActor
+    func onConditionalRequest(session: GeckoSession) async throws
+    
+    @MainActor
+    func onConditionalCancel(session: GeckoSession)
 }
 
 // MARK: - WebAuthn Events
@@ -45,6 +51,8 @@ private enum WebAuthnEvents: String, CaseIterable {
     case makeCredential = "GeckoView:WebAuthn:MakeCredential"
     case getAssertion = "GeckoView:WebAuthn:GetAssertion"
     case cancel = "GeckoView:WebAuthn:Cancel"
+    case conditionalGet = "GeckoView:WebAuthn:ConditionalGet"
+    case conditionalGetCancel = "GeckoView:WebAuthn:ConditionalGetCancel"
 }
 
 // MARK: - WebAuthn Handler
@@ -64,6 +72,18 @@ func newWebAuthnHandler(_ session: GeckoSession) -> GeckoSessionHandler {
         switch event {
         case .cancel:
             delegate?.onCancel(session: session)
+            return nil
+        
+        case .conditionalGet:
+            guard let delegate else {
+                throw GeckoHandlerError("NotAllowedError")
+            }
+            
+            try await delegate.onConditionalRequest(session: session)
+            return [String: Any]()
+        
+        case .conditionalGetCancel:
+            delegate?.onConditionalCancel(session: session)
             return nil
         
         case .makeCredential:

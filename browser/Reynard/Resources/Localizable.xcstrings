@@ -9698,6 +9698,9 @@
         }
       }
     },
+    "Close" : {
+      "comment" : "Dismiss passkey sign-in button"
+    },
     "Close %d Tabs" : {
       "comment" : "Tab count",
       "localizations" : {
@@ -32516,6 +32519,9 @@
           }
         }
       }
+    },
+    "Sign In with a Passkey" : {
+      "comment" : "Passkey sign-in button"
     },
     "Since this is your first time enabling JIT, Reynard needs to download and mount the Developer Disk Image. This is required for JIT to work properly." : {
       "localizations" : {

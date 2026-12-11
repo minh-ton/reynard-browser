@@ -1,9 +1,9 @@
 diff --git a/dom/webauthn/IOSWebAuthnService.mm b/dom/webauthn/IOSWebAuthnService.mm
 new file mode 100644
-index 000000000000..50a14007d3d9
+index 000000000000..5b073f66cea6
 --- /dev/null
 +++ b/dom/webauthn/IOSWebAuthnService.mm
-@@ -0,0 +1,474 @@
+@@ -0,0 +1,518 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -27,6 +27,7 @@ index 000000000000..50a14007d3d9
 +#include "nsIURI.h"
 +#include "nsIWebAuthnArgs.h"
 +#include "nsIWebAuthnPromise.h"
++#include "nsServiceManagerUtils.h"
 +
 +using namespace mozilla;
 +using namespace mozilla::dom;
@@ -475,6 +476,49 @@ index 000000000000..50a14007d3d9
 +already_AddRefed<nsIWebAuthnService> NewIOSWebAuthnService() {
 +  nsCOMPtr<nsIWebAuthnService> service = new IOSWebAuthnService();
 +  return service.forget();
++}
++
++static RefPtr<widget::EventDispatcher> DispatcherForBrowsingContextId(
++    uint64_t aBrowsingContextId) {
++  RefPtr<CanonicalBrowsingContext> context =
++      CanonicalBrowsingContext::Get(aBrowsingContextId);
++  if (!context) {
++    return nullptr;
++  }
++  return DispatcherForBrowsingContext(context);
++}
++
++void NotifyIOSConditionalGetPending(uint64_t aTransactionId,
++                                    uint64_t aBrowsingContextId) {
++  MOZ_ASSERT(NS_IsMainThread());
++  RefPtr<widget::EventDispatcher> dispatcher =
++      DispatcherForBrowsingContextId(aBrowsingContextId);
++  if (!dispatcher) {
++    return;
++  }
++
++  IOSWebAuthnCallback* callback = [[[IOSWebAuthnCallback alloc]
++      initWithResolve:[aTransactionId](NSDictionary* aResponse) {
++        nsCOMPtr<nsIWebAuthnService> service =
++            do_GetService("@mozilla.org/webauthn/service;1");
++        if (service) {
++          (void)service->ResumeConditionalGet(aTransactionId);
++        }
++      }
++      reject:[](nsresult aError) {}] autorelease];
++  dispatcher->DispatchToEmbedder(u"GeckoView:WebAuthn:ConditionalGet"_ns,
++                                 nullptr, callback);
++}
++
++void NotifyIOSConditionalGetCancelled(uint64_t aBrowsingContextId) {
++  MOZ_ASSERT(NS_IsMainThread());
++  RefPtr<widget::EventDispatcher> dispatcher =
++      DispatcherForBrowsingContextId(aBrowsingContextId);
++  if (!dispatcher) {
++    return;
++  }
++
++  dispatcher->DispatchToEmbedder(u"GeckoView:WebAuthn:ConditionalGetCancel"_ns);
 +}
 +
 +}  // namespace mozilla::dom

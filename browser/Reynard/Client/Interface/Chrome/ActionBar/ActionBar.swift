@@ -38,9 +38,15 @@ final class ActionBar: UIView {
         case findInPage(query: String? = nil)
         case pageZoom
         case keyboardDismissal
+        case passkey
         
         var style: ActionBarStyle {
-            return self == .keyboardDismissal ? .compact : .standard
+            switch self {
+            case .keyboardDismissal, .passkey:
+                return .compact
+            case .findInPage, .pageZoom:
+                return .standard
+            }
         }
     }
     
@@ -69,6 +75,16 @@ final class ActionBar: UIView {
         set { pageZoomActionBar.onReset = newValue }
     }
     
+    var onPasskeySignIn: (() -> Void)? {
+        get { return passkeyActionBar.onSignIn }
+        set { passkeyActionBar.onSignIn = newValue }
+    }
+    
+    var onPasskeyDismissal: (() -> Void)? {
+        get { return passkeyActionBar.onDismiss }
+        set { passkeyActionBar.onDismiss = newValue }
+    }
+    
     var onClose: (() -> Void)?
     var onKeyboardDismissal: (() -> Void)?
     
@@ -86,6 +102,10 @@ final class ActionBar: UIView {
         return item == .keyboardDismissal && !isHidden && alpha > 0
     }
     
+    var isShowingPasskey: Bool {
+        return item == .passkey && !isHidden
+    }
+    
     var isKeyboardDocked = false {
         didSet {
             if #available(iOS 26.0, *) { updateHeight() }
@@ -95,6 +115,7 @@ final class ActionBar: UIView {
     private let findInPageActionBar = FindInPageActionBar()
     private let pageZoomActionBar = PageZoomActionBar()
     private let keyboardDismissalActionBar = KeyboardDismissalActionBar()
+    private let passkeyActionBar = PasskeyActionBar()
     private var hasPreparedFindInPageDismissal = false
     private var hasDismissedModernContent = false
     private var heightConstraint: NSLayoutConstraint!
@@ -217,8 +238,9 @@ final class ActionBar: UIView {
         isHidden = item == nil
         pageZoomActionBar.isHidden = item != .pageZoom
         keyboardDismissalActionBar.isHidden = item != .keyboardDismissal
+        passkeyActionBar.isHidden = item != .passkey
         if #unavailable(iOS 26.0) {
-            closeShadowView.isHidden = item == .keyboardDismissal
+            closeShadowView.isHidden = item == .keyboardDismissal || item == .passkey
         }
     }
     
@@ -295,6 +317,7 @@ final class ActionBar: UIView {
         addSubview(findInPageActionBar)
         addSubview(pageZoomActionBar)
         addSubview(keyboardDismissalActionBar)
+        addSubview(passkeyActionBar)
         addSubview(closeShadowView)
         closeShadowView.addSubview(closeBackground)
         closeShadowView.addSubview(closeButton)
@@ -330,6 +353,11 @@ final class ActionBar: UIView {
             keyboardDismissalActionBar.leadingAnchor.constraint(equalTo: leadingAnchor),
             keyboardDismissalActionBar.trailingAnchor.constraint(equalTo: trailingAnchor),
             keyboardDismissalActionBar.bottomAnchor.constraint(equalTo: bottomAnchor),
+            
+            passkeyActionBar.topAnchor.constraint(equalTo: topAnchor),
+            passkeyActionBar.leadingAnchor.constraint(equalTo: leadingAnchor),
+            passkeyActionBar.trailingAnchor.constraint(equalTo: trailingAnchor),
+            passkeyActionBar.bottomAnchor.constraint(equalTo: bottomAnchor),
             
             closeShadowView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -UX.horizontalInset),
             closeShadowView.centerYAnchor.constraint(equalTo: centerYAnchor),

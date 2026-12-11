@@ -352,6 +352,7 @@ final class BrowserViewController: UIViewController {
     
     private func configureBrowserInterface() {
         contentView.keyCommandDelegate = self
+        sessionManager.passkeyController.delegate = self
         contentView.onAppearanceChanged = { [weak self] in
             self?.setNeedsStatusBarAppearanceUpdate()
         }
@@ -619,6 +620,21 @@ final class BrowserViewController: UIViewController {
         
         browserChrome.onKeyboardDismissal = { [weak self] in
             self?.tabManager.selectedTab?.session.dismissSoftwareKeyboard()
+        }
+        
+        browserChrome.onPasskeySignIn = { [weak self] in
+            guard let session = self?.tabManager.selectedTab?.session else {
+                return
+            }
+            
+            self?.sessionManager.passkeyController.resumeConditionalRequest(of: session)
+        }
+        browserChrome.onPasskeyDismissal = { [weak self] in
+            guard let session = self?.tabManager.selectedTab?.session else {
+                return
+            }
+            
+            self?.sessionManager.passkeyController.dismissConditionalRequest(of: session)
         }
     }
     
@@ -1092,6 +1108,8 @@ final class BrowserViewController: UIViewController {
         if browserChrome.isShowingKeyboardDismissal {
             browserChrome.dismissActionBar(animated: false)
         }
+        
+        updatePasskeyActionBar()
         
         let animation = keyboardAnimation(from: notification)
         contentView.resetFocusedInputRelocation(
