@@ -1,0 +1,300 @@
+//
+//  TabOverviewItemView.swift
+//  Reynard
+//
+//  Created by Minh Ton on 12/12/26.
+//
+
+import UIKit
+
+final class TabOverviewItemView: UIView {
+    private enum UX {
+        static let titlePadding = UIEdgeInsets(top: 4, left: 0, bottom: 10, right: 0)
+        static let shadowRadius: CGFloat = 8
+        static let shadowOffset = CGSize(width: 0, height: 1)
+        static let cornerButtonInset: CGFloat = 15
+        static let closeButtonSideLength: CGFloat = 22
+        static let closeButtonMinimumTouchLength: CGFloat = 60
+        static let closeButtonSymbolPointSize: CGFloat = 12
+        static let closeButtonBackgroundAlpha: CGFloat = 0.85
+        static let controlsFadeStart: CGFloat = 0.8
+        static let titleItemSpacing: CGFloat = 4
+        static let faviconSideLength: CGFloat = 16
+        static let faviconCornerRadius: CGFloat = 3
+    }
+    
+    private static let titleFont: UIFont = {
+        let descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .caption1)
+        return UIFont(descriptor: descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(.traitBold)) ?? descriptor, size: 0)
+    }()
+    
+    static let titleHeight: CGFloat = {
+        let label = UILabel()
+        label.font = titleFont
+        label.text = "M"
+        return label.sizeThatFits(.zero).height
+    }()
+    
+    private static let fallbackFaviconImage = UIImage(named: "reynard.globe")
+    private static let homepageFaviconImage = UIImage(named: "reynard.app.grid.2x2")
+    
+    let closeButton = TabOverviewCardCloseTabButton(type: .custom)
+    
+    var transitionProgress: CGFloat = 0 {
+        didSet {
+            if transitionProgress != oldValue {
+                setNeedsLayout()
+            }
+        }
+    }
+    
+    var usesRowLayout = false {
+        didSet {
+            setNeedsLayout()
+        }
+    }
+    
+    var topBackdropHeight: CGFloat = 0 {
+        didSet {
+            setNeedsLayout()
+        }
+    }
+    
+    var windowSize: CGSize = .zero {
+        didSet {
+            setNeedsLayout()
+        }
+    }
+    
+    var showsCloseButton = true {
+        didSet {
+            setNeedsLayout()
+        }
+    }
+    
+    var cornerRadius: CGFloat = 0 {
+        didSet {
+            guard cornerRadius != oldValue else {
+                return
+            }
+            
+            snapshotClipperView.layer.cornerRadius = cornerRadius
+            shadowView.layer.cornerRadius = cornerRadius
+        }
+    }
+    
+    var shadowOpacity: CGFloat {
+        get {
+            return CGFloat(shadowView.layer.shadowOpacity)
+        }
+        set {
+            shadowView.layer.shadowOpacity = Float(newValue)
+        }
+    }
+    
+    var previewView: UIView {
+        return snapshotClipperView
+    }
+    
+    let snapshotView = UIImageView()
+    let dimmingView = UIView()
+    private(set) var borrowedContentView: UIView?
+    private let shadowView = UIView()
+    private let snapshotClipperView = UIView()
+    private let snapshotImageContentView = UIImageView()
+    private let placeholderView = UIImageView(image: TabOverviewItemView.fallbackFaviconImage)
+    private let titleView = UIStackView()
+    private let faviconImageView = UIImageView()
+    private let titleLabel = UILabel()
+    
+    // MARK: - Lifecycle
+    
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        configureHierarchy()
+        configureAppearance()
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let progress = usesRowLayout ? 0 : min(max(transitionProgress, 0), 1)
+        let titlePadding = UX.titlePadding
+        
+        let availableTitleWidth = bounds.width - titlePadding.left - titlePadding.right
+        let titleWidth = min(titleView.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width, availableTitleWidth)
+        titleView.frame = CGRect(
+            x: titlePadding.left + (availableTitleWidth - titleWidth) / 2,
+            y: bounds.maxY - Self.titleHeight + titlePadding.top - titlePadding.bottom,
+            width: titleWidth,
+            height: Self.titleHeight
+        )
+        titleView.alpha = pow(progress, 3)
+        
+        let windowScale = windowSize.width > 0 ? bounds.width / windowSize.width : 1
+        let topInset = roundToPixels((1 - progress) * windowScale * topBackdropHeight)
+        let titleSpace = progress * (Self.titleHeight + titlePadding.top + titlePadding.bottom)
+        let aspectHeight = windowSize.height > 0 ? bounds.width / (windowSize.width / windowSize.height) : bounds.height
+        let contentHeight = roundToPixels(min(bounds.maxY - titleSpace, aspectHeight))
+        
+        let clipperFrame = CGRect(x: 0, y: -topInset, width: bounds.width, height: topInset + contentHeight)
+        snapshotClipperView.frame = clipperFrame
+        shadowView.frame = clipperFrame
+        
+        let contentFrame = CGRect(x: 0, y: topInset, width: clipperFrame.width, height: contentHeight)
+        snapshotView.frame = contentFrame
+        placeholderView.frame = contentFrame
+        borrowedContentView?.frame = contentFrame
+        dimmingView.frame = snapshotClipperView.bounds
+        layoutSnapshotImage(topBackdropHeight: roundToPixels(windowScale * topBackdropHeight))
+        
+        let controlsScale = TabOverviewMath.clampPercent(progress, UX.controlsFadeStart, 1)
+        placeholderView.alpha = controlsScale
+        closeButton.transform = CGAffineTransform(scaleX: controlsScale, y: controlsScale)
+        closeButton.alpha = showsCloseButton ? progress : 0
+        
+        let isLeftToRight = effectiveUserInterfaceLayoutDirection == .leftToRight
+        closeButton.center = CGPoint(
+            x: isLeftToRight ? bounds.maxX - UX.cornerButtonInset : bounds.minX + UX.cornerButtonInset,
+            y: bounds.minY + UX.cornerButtonInset
+        )
+    }
+    
+    // MARK: - Content
+    
+    func configure(with tab: Tab) {
+        let isHomepage = tab.title.isEmpty
+        titleLabel.text = isHomepage ? NSLocalizedString("Homepage", comment: "") : tab.title
+        faviconImageView.image = tab.favicon ?? (isHomepage ? Self.homepageFaviconImage : Self.fallbackFaviconImage)
+        faviconImageView.tintColor = .secondaryLabel
+        snapshotImageContentView.image = tab.thumbnail
+        placeholderView.isHidden = tab.thumbnail != nil
+        setNeedsLayout()
+    }
+    
+    func insertBorrowedContentView(_ view: UIView) {
+        borrowedContentView = view
+        snapshotClipperView.insertSubview(view, aboveSubview: snapshotView)
+        snapshotClipperView.backgroundColor = .clear
+        shadowView.isHidden = true
+        setNeedsLayout()
+    }
+    
+    func removeBorrowedContentView() {
+        borrowedContentView?.removeFromSuperview()
+        borrowedContentView = nil
+        snapshotClipperView.backgroundColor = .systemBackground
+        shadowView.isHidden = false
+        setNeedsLayout()
+    }
+    
+    func renderedCornerRadius(in view: UIView) -> CGFloat {
+        guard snapshotClipperView.bounds.width > 0 else {
+            return 0
+        }
+        
+        let renderedWidth = snapshotClipperView.convert(snapshotClipperView.bounds, to: view).width
+        return cornerRadius * renderedWidth / snapshotClipperView.bounds.width
+    }
+    
+    // MARK: - Layout
+    
+    private func layoutSnapshotImage(topBackdropHeight: CGFloat) {
+        let bounds = snapshotView.bounds
+        guard let image = snapshotImageContentView.image else {
+            snapshotImageContentView.frame = bounds
+            return
+        }
+        
+        let canvasSize = image.size
+        let hasCanvas = canvasSize.width > 0 && canvasSize.height > 0
+        let hasBounds = bounds.width > 0 && bounds.height > 0
+        guard hasCanvas, hasBounds else {
+            snapshotImageContentView.frame = bounds
+            return
+        }
+        
+        let fittedHeight = bounds.width * canvasSize.height / canvasSize.width
+        let offsetY = (bounds.height - fittedHeight) / 2
+        let scale = max(bounds.width / canvasSize.width, bounds.height / canvasSize.height)
+        let canvasTop = (bounds.height - canvasSize.height * scale) / 2 - offsetY * canvasSize.width / bounds.width * scale
+        let width = canvasSize.width * scale
+        let windowHeight = windowSize.width > 0 ? width * windowSize.height / windowSize.width : 0
+        let maximumRaise = max(canvasTop + windowHeight - bounds.height, 0)
+        snapshotImageContentView.frame = CGRect(
+            x: (bounds.width - width) / 2,
+            y: canvasTop - min(topBackdropHeight, maximumRaise),
+            width: width,
+            height: canvasSize.height * scale
+        )
+    }
+    
+    private func roundToPixels(_ value: CGFloat) -> CGFloat {
+        let scale = window?.screen.scale ?? UIScreen.main.scale
+        return (value * scale).rounded() / scale
+    }
+    
+    // MARK: - View Setup
+    
+    private func configureHierarchy() {
+        addSubview(shadowView)
+        addSubview(snapshotClipperView)
+        snapshotClipperView.addSubview(snapshotView)
+        snapshotView.addSubview(snapshotImageContentView)
+        snapshotClipperView.addSubview(placeholderView)
+        snapshotClipperView.addSubview(dimmingView)
+        addSubview(closeButton)
+        addSubview(titleView)
+        titleView.addArrangedSubview(faviconImageView)
+        titleView.addArrangedSubview(titleLabel)
+    }
+    
+    private func configureAppearance() {
+        layer.anchorPoint = .zero
+        
+        shadowView.backgroundColor = .systemBackground
+        shadowView.layer.shadowColor = UIColor.black.cgColor
+        shadowView.layer.shadowOffset = UX.shadowOffset
+        shadowView.layer.shadowRadius = UX.shadowRadius
+        shadowView.layer.cornerCurve = .continuous
+        
+        snapshotClipperView.clipsToBounds = true
+        snapshotClipperView.backgroundColor = .systemBackground
+        snapshotClipperView.layer.cornerCurve = .continuous
+        
+        placeholderView.contentMode = .center
+        placeholderView.tintColor = .systemGray
+        dimmingView.backgroundColor = .black
+        dimmingView.alpha = 0
+        dimmingView.isUserInteractionEnabled = false
+        
+        titleView.axis = .horizontal
+        titleView.alignment = .center
+        titleView.spacing = UX.titleItemSpacing
+        titleView.alpha = 0
+        faviconImageView.contentMode = .scaleAspectFit
+        faviconImageView.layer.cornerRadius = UX.faviconCornerRadius
+        faviconImageView.clipsToBounds = true
+        faviconImageView.widthAnchor.constraint(equalToConstant: UX.faviconSideLength).isActive = true
+        faviconImageView.heightAnchor.constraint(equalToConstant: UX.faviconSideLength).isActive = true
+        titleLabel.font = Self.titleFont
+        titleLabel.textColor = .label
+        
+        closeButton.bounds = CGRect(x: 0, y: 0, width: UX.closeButtonSideLength, height: UX.closeButtonSideLength)
+        closeButton.touchTargetScale = UX.closeButtonMinimumTouchLength / UX.closeButtonSideLength
+        closeButton.layer.cornerRadius = UX.closeButtonSideLength / 2
+        closeButton.backgroundColor = UIColor.secondarySystemBackground.withAlphaComponent(UX.closeButtonBackgroundAlpha)
+        closeButton.tintColor = .secondaryLabel
+        closeButton.setImage(
+            UIImage(
+                systemName: "xmark",
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: UX.closeButtonSymbolPointSize, weight: .semibold)
+            ),
+            for: .normal
+        )
+        closeButton.alpha = 0
+    }
+}

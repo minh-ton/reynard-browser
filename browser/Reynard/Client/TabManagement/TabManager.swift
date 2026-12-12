@@ -385,6 +385,7 @@ final class TabManager: NSObject {
             snapshot.privateTabs.map { makeRestoredTab(from: $0, isPrivate: true) },
             selectedTabID: snapshot.selectedPrivateTabID
         )
+        (regularTabs + privateTabs).forEach(decodeRestoredThumbnail)
         
         selectedTabMode = snapshot.selectedTabMode
         
@@ -405,6 +406,29 @@ final class TabManager: NSObject {
         
         selectTab(selectedTab)
         return true
+    }
+    
+    private func decodeRestoredThumbnail(of tab: Tab) {
+        guard let thumbnail = tab.thumbnail else {
+            return
+        }
+        
+        TabThumbnailController.renderingQueue.async {
+            let decodedThumbnail: UIImage
+            if #available(iOS 15.0, *) {
+                decodedThumbnail = thumbnail.preparingForDisplay() ?? thumbnail
+            } else {
+                decodedThumbnail = UIGraphicsImageRenderer(size: thumbnail.size, format: thumbnail.imageRendererFormat).image { _ in
+                    thumbnail.draw(at: .zero)
+                }
+            }
+            
+            DispatchQueue.main.async {
+                if tab.thumbnail === thumbnail {
+                    tab.thumbnail = decodedThumbnail
+                }
+            }
+        }
     }
     
     private func makeRestoredTab(from snapshot: TabManagementStore.TabSnapshot, isPrivate: Bool) -> Tab {

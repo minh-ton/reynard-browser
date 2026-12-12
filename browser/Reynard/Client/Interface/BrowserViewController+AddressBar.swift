@@ -220,6 +220,10 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
         return tabOverview.isTransitionRunning
     }
     
+    var isTabOverviewDismissing: Bool {
+        return tabOverview.presentationState == .dismissing
+    }
+    
     func pageBackgroundColor(for tab: Tab) -> UIColor {
         return sessionManager.pageBackgroundColor(for: tab.session)
     }
@@ -248,8 +252,23 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
         tabBar.setPendingExpansion(to: tab)
     }
     
-    func presentTabOverviewFromGesture(animated: Bool) {
-        setTabOverviewVisible(true, animated: animated)
+    func beginTabOverviewSwipe() {
+        toolbarController.lock(for: .tabOverview)
+        prepareChromeForTabOverview()
+        tabOverview.beginSwipePresentation()
+    }
+    
+    func updateTabOverviewSwipe(translation: CGPoint) {
+        tabOverview.updateSwipePresentation(translation: translation, barHeight: browserChrome.addressBar.bounds.height)
+    }
+    
+    func endTabOverviewSwipe(translation: CGPoint, velocity: CGPoint, didEnd: Bool) {
+        tabOverview.endSwipePresentation(
+            translation: translation,
+            velocity: velocity,
+            barHeight: browserChrome.addressBar.bounds.height,
+            didEnd: didEnd
+        )
     }
     
     func addressBarTransitionWillBegin(prepareForGesture: Bool) {

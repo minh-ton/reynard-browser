@@ -14,12 +14,15 @@ protocol AddressBarGestureDelegate: TabListSource {
     var isSearchFocused: Bool { get }
     var isTabOverviewPresented: Bool { get }
     var isTabOverviewTransitionRunning: Bool { get }
+    var isTabOverviewDismissing: Bool { get }
     
     func selectTabFromGesture(at index: Int, mode: TabMode)
     func pageBackgroundColor(for tab: Tab) -> UIColor
     func createTabForSwipe() -> Tab
     func setPendingTabExpansion(to tab: Tab?)
-    func presentTabOverviewFromGesture(animated: Bool)
+    func beginTabOverviewSwipe()
+    func updateTabOverviewSwipe(translation: CGPoint)
+    func endTabOverviewSwipe(translation: CGPoint, velocity: CGPoint, didEnd: Bool)
     func addressBarTransitionWillBegin(prepareForGesture: Bool)
     func addressBarTransitionDidEnd()
     func storedContentPreview(from tab: Tab) -> UIImage?
@@ -50,6 +53,7 @@ final class AddressBarGestures: NSObject {
     private enum SearchPanMode {
         case undecided
         case horizontalTabs
+        case tabOverview
         case blocked
     }
     
@@ -80,16 +84,7 @@ final class AddressBarGestures: NSObject {
         phonePan.cancelsTouchesInView = false
         phonePan.delegate = self
         
-        let phoneSwipeUp = UISwipeGestureRecognizer(target: self, action: #selector(handleSearchSwipeUp(_:)))
-        phoneSwipeUp.direction = .up
-        phoneSwipeUp.numberOfTouchesRequired = 1
-        phoneSwipeUp.cancelsTouchesInView = false
-        phoneSwipeUp.delegate = self
-        
-        phonePan.require(toFail: phoneSwipeUp)
-        
         let gestureHost = delegate?.transitionContainerView ?? addressBar
-        gestureHost.addGestureRecognizer(phoneSwipeUp)
         gestureHost.addGestureRecognizer(phonePan)
     }
     
@@ -357,15 +352,12 @@ final class AddressBarGestures: NSObject {
         captureGeometry: ContentView.ThumbnailCaptureGeometry
     ) -> UIView {
         let preview = UIView()
+        preview.clipsToBounds = true
         
-        if let image {
+        if let image, image.size.width > 0 {
             let imageView = UIImageView(image: image)
-            imageView.frame = CGRect(
-                x: -captureGeometry.visibleRect.minX,
-                y: -captureGeometry.visibleRect.minY,
-                width: captureGeometry.size.width,
-                height: captureGeometry.size.height
-            )
+            let width = captureGeometry.visibleRect.width
+            imageView.frame = CGRect(x: 0, y: -captureGeometry.visibleRect.minY, width: width, height: width * image.size.height / image.size.width)
             imageView.contentMode = .scaleToFill
             preview.addSubview(imageView)
         }
@@ -864,6 +856,16 @@ final class AddressBarGestures: NSObject {
             delegate.addressBarTransitionWillBegin(prepareForGesture: true)
             Haptics.prepareRigid()
             
+            let isTabOverviewIdle = !delegate.isTabOverviewPresented && !delegate.isTabOverviewTransitionRunning
+            let canSwipeToTabOverview = (isTabOverviewIdle || delegate.isTabOverviewDismissing)
+            && !delegate.isSearchFocused
+            && Prefs.AppearanceSettings.swipeAddressBarUpEnabled
+            let isVerticalPan = abs(velocity.y) >= abs(velocity.x)
+            if canSwipeToTabOverview, isVerticalPan {
+                searchPanMode = .tabOverview
+                delegate.beginTabOverviewSwipe()
+            }
+            
         case .changed:
             if searchPanMode == .undecided {
                 if abs(translation.x) < UX.addressBarPanDirectionDetectionThreshold,
@@ -888,11 +890,16 @@ final class AddressBarGestures: NSObject {
             
             if searchPanMode == .horizontalTabs {
                 updateHorizontalTabInteraction(translationX: translation.x)
+            } else if searchPanMode == .tabOverview {
+                delegate.updateTabOverviewSwipe(translation: translation)
             }
             
         case .ended, .cancelled, .failed:
             if searchPanMode == .horizontalTabs {
                 finishHorizontalTabInteraction(translationX: translation.x, velocityX: velocity.x)
+            } else if searchPanMode == .tabOverview {
+                delegate.endTabOverviewSwipe(translation: translation, velocity: velocity, didEnd: recognizer.state == .ended)
+                delegate.addressBarTransitionDidEnd()
             } else {
                 resetHorizontalTransition()
             }
@@ -901,22 +908,6 @@ final class AddressBarGestures: NSObject {
         default:
             break
         }
-    }
-    
-    @objc private func handleSearchSwipeUp(_ recognizer: UISwipeGestureRecognizer) {
-        guard recognizer.state == .ended,
-              let delegate,
-              delegate.chromeMode == .phone,
-              !delegate.isSearchFocused,
-              !delegate.isTabOverviewPresented,
-              !delegate.isTabOverviewTransitionRunning,
-              Prefs.AppearanceSettings.swipeAddressBarUpEnabled else {
-            return
-        }
-        
-        delegate.addressBarTransitionWillBegin(prepareForGesture: false)
-        delegate.presentTabOverviewFromGesture(animated: true)
-        delegate.addressBarTransitionDidEnd()
     }
 }
 

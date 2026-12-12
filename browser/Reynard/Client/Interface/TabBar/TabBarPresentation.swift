@@ -44,10 +44,6 @@ final class TabBarPresentation {
         }
     }
     
-    func setAlpha(_ alpha: CGFloat) {
-        tabBar.alpha = alpha
-    }
-    
     private func finishVisibilityChange(to visibility: TabBar.Visibility) {
         guard tabBar.visibility == visibility else {
             return

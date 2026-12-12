@@ -308,9 +308,8 @@ final class BrowserViewController: UIViewController {
             self.browserChrome.syncSidebarButton(splitViewController: self.splitViewController)
             self.refreshAddressBar()
             self.updateBrowserLayout(animated: false)
-            self.tabOverview.invalidateCollectionLayouts()
+            self.tabOverview.invalidateItemLayout()
             self.tabBar.invalidateLayout()
-            self.tabOverview.refreshForCurrentOrientation()
         }
     }
     
@@ -334,14 +333,17 @@ final class BrowserViewController: UIViewController {
             coordinator.animate { _ in
                 self.syncBrowserNavigationChrome(animated: false)
                 self.browserChrome.syncSidebarButton(splitViewController: self.splitViewController)
-                self.tabOverview.invalidateCollectionLayouts()
+                self.tabOverview.invalidateItemLayout()
+                if !self.sidebarCoordinator.hostsSidebar {
+                    self.tabOverview.applyLayout(toolbarPosition: self.resolveBrowserLayout().tabOverviewToolbarPosition, animated: false)
+                }
                 self.tabBar.invalidateLayout()
             } completion: { _ in
                 self.syncBrowserNavigationChrome(animated: false)
                 self.browserChrome.syncSidebarButton(splitViewController: self.splitViewController)
                 self.contentView.setTransitionTransform(.identity)
                 self.browserChrome.addressBar.resetHorizontalTransition()
-                self.tabOverview.refreshForCurrentOrientation()
+                self.tabOverview.invalidateItemLayout()
                 DispatchQueue.main.async {
                     guard self.isViewLoaded,
                           self.view.window != nil else {
@@ -371,9 +373,10 @@ final class BrowserViewController: UIViewController {
         tabBar.dataSource = self
         tabOverview.configure(dataSource: self, delegate: self, presentationContext: self)
         
+        view.addSubview(tabOverview.backdropView)
         view.addSubview(contentView)
-        view.addSubview(browserChrome)
         view.addSubview(tabOverview)
+        view.addSubview(browserChrome)
         contentView.configureLayout(
             topAnchor: view.topAnchor,
             bottomAnchor: view.bottomAnchor
@@ -393,6 +396,11 @@ final class BrowserViewController: UIViewController {
             tabOverview.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             tabOverview.topAnchor.constraint(equalTo: view.topAnchor),
             tabOverview.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            
+            tabOverview.backdropView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            tabOverview.backdropView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            tabOverview.backdropView.topAnchor.constraint(equalTo: view.topAnchor),
+            tabOverview.backdropView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
     }
     
@@ -650,7 +658,6 @@ final class BrowserViewController: UIViewController {
         
         let layoutBlock = {
             self.view.layoutIfNeeded()
-            self.tabOverview.collection.applyPresentationTransforms()
         }
         
         animated
@@ -664,6 +671,13 @@ final class BrowserViewController: UIViewController {
         browserChrome.resetAddressBarEditing()
         overlayCoordinator.discardAll(animated: false)
         applyBrowserLayout(animated: false)
+    }
+    
+    var hasAddressBarEditingOrOverlays: Bool {
+        let isEditing = browserChrome.addressBar.isEditingText || searchOverlayCoordinator.isFocused
+        let showsSearch = overlayCoordinator.contains(.search, on: .embedded) || overlayCoordinator.contains(.search, on: .detached)
+        let showsDetachedHomepage = overlayCoordinator.contains(.homepage, on: .detached)
+        return isEditing || showsSearch || showsDetachedHomepage
     }
     
     func dismissAddressBarEditingAndChromeOverlay() {

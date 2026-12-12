@@ -37,6 +37,8 @@ final class TabBar: UIView {
     private(set) var visibility: Visibility = .hidden
     private var pendingExpandedTabID: UUID?
     private var displayedTabIDs: [UUID]?
+    private var collapseAlpha: CGFloat = 1
+    private var presentationAlpha: CGFloat = 1
     
     var pendingExpandedTabIndex: Int? {
         guard let pendingExpandedTabID else {
@@ -85,7 +87,8 @@ final class TabBar: UIView {
     }
     
     func setCollapseOffset(_ offset: CGFloat) {
-        alpha = 1 - offset / max(bounds.height, 1)
+        collapseAlpha = 1 - offset / max(bounds.height, 1)
+        alpha = collapseAlpha * presentationAlpha
         tabCollection.transform = CGAffineTransform(translationX: 0, y: -offset)
     }
     
@@ -187,7 +190,8 @@ final class TabBar: UIView {
     }
     
     func setPresentationAlpha(_ alpha: CGFloat) {
-        presentation.setAlpha(alpha)
+        presentationAlpha = alpha
+        self.alpha = collapseAlpha * presentationAlpha
     }
     
     private func changedTabIndices(in tabs: [Tab]) -> (inserted: [Int], deleted: [Int]) {

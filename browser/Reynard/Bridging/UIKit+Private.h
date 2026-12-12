@@ -29,3 +29,31 @@ API_AVAILABLE(ios(15.0))
 + (instancetype)_detentWithIdentifier:(NSString *)identifier
                              constant:(double)constant;
 @end
+
+@interface UIPanGestureRecognizer (TabOverview)
+- (void)_setCanPanHorizontally:(BOOL)canPanHorizontally;
+- (void)_setCanPanVertically:(BOOL)canPanVertically;
+- (void)_setHysteresis:(CGFloat)hysteresis;
+@end
+
+@protocol _UIScrollToTopView <NSObject>
+- (BOOL)isScrollEnabled;
+- (void)_scrollToTopFromTouchAtScreenLocation:(CGPoint)location resultHandler:(void (^)(BOOL success))resultHandler;
+@end
+
+@interface UIWindow (TabOverview)
+- (void)_registerScrollToTopView:(UIView<_UIScrollToTopView> *)view;
+- (void)_unregisterScrollToTopView:(UIView<_UIScrollToTopView> *)view;
+@end
+
+@interface UIView (TabOverview)
++ (void)_animateUsingSpringWithDuration:(NSTimeInterval)duration
+                                  delay:(NSTimeInterval)delay
+                                options:(UIViewAnimationOptions)options
+                                   mass:(CGFloat)mass
+                              stiffness:(CGFloat)stiffness
+                                damping:(CGFloat)damping
+                        initialVelocity:(CGFloat)initialVelocity
+                             animations:(void (^)(void))animations
+                             completion:(void (^)(BOOL finished))completion;
+@end

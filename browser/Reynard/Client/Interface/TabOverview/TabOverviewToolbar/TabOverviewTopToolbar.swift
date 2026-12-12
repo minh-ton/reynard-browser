@@ -67,7 +67,7 @@ final class TabOverviewTopToolbar: UIView {
     
     private func configureAppearance() {
         translatesAutoresizingMaskIntoConstraints = false
-        backgroundColor = .clear
+        backgroundColor = .systemGray6
         actionButtonStackView.translatesAutoresizingMaskIntoConstraints = false
         actionButtonStackView.axis = .horizontal
         actionButtonStackView.alignment = .center

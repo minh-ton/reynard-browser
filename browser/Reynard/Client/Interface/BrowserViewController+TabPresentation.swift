@@ -151,17 +151,24 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
                 return
             }
             
-            browserChrome.dismissActionBar(animated: false)
-            dismissAddressBarEditingAndOverlays()
-            contentView.resetFocusedInputRelocation()
-            homepageOverlayCoordinator.tabOverviewWillPresent()
-            searchOverlayCoordinator.tabOverviewWillPresent()
+            prepareChromeForTabOverview()
         }
         
         tabOverview.setPresented(visible, animated: animated)
         if !visible {
             homepageOverlayCoordinator.updatePresentation(animated: animated)
         }
+    }
+    
+    func prepareChromeForTabOverview() {
+        browserChrome.dismissActionBar(animated: false)
+        if hasAddressBarEditingOrOverlays {
+            dismissAddressBarEditingAndOverlays()
+        }
+        
+        contentView.resetFocusedInputRelocation()
+        homepageOverlayCoordinator.tabOverviewWillPresent()
+        searchOverlayCoordinator.tabOverviewWillPresent()
     }
     
     // MARK: - Tab Actions
@@ -254,26 +261,9 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
                let tab = tabs.max(by: { $0.state.selectionOrder < $1.state.selectionOrder }) {
                 tabManager.selectTab(tab)
             }
-            
-            scrollTabOverviewToTab(at: tabManager.selectedTabIndex)
-            tabOverview.prepareDismissSelectionForCurrentTab()
         }
         
         setTabOverviewVisible(false, animated: true)
-    }
-    
-    func scrollTabOverviewToTab(at index: Int) {
-        guard let itemIndex = tabOverview.itemIndex(forTabAt: index) else {
-            return
-        }
-        
-        let collectionView = tabOverview.currentCollectionView()
-        collectionView.scrollToItem(
-            at: IndexPath(item: itemIndex, section: 0),
-            at: .centeredVertically,
-            animated: false
-        )
-        collectionView.layoutIfNeeded()
     }
     
     private func clearTabsForCurrentOverviewMode() {
@@ -325,6 +315,7 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
     }
     
     func createTabFromOverview(mode: TabMode) {
+        tabOverview.flushDeferredClosingItems()
         tabOverview.holdTabChanges()
         let tab = tabManager.createTab(
             selecting: true,
@@ -336,9 +327,8 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
         }
         tabOverview.releaseTabChanges()
         
-        tabOverview.prepareDismissSelection(to: tabManager.selectedTabIndex, mode: mode)
-        scrollTabOverviewToTab(at: tabManager.selectedTabIndex)
         tabBar.setPendingExpansion(to: tab)
-        setTabOverviewVisible(false, animated: true)
+        tabOverview.dismissWithAddTabAnimation()
+        homepageOverlayCoordinator.updatePresentation(animated: true)
     }
 }

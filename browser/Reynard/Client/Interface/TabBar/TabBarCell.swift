@@ -53,6 +53,7 @@ final class TabBarCell: UICollectionViewCell {
     }
     
     private static let fallbackFavicon = UIImage(named: "reynard.globe")
+    private static let homepageFavicon = UIImage(named: "reynard.app.grid.2x2")
     private static let selectedTabBackgroundColor = UIColor { traitCollection in
         let backgroundColor: UIColor = traitCollection.userInterfaceStyle == .dark
         ? .tertiarySystemBackground.withAlphaComponent(0.8)
@@ -174,9 +175,9 @@ final class TabBarCell: UICollectionViewCell {
         cellWidth: CGFloat
     ) {
         tabID = tab.id
-        let displayTitle = tab.title.isEmpty ? NSLocalizedString("Homepage", comment: "") : tab.title
-        titleLabel.text = displayTitle
-        faviconView.image = tab.favicon ?? Self.fallbackFavicon
+        let isHomepage = tab.title.isEmpty
+        titleLabel.text = isHomepage ? NSLocalizedString("Homepage", comment: "") : tab.title
+        faviconView.image = tab.favicon ?? (isHomepage ? Self.homepageFavicon : Self.fallbackFavicon)
         tabContentView.backgroundColor = isSelected ? Self.selectedTabBackgroundColor : .clear
         tabContentView.layer.borderWidth = isSelected ? UX.borderWidth : 0
         titleLabel.textColor = isSelected ? .label : .secondaryLabel

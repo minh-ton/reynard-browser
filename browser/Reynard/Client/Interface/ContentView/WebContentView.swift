@@ -42,6 +42,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     private let webView = GeckoView()
     private let pageBackgroundView = UIView()
     private let restorationThumbnailView = UIImageView()
+    private var restorationThumbnailHeightConstraint: NSLayoutConstraint?
     private let errorView = WebContentErrorView()
     private let scrollToTopTriggerView = UIScrollView() // For scrolling up when tap the iOS status bar
     private let refreshIndicatorContainer = UIView()
@@ -152,7 +153,6 @@ final class WebContentView: UIView, UIScrollViewDelegate {
             restorationThumbnailView.topAnchor.constraint(equalTo: contentContainerView.topAnchor),
             restorationThumbnailView.leadingAnchor.constraint(equalTo: contentContainerView.leadingAnchor),
             restorationThumbnailView.trailingAnchor.constraint(equalTo: contentContainerView.trailingAnchor),
-            restorationThumbnailView.bottomAnchor.constraint(equalTo: contentContainerView.bottomAnchor),
             
             errorView.leadingAnchor.constraint(equalTo: leadingAnchor),
             errorView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -237,6 +237,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         restorationThumbnailView.layer.removeAllAnimations()
         guard fadesOut else {
             restorationThumbnailView.image = image
+            updateRestorationThumbnailHeight()
             restorationThumbnailView.alpha = 1
             restorationThumbnailView.isHidden = image == nil
             return
@@ -252,6 +253,17 @@ final class WebContentView: UIView, UIScrollViewDelegate {
             self.restorationThumbnailView.image = nil
             self.restorationThumbnailView.isHidden = true
         }
+    }
+    
+    private func updateRestorationThumbnailHeight() {
+        restorationThumbnailHeightConstraint?.isActive = false
+        let imageSize = restorationThumbnailView.image?.size ?? .zero
+        let aspectRatio = imageSize.width > 0 ? imageSize.height / imageSize.width : 0
+        restorationThumbnailHeightConstraint = restorationThumbnailView.heightAnchor.constraint(
+            equalTo: restorationThumbnailView.widthAnchor,
+            multiplier: aspectRatio
+        )
+        restorationThumbnailHeightConstraint?.isActive = true
     }
     
     func resetScrollTracking() {

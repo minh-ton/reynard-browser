@@ -11,6 +11,7 @@ import UIKit
 protocol TabThumbnailControllerDelegate: AnyObject {
     func tabThumbnailControllerIsContentCovered(_ controller: TabThumbnailController) -> Bool
     func tabThumbnailController(_ controller: TabThumbnailController, showsHomepageIn tab: Tab) -> Bool
+    func tabThumbnailController(_ controller: TabThumbnailController, captureGeometryFor tab: Tab) -> TabThumbnailController.CaptureGeometry?
     func tabThumbnailController(
         _ controller: TabThumbnailController,
         renderThumbnailOf tab: Tab,
@@ -19,6 +20,19 @@ protocol TabThumbnailControllerDelegate: AnyObject {
 }
 
 final class TabThumbnailController {
+    private enum UX {
+        static let canvasMinimumAspectRatio: CGFloat = 1.5
+        static let canvasExtraHeight: CGFloat = 200
+        static let topBackdropPixels: CGFloat = 200
+    }
+    
+    struct CaptureGeometry {
+        let cropRect: CGRect
+        let windowSize: CGSize
+        let displayScale: CGFloat
+        let backgroundColor: UIColor
+    }
+    
     static let thumbnailScale: CGFloat = 1 / 1.5
     static let renderingQueue = DispatchQueue(label: "com.minh-ton.Reynard.TabThumbnailController.RenderingQueue", qos: .userInitiated)
     
@@ -47,11 +61,19 @@ final class TabThumbnailController {
             return
         }
         
-        delegate.tabThumbnailController(self, renderThumbnailOf: tab) { [weak self] thumbnail in
-            if let thumbnail {
-                self?.store(thumbnail, for: tab)
+        let geometry = delegate.tabThumbnailController(self, captureGeometryFor: tab)
+        delegate.tabThumbnailController(self, renderThumbnailOf: tab) { [weak self] renderedThumbnail in
+            guard let renderedThumbnail, let geometry else {
+                self?.finishCapture(of: tab, with: nil)
+                return
             }
-            self?.pendingCompletions.removeValue(forKey: tab.id)?.forEach { $0(thumbnail) }
+            
+            Self.renderingQueue.async {
+                let thumbnail = Self.renderCanvas(from: renderedThumbnail, geometry: geometry)
+                DispatchQueue.main.async {
+                    self?.finishCapture(of: tab, with: thumbnail)
+                }
+            }
         }
     }
     
@@ -61,6 +83,41 @@ final class TabThumbnailController {
         }
         
         captureThumbnail(of: tab)
+    }
+    
+    private static func renderCanvas(from image: UIImage, geometry: CaptureGeometry) -> UIImage {
+        let windowSize = geometry.windowSize
+        let cropRect = geometry.cropRect
+        let visibleWidth = image.size.width * cropRect.width
+        guard windowSize.width > 0, visibleWidth > 0 else {
+            return image
+        }
+        
+        let canvasHeight = max(windowSize.height, windowSize.width * UX.canvasMinimumAspectRatio)
+        + UX.canvasExtraHeight - UX.topBackdropPixels / geometry.displayScale
+        let topHeight = cropRect.minY * image.size.height
+        let canvasSize = CGSize(width: visibleWidth, height: canvasHeight * visibleWidth / windowSize.width + topHeight)
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.scale = image.scale
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: canvasSize, format: format).image { context in
+            geometry.backgroundColor.setFill()
+            context.fill(CGRect(origin: .zero, size: canvasSize))
+            image.draw(in: CGRect(
+                x: -cropRect.minX * image.size.width,
+                y: 0,
+                width: image.size.width,
+                height: image.size.height
+            ))
+        }
+    }
+    
+    private func finishCapture(of tab: Tab, with thumbnail: UIImage?) {
+        if let thumbnail {
+            store(thumbnail, for: tab)
+        }
+        
+        pendingCompletions.removeValue(forKey: tab.id)?.forEach { $0(thumbnail) }
     }
     
     private func store(_ thumbnail: UIImage, for tab: Tab) {

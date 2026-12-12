@@ -27,7 +27,7 @@ extension BrowserViewController: TabManagerDelegate {
         updateNavigationButtons()
         updatePageActionButtons()
         
-        if !tabOverview.isPresented {
+        if !tabOverview.isPresented && !tabOverview.isTransitionRunning {
             tabOverview.setMode(TabOverview.Mode(tabMode: tabManager.selectedTabMode), animated: false)
         }
         
@@ -110,6 +110,11 @@ extension BrowserViewController: TabManagerDelegate {
     }
     
     func tabManager(_ tabManager: TabManager, didUpdate tab: Tab, reason: TabManagerUpdateReason) {
+        let changesTabOverviewCard = reason == .title || reason == .favicon || reason == .thumbnail
+        if changesTabOverviewCard, tabOverview.isPresented {
+            tabOverview.refreshTab(withID: tab.id)
+        }
+        
         guard let index = tabManager.activeTabs.firstIndex(where: { $0 === tab }) else {
             return
         }
@@ -123,9 +128,9 @@ extension BrowserViewController: TabManagerDelegate {
             }
             
             tabBar.reloadTab(at: index)
-            tabOverview.isPresented
-            ? tabOverview.refreshTab(at: index, mode: tabManager.selectedTabMode)
-            : tabOverview.reloadTabs()
+            if !tabOverview.isPresented {
+                tabOverview.reloadTabs()
+            }
             
         case .location:
             downloadsCoordinator.cancelConfirmations(for: tab)
@@ -145,9 +150,9 @@ extension BrowserViewController: TabManagerDelegate {
             
         case .favicon:
             tabBar.reloadTab(at: index)
-            tabOverview.isPresented
-            ? tabOverview.refreshTab(at: index, mode: tabManager.selectedTabMode)
-            : tabOverview.reloadTabs()
+            if !tabOverview.isPresented {
+                tabOverview.reloadTabs()
+            }
             
         case .navigationState:
             if isSelectedTab {
@@ -184,9 +189,9 @@ extension BrowserViewController: TabManagerDelegate {
             }
             
         case .thumbnail:
-            tabOverview.isPresented
-            ? tabOverview.refreshTab(at: index, mode: tabManager.selectedTabMode)
-            : tabOverview.reloadTabs()
+            if !tabOverview.isPresented {
+                tabOverview.reloadTabs()
+            }
             
         case .restorationThumbnail:
             if isSelectedTab {
@@ -298,6 +303,20 @@ extension BrowserViewController: TabThumbnailControllerDelegate {
     
     func tabThumbnailController(_ controller: TabThumbnailController, showsHomepageIn tab: Tab) -> Bool {
         return homepageOverlayCoordinator.isHomepageTab(tab)
+    }
+    
+    func tabThumbnailController(_ controller: TabThumbnailController, captureGeometryFor tab: Tab) -> TabThumbnailController.CaptureGeometry? {
+        guard let cropRect = contentView.thumbnailGeometry(in: contentView)?.cropRect else {
+            return nil
+        }
+        
+        let isHomepage = homepageOverlayCoordinator.isHomepageTab(tab)
+        return TabThumbnailController.CaptureGeometry(
+            cropRect: cropRect,
+            windowSize: view.bounds.size,
+            displayScale: view.traitCollection.displayScale,
+            backgroundColor: isHomepage ? .systemBackground : sessionManager.pageBackgroundColor(for: tab.session)
+        )
     }
     
     func tabThumbnailController(
