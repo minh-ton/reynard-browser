@@ -169,6 +169,7 @@ extension TabOverview: UIDragInteractionDelegate, UIDropInteractionDelegate {
         itemView.snapshotView.alpha = 1
         itemView.cornerRadius = UX.gridCornerRadius
         itemView.windowSize = window?.bounds.size ?? bounds.size
+        itemView.topBackdropHeight = itemHeaderHeight
         itemView.transitionProgress = 1
         itemView.usesRowLayout = presentedTabLayout == .row
         itemView.layoutIfNeeded()
