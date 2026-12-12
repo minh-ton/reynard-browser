@@ -100,6 +100,7 @@ final class TabThumbnailController {
         let format = UIGraphicsImageRendererFormat.preferred()
         format.scale = image.scale
         format.opaque = true
+        format.preferredRange = .standard
         return UIGraphicsImageRenderer(size: canvasSize, format: format).image { context in
             geometry.backgroundColor.setFill()
             context.fill(CGRect(origin: .zero, size: canvasSize))

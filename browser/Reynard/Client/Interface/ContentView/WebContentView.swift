@@ -323,6 +323,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         
         let format = UIGraphicsImageRendererFormat.preferred()
         format.scale *= TabThumbnailController.thumbnailScale
+        format.preferredRange = .standard
         guard errorView.isHidden, let session = webView.session else {
             completion(UIGraphicsImageRenderer(size: captureBounds.size, format: format).image { _ in
                 contentContainerView.drawHierarchy(in: captureBounds, afterScreenUpdates: false)

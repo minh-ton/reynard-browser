@@ -190,7 +190,7 @@ extension BrowserViewController: TabManagerDelegate {
             
         case .thumbnail:
             if !tabOverview.isPresented {
-                tabOverview.reloadTabs()
+                tabOverview.refreshTab(withID: tab.id)
             }
             
         case .restorationThumbnail:

@@ -143,6 +143,7 @@ final class HomepageOverlayCoordinator {
         let format = UIGraphicsImageRendererFormat.preferred()
         format.scale *= TabThumbnailController.thumbnailScale
         format.opaque = true
+        format.preferredRange = .standard
         TabThumbnailController.renderingQueue.async {
             let image = UIGraphicsImageRenderer(size: geometry.fullFrame.size, format: format).image { context in
                 backgroundColor.setFill()
