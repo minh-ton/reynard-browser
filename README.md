@@ -48,7 +48,7 @@ Reynard is available as a standard build, a TrollStore build[^2], and a jailbrok
   </thead>
   <tbody>
     <tr>
-      <td><a href="https://altstore.io/">AltStore</a> or <a href="https://sidestore.io/">SideStore</a></td>
+      <td><a href="https://altstore.io/">AltStore</a>, <a href="https://sidestore.io/">SideStore</a>, or <a href="https://beamipa.app/install?repo=minh-ton/reynard-browser">BeamIPA</a></td>
       <td>iOS 17.4+</td>
       <td><a href="https://github.com/minh-ton/reynard-browser/releases/latest/download/Reynard.ipa"><code>Reynard.ipa</code></a></td>
     </tr>
