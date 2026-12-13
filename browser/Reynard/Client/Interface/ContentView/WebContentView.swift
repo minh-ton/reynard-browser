@@ -38,7 +38,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     private var pageBackgroundTopConstraint: NSLayoutConstraint?
     private var pageBackgroundBottomConstraint: NSLayoutConstraint?
     
-    private let contentContainerView = UIView()
+    let contentContainerView = UIView()
     private let webView = GeckoView()
     private let pageBackgroundView = UIView()
     private let restorationThumbnailView = UIImageView()

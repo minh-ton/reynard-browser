@@ -196,7 +196,7 @@ final class NavigationGestureController: NSObject, _UINavigationInteractiveTrans
         isActive = true
         delegate?.navigationGestureControllerDidBeginNavigationGesture(self)
         
-        let liveSwipeViewFrame = liveSwipeView.frame
+        let liveSwipeViewFrame = liveSwipeView.thumbnailFrame(in: superview)
         let liveSwipeViewBounds = CGRect(origin: .zero, size: liveSwipeViewFrame.size)
         
         let snapshotViewController = UIViewController()
@@ -205,7 +205,7 @@ final class NavigationGestureController: NSObject, _UINavigationInteractiveTrans
         snapshotView.backgroundColor = .white
         if let snapshot = delegate?.navigationGestureController(self, snapshotFor: direction) {
             let snapshotLayer = CALayer()
-            snapshotLayer.frame = liveSwipeView.thumbnailFrame(in: liveSwipeView)
+            snapshotLayer.frame = liveSwipeViewBounds
             snapshotLayer.contents = snapshot.cgImage
             snapshotLayer.contentsGravity = .topLeft
             snapshotLayer.contentsScale = snapshot.scale
@@ -218,7 +218,7 @@ final class NavigationGestureController: NSObject, _UINavigationInteractiveTrans
         let liveSwipeViewClippingView = UIView(frame: liveSwipeViewBounds)
         liveSwipeViewClippingView.clipsToBounds = true
         
-        let livePortalView = _UIPortalView(sourceView: liveSwipeView)
+        let livePortalView = _UIPortalView(sourceView: liveSwipeView.contentContainerView)
         livePortalView.frame = liveSwipeViewBounds
         livePortalView.hidesSourceView = true
         
