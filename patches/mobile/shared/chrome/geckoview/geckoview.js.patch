@@ -1,5 +1,5 @@
 diff --git a/mobile/shared/chrome/geckoview/geckoview.js b/mobile/shared/chrome/geckoview/geckoview.js
-index 8cd517c0b30f..c3fad687c5d3 100644
+index 8cd517c0b30f..e3d03258c2d6 100644
 --- a/mobile/shared/chrome/geckoview/geckoview.js
 +++ b/mobile/shared/chrome/geckoview/geckoview.js
 @@ -633,6 +633,7 @@ function startup() {
@@ -42,3 +42,26 @@ index 8cd517c0b30f..c3fad687c5d3 100644
      {
        name: "GeckoViewAutocomplete",
        onInit: {
+@@ -864,6 +890,22 @@ function startup() {
+       SafeBrowsing.init();
+     });
+ 
++    InitLater(() => {
++      // Prevent first page load from building the exception lists on the main thread.
++      const classifier = Cc[
++        "@mozilla.org/url-classifier/dbservice;1"
++      ].getService(Ci.nsIURIClassifier);
++      for (const name of [
++        "emailtracking-protection",
++        "cryptomining-protection",
++        "fingerprinting-protection",
++        "socialtracking-protection",
++        "tracking-protection",
++      ]) {
++        classifier.getFeatureByName(name);
++      }
++    });
++
+     InitLater(() => {
+       // It's enough to run this once to set up FOG.
+       // (See also bug 1730026.)
