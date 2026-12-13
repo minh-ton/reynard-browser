@@ -397,8 +397,7 @@ final class TabManager: NSObject {
         
         if Prefs.HomepageSettings.openingScreen == .lastTab,
            sessionManager.isForeground {
-            selectedTab.thumbnail = store.thumbnail(for: selectedTab.id)
-            restoreTabIfNeeded(selectedTab)
+            restoreTabIfNeeded(selectedTab, showsThumbnail: false)
             sessionManager.open(selectedTab.session)
         }
         
@@ -967,7 +966,7 @@ final class TabManager: NSObject {
         }
     }
     
-    private func restoreTabIfNeeded(_ tab: Tab) {
+    private func restoreTabIfNeeded(_ tab: Tab, showsThumbnail: Bool = true) {
         switch tab.state.restoreState {
         case .pendingSession:
             guard let sessionState = tab.state.tabSessionState else {
@@ -984,7 +983,8 @@ final class TabManager: NSObject {
             return
         }
         
-        guard let thumbnail = tab.thumbnail else {
+        guard showsThumbnail,
+              let thumbnail = tab.thumbnail else {
             return
         }
         

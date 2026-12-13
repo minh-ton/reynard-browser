@@ -1,0 +1,12 @@
+diff --git a/gfx/layers/wr/WebRenderLayerManager.cpp b/gfx/layers/wr/WebRenderLayerManager.cpp
+index 21bb03363c4e..b03408944a52 100644
+--- a/gfx/layers/wr/WebRenderLayerManager.cpp
++++ b/gfx/layers/wr/WebRenderLayerManager.cpp
+@@ -625,6 +625,7 @@ void WebRenderLayerManager::DidComposite(
+       listener->DidCompositeWindow(aTransactionId, aCompositeStart,
+                                    aCompositeEnd);
+     }
++    mWidget->DidComposite(aTransactionId);
+     if (mTransactionIdAllocator) {
+       mTransactionIdAllocator->NotifyTransactionCompleted(aTransactionId);
+     }

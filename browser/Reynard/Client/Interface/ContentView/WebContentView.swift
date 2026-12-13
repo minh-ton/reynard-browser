@@ -48,11 +48,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     private let refreshIndicatorContainer = UIView()
     private let refreshIndicator = UIActivityIndicatorView(style: .large)
     
-    var historySwipeDirectionsProvider: (() -> GeckoEdgeSwipeDirections)?
-    var onHistorySwipeDidStart: ((GeckoEdgeSwipeDirections) -> Void)?
-    var onHistorySwipeDidUpdate: ((CGFloat) -> Void)?
-    var onHistorySwipeDidComplete: ((GeckoEdgeSwipeDirections) -> Void)?
-    var onHistorySwipeDidEnd: (() -> Void)?
+    weak var navigationGestureController: NavigationGestureController?
     var onVerticalScroll: ((CGFloat, CGFloat) -> Void)?
     
     var keyCommandDelegate: GeckoViewKeyCommandDelegate? {
@@ -569,23 +565,23 @@ extension WebContentView: GeckoViewInteractionDelegate {
     }
     
     func allowedEdgeSwipeDirections() -> GeckoEdgeSwipeDirections {
-        return historySwipeDirectionsProvider?() ?? []
+        return navigationGestureController?.allowedTrackpadDirections ?? []
     }
     
-    func edgeSwipeDidStart(_ direction: GeckoEdgeSwipeDirections) {
-        onHistorySwipeDidStart?(direction)
+    func edgeSwipeDidBegin(_ direction: GeckoEdgeSwipeDirections) {
+        navigationGestureController?.beginTrackpadGesture(direction)
     }
     
-    func edgeSwipeDidUpdate(_ progress: Double) {
-        onHistorySwipeDidUpdate?(CGFloat(progress))
+    func edgeSwipeDidChange(_ translation: CGPoint, timestamp: TimeInterval) {
+        navigationGestureController?.changeTrackpadGesture(translation: translation, timestamp: timestamp)
     }
     
-    func edgeSwipeDidComplete(_ direction: GeckoEdgeSwipeDirections) {
-        onHistorySwipeDidComplete?(direction)
+    func edgeSwipeDidEnd(_ timestamp: TimeInterval) {
+        navigationGestureController?.endTrackpadGesture(at: timestamp)
     }
     
-    func edgeSwipeDidEnd() {
-        onHistorySwipeDidEnd?()
+    func edgeSwipeDidCancel() {
+        navigationGestureController?.cancelTrackpadGesture()
     }
 }
 

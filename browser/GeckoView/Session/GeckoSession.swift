@@ -257,6 +257,19 @@ public class GeckoSession {
         window.snapshot(withScale: scale, completion: completion)
     }
     
+    public func pauseComposition() {
+        window?.pauseComposition()
+    }
+    
+    public func resumeComposition(completion: @escaping () -> Void) {
+        guard let window else {
+            completion()
+            return
+        }
+        
+        window.resumeComposition(completion: completion)
+    }
+    
     public func close() {
         contentDelegate = nil
         contentBlockingDelegate = nil

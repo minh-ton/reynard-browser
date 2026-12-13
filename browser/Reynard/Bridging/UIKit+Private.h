@@ -57,3 +57,89 @@ API_AVAILABLE(ios(15.0))
                              animations:(void (^)(void))animations
                              completion:(void (^)(BOOL finished))completion;
 @end
+
+@interface _UIViewControllerTransitionContext
+    : NSObject <UIViewControllerContextTransitioning>
+- (id<UIViewControllerTransitionCoordinator>)_transitionCoordinator;
+- (void)_setTransitionIsInFlight:(BOOL)flag;
+@property(nonatomic, assign, setter=_setAnimator:)
+    id<UIViewControllerAnimatedTransitioning>
+        _animator;
+@property(nonatomic, assign, setter=_setContainerView:) UIView *containerView;
+@property(nonatomic, assign, setter=_setInteractor:)
+    id<UIViewControllerInteractiveTransitioning>
+        _interactor;
+@property(nonatomic, copy, setter=_setCompletionHandler:)
+    void (^_completionHandler)
+        (_UIViewControllerTransitionContext *context, BOOL transitionCompleted);
+@end
+
+@interface _UIViewControllerOneToOneTransitionContext
+    : _UIViewControllerTransitionContext
+@property(nonatomic, assign, setter=_setFromEndFrame:) CGRect fromEndFrame;
+@property(nonatomic, assign, setter=_setFromStartFrame:) CGRect fromStartFrame;
+@property(nonatomic, assign, setter=_setToEndFrame:) CGRect toEndFrame;
+@property(nonatomic, assign, setter=_setToStartFrame:) CGRect toStartFrame;
+@property(nonatomic, retain, setter=_setFromViewController:)
+    UIViewController *fromViewController;
+@property(nonatomic, retain, setter=_setToViewController:)
+    UIViewController *toViewController;
+@end
+
+@interface _UINavigationParallaxTransition
+    : NSObject <UIViewControllerAnimatedTransitioning>
+- (nonnull instancetype)initWithCurrentOperation:
+    (UINavigationControllerOperation)operation;
+@end
+
+@protocol _UINavigationInteractiveTransitionBaseDelegate;
+
+@interface _UINavigationInteractiveTransitionBase
+    : UIPercentDrivenInteractiveTransition <UIGestureRecognizerDelegate>
+- (nonnull instancetype)
+    initWithGestureRecognizerView:(UIView *)gestureRecognizerView
+                         animator:
+                             (id<UIViewControllerAnimatedTransitioning>)animator
+                         delegate:
+                             (id<_UINavigationInteractiveTransitionBaseDelegate>)
+                                 delegate;
+@property(nonatomic, weak) UIPanGestureRecognizer *gestureRecognizer;
+@property(nonatomic, assign) BOOL shouldReverseTranslation;
+@property(nonatomic, retain)
+    _UINavigationParallaxTransition *animationController;
+@property(nonatomic, readonly)
+    UIPanGestureRecognizer *contentSwipeGestureRecognizer API_AVAILABLE(
+        ios(26.0));
+- (void)handleNavigationTransition:(UIPanGestureRecognizer *)gestureRecognizer;
+@end
+
+@protocol _UINavigationInteractiveTransitionBaseDelegate <NSObject>
+- (void)startInteractiveTransition:
+    (_UINavigationInteractiveTransitionBase *)interactiveTransition;
+- (BOOL)shouldBeginInteractiveTransition:
+    (_UINavigationInteractiveTransitionBase *)interactiveTransition;
+- (BOOL)interactiveTransition:
+            (_UINavigationInteractiveTransitionBase *)interactiveTransition
+                                     gestureRecognizer:(UIGestureRecognizer *)
+                                                           gestureRecognizer
+    shouldRecognizeSimultaneouslyWithGestureRecognizer:
+        (UIGestureRecognizer *)otherGestureRecognizer;
+- (BOOL)interactiveTransition:
+            (_UINavigationInteractiveTransitionBase *)interactiveTransition
+            gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
+           shouldReceiveTouch:(UITouch *)touch;
+- (UIPanGestureRecognizer *)
+    gestureRecognizerForInteractiveTransition:
+        (_UINavigationInteractiveTransitionBase *)interactiveTransition
+                                   WithTarget:(id)target
+                                       action:(SEL)action;
+@end
+
+@interface _UIParallaxTransitionPanGestureRecognizer
+    : UIScreenEdgePanGestureRecognizer
+@end
+
+@interface _UIPortalView : UIView
+- (nonnull instancetype)initWithSourceView:(UIView *)sourceView;
+@property(nonatomic) BOOL hidesSourceView;
+@end

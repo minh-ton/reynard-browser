@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoPointerSupport.h b/widget/uikit/GeckoPointerSupport.h
 new file mode 100644
-index 000000000000..d79ba43796fb
+index 000000000000..588471807e43
 --- /dev/null
 +++ b/widget/uikit/GeckoPointerSupport.h
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,48 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -21,8 +21,9 @@ index 000000000000..d79ba43796fb
 +class nsWindow;
 +
 +namespace mozilla {
++class PanGestureInput;
 +class WidgetSimpleGestureEvent;
-+}
++}  // namespace mozilla
 +
 +@class ChildView;
 +
@@ -43,7 +44,9 @@ index 000000000000..d79ba43796fb
 +                      withEvent:(UIEvent*)event;
 +- (void)releasePointerButtons;
 +- (void)invalidatePointerInteraction;
-+- (BOOL)handleEdgeSwipeEvent:(mozilla::WidgetSimpleGestureEvent&)event;
++- (BOOL)handleEdgeSwipeMayStart:(mozilla::WidgetSimpleGestureEvent&)event;
++- (void)beginEdgeSwipe:(const mozilla::PanGestureInput&)startEvent;
++- (BOOL)handleEdgeSwipeInput:(const mozilla::PanGestureInput&)input;
 +- (void)widgetDestroyed;
 +
 +@end

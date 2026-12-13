@@ -1,8 +1,8 @@
 diff --git a/widget/uikit/GeckoViewSwiftSupport.h b/widget/uikit/GeckoViewSwiftSupport.h
-index d91f21ba1ab2..ca26e8be578e 100644
+index d91f21ba1ab2..c9e93b958954 100644
 --- a/widget/uikit/GeckoViewSwiftSupport.h
 +++ b/widget/uikit/GeckoViewSwiftSupport.h
-@@ -23,11 +23,111 @@
+@@ -23,11 +23,112 @@
  #import <UIKit/UIKit.h>
  #import <xpc/xpc.h>
  
@@ -76,10 +76,11 @@ index d91f21ba1ab2..ca26e8be578e 100644
 +- (void)trackpadScrollDidCancel;
 +- (void)compositorScrollPositionDidChange:(double)scrollY zoom:(double)zoom;
 +- (GeckoEdgeSwipeDirections)allowedEdgeSwipeDirections;
-+- (void)edgeSwipeDidStart:(GeckoEdgeSwipeDirections)direction;
-+- (void)edgeSwipeDidUpdate:(double)progress;
-+- (void)edgeSwipeDidComplete:(GeckoEdgeSwipeDirections)direction;
-+- (void)edgeSwipeDidEnd;
++- (void)edgeSwipeDidBegin:(GeckoEdgeSwipeDirections)direction;
++- (void)edgeSwipeDidChange:(CGPoint)translation
++                 timestamp:(NSTimeInterval)timestamp;
++- (void)edgeSwipeDidEnd:(NSTimeInterval)timestamp;
++- (void)edgeSwipeDidCancel;
 +@end
 +
 +@protocol GeckoViewKeyCommandDelegate <NSObject>
@@ -114,7 +115,7 @@ index d91f21ba1ab2..ca26e8be578e 100644
  @end
  
  @protocol GeckoProcessExtension <NSObject>
-@@ -35,38 +135,96 @@
+@@ -35,38 +136,98 @@
  @end
  
  @protocol EventCallback <NSObject>
@@ -152,6 +153,8 @@ index d91f21ba1ab2..ca26e8be578e 100644
 +- (nullable UIView*)view;
 +- (void)snapshotWithScale:(CGFloat)scale
 +               completion:(void (^)(UIImage* _Nullable))completion;
++- (void)pauseComposition;
++- (void)resumeCompositionWithCompletion:(void (^)(void))completion;
  - (void)close;
 +
 +// Interaction

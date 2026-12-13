@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoPointerSupport.mm b/widget/uikit/GeckoPointerSupport.mm
 new file mode 100644
-index 000000000000..e7e5c5eceee2
+index 000000000000..6fb1724e9568
 --- /dev/null
 +++ b/widget/uikit/GeckoPointerSupport.mm
-@@ -0,0 +1,789 @@
+@@ -0,0 +1,811 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -12,8 +12,6 @@ index 000000000000..e7e5c5eceee2
 + * https://github.com/minh-ton/reynard-browser in Feb 2026. */
 +
 +#import "GeckoPointerSupport.h"
-+
-+#include <cmath>
 +
 +#include "GeckoEditableSupport.h"
 +#include "GeckoKeyboardSupport.h"
@@ -137,6 +135,9 @@ index 000000000000..e7e5c5eceee2
 +  CGFloat mLastPinchSpan;
 +  BOOL mPointerInside;
 +  GeckoEdgeSwipeDirections mEdgeSwipeDirection;
++  BOOL mTracksEdgeSwipe;
++  CGPoint mEdgeSwipeTranslation;
++  TimeStamp mEdgeSwipeStartTime;
 +}
 +
 +- (instancetype)initWithView:(ChildView*)view geckoChild:(nsWindow*)geckoChild {
@@ -644,51 +645,68 @@ index 000000000000..e7e5c5eceee2
 +                       allowClick:YES];
 +}
 +
-+- (BOOL)handleEdgeSwipeEvent:(WidgetSimpleGestureEvent&)event {
-+  switch (event.mMessage) {
-+    case eSwipeGestureMayStart: {
-+      GeckoEdgeSwipeDirections allowedDirections =
-+          [mInteractionDelegate allowedEdgeSwipeDirections];
-+      if (allowedDirections & GeckoEdgeSwipeDirectionLeft) {
-+        event.mAllowedDirections |= SimpleGestureEventBinding::DIRECTION_LEFT;
-+      }
-+      if (allowedDirections & GeckoEdgeSwipeDirectionRight) {
-+        event.mAllowedDirections |= SimpleGestureEventBinding::DIRECTION_RIGHT;
-+      }
-+
-+      if (event.mDirection == SimpleGestureEventBinding::DIRECTION_LEFT) {
-+        mEdgeSwipeDirection = GeckoEdgeSwipeDirectionLeft;
-+      } else if (event.mDirection ==
-+                 SimpleGestureEventBinding::DIRECTION_RIGHT) {
-+        mEdgeSwipeDirection = GeckoEdgeSwipeDirectionRight;
-+      } else {
-+        mEdgeSwipeDirection = 0;
-+      }
-+      return mEdgeSwipeDirection != 0 &&
-+             (allowedDirections & mEdgeSwipeDirection) != 0;
-+    }
-+    case eSwipeGestureStart:
-+      [mInteractionDelegate edgeSwipeDidStart:mEdgeSwipeDirection];
-+      return YES;
-+    case eSwipeGestureUpdate:
-+      [mInteractionDelegate edgeSwipeDidUpdate:std::abs(event.mDelta)];
-+      return YES;
-+    case eSwipeGesture:
-+      if (event.mDirection == SimpleGestureEventBinding::DIRECTION_LEFT) {
-+        [mInteractionDelegate edgeSwipeDidComplete:GeckoEdgeSwipeDirectionLeft];
-+      } else if (event.mDirection ==
-+                 SimpleGestureEventBinding::DIRECTION_RIGHT) {
-+        [mInteractionDelegate
-+            edgeSwipeDidComplete:GeckoEdgeSwipeDirectionRight];
-+      }
-+      return YES;
-+    case eSwipeGestureEnd:
-+      [mInteractionDelegate edgeSwipeDidEnd];
-+      mEdgeSwipeDirection = 0;
-+      return YES;
-+    default:
-+      return NO;
++- (BOOL)handleEdgeSwipeMayStart:(WidgetSimpleGestureEvent&)event {
++  GeckoEdgeSwipeDirections allowedDirections =
++      [mInteractionDelegate allowedEdgeSwipeDirections];
++  if (allowedDirections & GeckoEdgeSwipeDirectionLeft) {
++    event.mAllowedDirections |= SimpleGestureEventBinding::DIRECTION_LEFT;
 +  }
++  if (allowedDirections & GeckoEdgeSwipeDirectionRight) {
++    event.mAllowedDirections |= SimpleGestureEventBinding::DIRECTION_RIGHT;
++  }
++
++  if (event.mDirection == SimpleGestureEventBinding::DIRECTION_LEFT) {
++    mEdgeSwipeDirection = GeckoEdgeSwipeDirectionLeft;
++  } else if (event.mDirection == SimpleGestureEventBinding::DIRECTION_RIGHT) {
++    mEdgeSwipeDirection = GeckoEdgeSwipeDirectionRight;
++  } else {
++    mEdgeSwipeDirection = 0;
++  }
++  return mEdgeSwipeDirection != 0 &&
++         (allowedDirections & mEdgeSwipeDirection) != 0;
++}
++
++- (void)beginEdgeSwipe:(const PanGestureInput&)startEvent {
++  if (mTracksEdgeSwipe) {
++    [mInteractionDelegate edgeSwipeDidCancel];
++  }
++
++  mTracksEdgeSwipe = YES;
++  mEdgeSwipeTranslation = CGPointZero;
++  mEdgeSwipeStartTime = startEvent.mTimeStamp;
++  [mInteractionDelegate edgeSwipeDidBegin:mEdgeSwipeDirection];
++  [self handleEdgeSwipeInput:startEvent];
++}
++
++- (BOOL)handleEdgeSwipeInput:(const PanGestureInput&)input {
++  if (!mTracksEdgeSwipe) {
++    return NO;
++  }
++
++  NSTimeInterval timestamp =
++      (input.mTimeStamp - mEdgeSwipeStartTime).ToSeconds();
++  switch (input.mType) {
++    case PanGestureInput::PANGESTURE_START:
++    case PanGestureInput::PANGESTURE_PAN: {
++      CGFloat scale = mView.contentScaleFactor;
++      mEdgeSwipeTranslation.x -= input.mPanDisplacement.x / scale;
++      mEdgeSwipeTranslation.y -= input.mPanDisplacement.y / scale;
++      [mInteractionDelegate edgeSwipeDidChange:mEdgeSwipeTranslation
++                                     timestamp:timestamp];
++      break;
++    }
++    case PanGestureInput::PANGESTURE_END:
++      mTracksEdgeSwipe = NO;
++      [mInteractionDelegate edgeSwipeDidEnd:timestamp];
++      break;
++    case PanGestureInput::PANGESTURE_CANCELLED:
++      mTracksEdgeSwipe = NO;
++      [mInteractionDelegate edgeSwipeDidCancel];
++      break;
++    default:
++      break;
++  }
++  return YES;
 +}
 +
 +- (BOOL)gestureRecognizer:(UIGestureRecognizer*)gestureRecognizer
@@ -756,6 +774,10 @@ index 000000000000..e7e5c5eceee2
 +}
 +
 +- (void)widgetDestroyed {
++  if (mTracksEdgeSwipe) {
++    mTracksEdgeSwipe = NO;
++    [mInteractionDelegate edgeSwipeDidCancel];
++  }
 +  [self releasePointerButtons];
 +  mGeckoChild = nullptr;
 +  mInteractionDelegate = nil;

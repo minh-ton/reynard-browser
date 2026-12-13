@@ -19,7 +19,8 @@ final class NavigationHistoryStore {
     // MARK: - Thumbnails
     
     func thumbnail(for entry: GeckoSessionHistoryIdentifier?, in tabID: UUID) -> UIImage? {
-        return entry.flatMap { thumbnails[tabID]?[$0] }.flatMap(UIImage.init(data:))
+        let scale = UIScreen.main.scale * TabThumbnailController.thumbnailScale
+        return entry.flatMap { thumbnails[tabID]?[$0] }.flatMap { UIImage(data: $0, scale: scale) }
     }
     
     func updateThumbnail(
