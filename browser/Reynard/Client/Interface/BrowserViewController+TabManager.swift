@@ -79,6 +79,7 @@ extension BrowserViewController: TabManagerDelegate {
         let animateTabBarVisibility = tabBar.visibility != targetTabBarVisibility
         tabBar.reloadTabs()
         homepageOverlayCoordinator.updatePresentation(animated: false)
+        
         if animateTabBarVisibility {
             updateBrowserLayout(animated: true)
         } else {
@@ -98,6 +99,10 @@ extension BrowserViewController: TabManagerDelegate {
         }
         
         requestHomepageAddressBarFocus()
+        
+        if !tabOverview.isPresented && !tabOverview.isTransitionRunning {
+            requestContentKeyboardFocus(for: tab.session)
+        }
     }
     
     func tabManager(_ tabManager: TabManager, didReplaceSelectedSession previousSession: GeckoSession, with replacementSession: GeckoSession) {

@@ -878,6 +878,12 @@ final class BrowserViewController: UIViewController {
         )
         NotificationCenter.default.addObserver(
             self,
+            selector: #selector(engineViewDidShow(_:)),
+            name: .engineViewDidShow,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
             selector: #selector(addressBarPositionDidChange),
             name: .addressBarPositionDidChange,
             object: nil
@@ -1033,6 +1039,19 @@ final class BrowserViewController: UIViewController {
               let session = tabManager.selectedTab?.session,
               let engineView = session.engineView,
               source.isDescendant(of: engineView) else {
+            return
+        }
+        
+        requestContentKeyboardFocus(for: session)
+    }
+    
+    @objc private func engineViewDidShow(_ notification: Notification) {
+        guard let source = notification.object as? UIView,
+              let session = tabManager.selectedTab?.session,
+              let engineView = session.engineView,
+              source.isDescendant(of: engineView),
+              !tabOverview.isPresented,
+              !tabOverview.isTransitionRunning else {
             return
         }
         
