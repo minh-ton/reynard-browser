@@ -288,10 +288,11 @@ final class TabManagementStore {
                 url: $0.url,
                 createdAt: $0.createdAt,
                 openerTabID: $0.state.openerTabID,
-                tabSessionState: $0.state.tabSessionState?.serializedString(),
+                tabSessionState: nil,
                 isMuted: $0.isMuted
             )
         }
+        let regularSessionStates = regularTabs.map { tab in tab.state.tabSessionState.map { GeckoSessionState(copying: $0) } }
         let persistedPrivateTabs = privateTabs.map {
             PersistedTab(
                 id: $0.id,
@@ -305,6 +306,18 @@ final class TabManagementStore {
         }
         
         stateQueue.async {
+            let persistedRegularTabs = zip(persistedRegularTabs, regularSessionStates).map { tab, sessionState in
+                PersistedTab(
+                    id: tab.id,
+                    title: tab.title,
+                    url: tab.url,
+                    createdAt: tab.createdAt,
+                    openerTabID: tab.openerTabID,
+                    tabSessionState: sessionState?.serializedString(),
+                    isMuted: tab.isMuted
+                )
+            }
+            
             guard self.executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
                 return
             }

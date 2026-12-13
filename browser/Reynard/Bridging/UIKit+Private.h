@@ -58,6 +58,27 @@ API_AVAILABLE(ios(15.0))
                              completion:(void (^)(BOOL finished))completion;
 @end
 
+@interface UIView (AddressBarGestures)
++ (void)_animateUsingDefaultDampedSpringWithDelay:(NSTimeInterval)delay
+                            initialSpringVelocity:(CGFloat)velocity
+                                          options:(UIViewAnimationOptions)options
+                                       animations:(void (^)(void))animations
+                                       completion:(void (^)(BOOL finished))completion;
++ (void)_modifyAnimationsWithPreferredFrameRateRange:(CAFrameRateRange)range
+                                        updateReason:(uint32_t)updateReason
+                                          animations:(void (^)(void))animations API_AVAILABLE(ios(15.0));
+@end
+
+typedef struct {
+    uint32_t flags;
+    int32_t minimumFrameRate;
+    int32_t maximumFrameRate;
+    int32_t preferredFrameRate;
+} _UIUpdateRequest;
+
+extern void _UIUpdateRequestActivate(_UIUpdateRequest *request, uint32_t reason);
+extern void _UIUpdateRequestDeactivate(_UIUpdateRequest *request, uint32_t reason);
+
 @interface _UIViewControllerTransitionContext
     : NSObject <UIViewControllerContextTransitioning>
 - (id<UIViewControllerTransitionCoordinator>)_transitionCoordinator;

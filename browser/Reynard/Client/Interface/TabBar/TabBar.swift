@@ -37,6 +37,7 @@ final class TabBar: UIView {
     private(set) var visibility: Visibility = .hidden
     private var pendingExpandedTabID: UUID?
     private var displayedTabIDs: [UUID]?
+    private var needsReloadWhenShown = false
     private var collapseAlpha: CGFloat = 1
     private var presentationAlpha: CGFloat = 1
     
@@ -144,6 +145,12 @@ final class TabBar: UIView {
     // MARK: - Updates
     
     func reloadTabs() {
+        guard visibility != .hidden else {
+            needsReloadWhenShown = true
+            displayedTabIDs = nil
+            return
+        }
+        
         clearInvalidPendingExpansion()
         let tabs = dataSource?.activeTabs ?? []
         let (insertedIndices, deletedIndices) = changedTabIndices(in: tabs)
@@ -293,5 +300,9 @@ final class TabBar: UIView {
         self.visibility = visibility
         let isHidden = visibility == .hidden
         heightConstraint.constant = isHidden ? 0 : standardHeight
+        if !isHidden, needsReloadWhenShown {
+            needsReloadWhenShown = false
+            reloadTabs()
+        }
     }
 }

@@ -42,6 +42,7 @@ extension TabOverview {
             } else {
                 item.isIncoming = false
             }
+            item.isInteractivelyInserted = item.isIncoming && item.isInteractivelyInserted
             
             let tabLayout = presentedTabLayout
             if item.isAlternate {
@@ -149,6 +150,18 @@ extension TabOverview {
         let defersActivation = itemToActivate === item && defersItemActivation && presentationState != .dismissing
         if (item.isClosing && item.dragState == .none) || defersActivation {
             target.zOffset += UX.closingZOffset
+        }
+        
+        if item.isInteractivelyInserted {
+            let progress = item.isClosing ? 0 : item.interactiveInsertionProgress
+            if progress < 1 {
+                let zOffset = targetItemLiftsFromGrid ? UX.interactiveInsertionZOffset : UX.classicInteractiveInsertionZOffset
+                target.zOffset = min(target.zOffset, TabOverviewMath.interpolate(zOffset, 0, progress))
+            }
+            if presentedTabLayout == .row {
+                let cameraLocation = interpolatedLocation.location
+                target.offset.x = exp(target.logScale - cameraLocation.logScale) * cameraLocation.offset.x
+            }
         }
         
         if presentationState == .hidden || (item.isAlternate && !updatingAlternateItemPosition) {

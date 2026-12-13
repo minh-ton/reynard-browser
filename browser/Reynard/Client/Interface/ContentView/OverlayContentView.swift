@@ -24,6 +24,7 @@ final class OverlayContentView: UIView {
     
     private(set) var presentation: PresentationState = .hidden
     private var pageControllers: [Page: UIViewController] = [:]
+    private var disappearedPages: Set<Page> = []
     
     private let homepageView = UIView()
     private let searchSuggestionView = UIView()
@@ -119,7 +120,7 @@ final class OverlayContentView: UIView {
             let finish = { [weak self] in
                 guard let self else { return }
                 self.isHidden = true
-                self.removeController(for: self.visiblePage(from: previousPresentation))
+                self.setAppearance(false, for: self.visiblePage(from: previousPresentation))
                 completion?()
             }
             
@@ -136,6 +137,7 @@ final class OverlayContentView: UIView {
             }
         case .visible:
             isHidden = false
+            setAppearance(true, for: visiblePage(from: presentation))
             let animations = {
                 self.alpha = 1
             }
@@ -204,6 +206,7 @@ final class OverlayContentView: UIView {
             return
         }
         
+        disappearedPages.remove(page)
         guard let viewController = pageControllers.removeValue(forKey: page) else {
             return
         }
@@ -215,6 +218,22 @@ final class OverlayContentView: UIView {
         viewController.willMove(toParent: nil)
         viewController.view.removeFromSuperview()
         viewController.removeFromParent()
+    }
+    
+    private func setAppearance(_ isAppearing: Bool, for page: Page?) {
+        guard let page,
+              let viewController = pageControllers[page],
+              disappearedPages.contains(page) == isAppearing else {
+            return
+        }
+        
+        if isAppearing {
+            disappearedPages.remove(page)
+        } else {
+            disappearedPages.insert(page)
+        }
+        viewController.beginAppearanceTransition(isAppearing, animated: false)
+        viewController.endAppearanceTransition()
     }
     
     private func detachIfNeeded(_ viewController: UIViewController) {

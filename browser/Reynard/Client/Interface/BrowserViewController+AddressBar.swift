@@ -224,10 +224,6 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
         return tabOverview.presentationState == .dismissing
     }
     
-    func pageBackgroundColor(for tab: Tab) -> UIColor {
-        return sessionManager.pageBackgroundColor(for: tab.session)
-    }
-    
     func selectTabFromGesture(at index: Int, mode: TabMode) {
         guard let tab = tabManager.tabs(for: mode)[safe: index] else {
             return
@@ -245,30 +241,48 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
             tabManager.thumbnails.captureThumbnail(of: tab)
         }
         
+        tabOverview.reloadTabs()
         return tab
+    }
+    
+    func removeTabForSwipe(_ tab: Tab) {
+        tabManager.removeTab(tab, behavior: .none)
+    }
+    
+    func setSwipeInsertionProgress(_ progress: CGFloat, for tab: Tab) {
+        tabOverview.setInteractiveInsertionProgress(progress, forTabWithID: tab.id)
     }
     
     func setPendingTabExpansion(to tab: Tab?) {
         tabBar.setPendingExpansion(to: tab)
     }
     
-    func beginTabOverviewSwipe() {
+    func beginTabOverviewSwipe(isHorizontal: Bool) {
         toolbarController.lock(for: .tabOverview)
         prepareChromeForTabOverview()
-        tabOverview.beginSwipePresentation()
+        tabOverview.beginSwipePresentation(isHorizontal: isHorizontal)
     }
     
-    func updateTabOverviewSwipe(translation: CGPoint) {
-        tabOverview.updateSwipePresentation(translation: translation, barHeight: browserChrome.addressBar.bounds.height)
-    }
-    
-    func endTabOverviewSwipe(translation: CGPoint, velocity: CGPoint, didEnd: Bool) {
-        tabOverview.endSwipePresentation(
-            translation: translation,
-            velocity: velocity,
-            barHeight: browserChrome.addressBar.bounds.height,
-            didEnd: didEnd
+    func updateTabOverviewSwipe(
+        selectionProgress: CGFloat,
+        selectsLaterTab: Bool,
+        tabOverviewProgress: CGFloat,
+        barOffset: CGPoint,
+        isHorizontal: Bool,
+        axisChanged: Bool
+    ) {
+        tabOverview.updateSwipePresentation(
+            selectionProgress: selectionProgress,
+            selectsLaterTab: selectsLaterTab,
+            tabOverviewProgress: tabOverviewProgress,
+            barOffset: barOffset,
+            isHorizontal: isHorizontal,
+            axisChanged: axisChanged
         )
+    }
+    
+    func endTabOverviewSwipe(opensTabOverview: Bool) {
+        tabOverview.endSwipePresentation(opensTabOverview: opensTabOverview)
     }
     
     func addressBarTransitionWillBegin(prepareForGesture: Bool) {
@@ -285,13 +299,5 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
     
     func addressBarTransitionDidEnd() {
         toolbarController.unlock(for: .addressBarTransition)
-    }
-    
-    func storedContentPreview(from tab: Tab) -> UIImage? {
-        guard homepageOverlayCoordinator.isHomepageTab(tab) else {
-            return nil
-        }
-        
-        return tab.thumbnail
     }
 }

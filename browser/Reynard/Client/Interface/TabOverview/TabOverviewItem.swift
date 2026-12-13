@@ -26,6 +26,8 @@ final class TabOverviewItem {
     var isPlaceholder = false
     var isClosing = false
     var isIncoming = false
+    var isInteractivelyInserted = false
+    var interactiveInsertionProgress: CGFloat = 0
     var isAlternate = false
     var dragState = DragState.none
     

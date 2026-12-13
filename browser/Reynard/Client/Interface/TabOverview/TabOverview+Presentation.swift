@@ -43,15 +43,17 @@ extension TabOverview {
             }
             
             presentationState = previousState
-            if displayedItemsNeedUpdate {
-                updateDisplayedItems()
-                displayedItemsNeedUpdate = false
-            }
-            
-            layoutIfNeeded()
-            presentationState = .presenting
-            for item in displayedItems {
-                updateTargetLocation(for: item)
+            withCachedCurrentItem {
+                if displayedItemsNeedUpdate {
+                    updateDisplayedItems()
+                    displayedItemsNeedUpdate = false
+                }
+                
+                layoutIfNeeded()
+                presentationState = .presenting
+                for item in displayedItems {
+                    updateTargetLocation(for: item)
+                }
             }
         case .presented:
             break
@@ -103,23 +105,30 @@ extension TabOverview {
         isHidden = false
         alpha = 1
         backdropView.isHidden = false
-        setBrowserToolbarsHidden(true)
         setToolbarAppearance(.hidden, animated: false)
+        isPreparingPresentation = true
         presentationContext?.prepareTabOverviewPresentation()
+        isPreparingPresentation = false
         
         if !isSwipePresenting {
+            setBrowserToolbarsHidden(true)
             setPresentedTabLayout(.grid)
         }
     }
     
     private func willDismiss() {
-        presentationContext?.updateLayout(animated: false, duration: 0)
+        if !keepsBrowserChromeUntilDismissal {
+            presentationContext?.updateLayout(animated: false, duration: 0)
+        }
         setBrowserToolbarsHidden(false)
         setToolbarAppearance(.hidden)
     }
     
     private func didDismiss() {
-        presentationContext?.updateLayout(animated: false, duration: 0)
+        if !keepsBrowserChromeUntilDismissal {
+            presentationContext?.updateLayout(animated: false, duration: 0)
+        }
+        keepsBrowserChromeUntilDismissal = false
         setPresentedTabLayout(.grid)
         isHidden = true
         backdropView.isHidden = true
@@ -128,10 +137,9 @@ extension TabOverview {
     
     private func didCancelDismissal() {
         if !isSwipePresenting {
+            setBrowserToolbarsHidden(true)
             setPresentedTabLayout(.grid)
         }
-        
-        setBrowserToolbarsHidden(true)
     }
     
     func beginPresentation() {
@@ -667,7 +675,6 @@ extension TabOverview {
     // MARK: - Snapshots
     
     func updateSnapshotAlpha(for item: TabOverviewItem) {
-        let hasSnapshot = hasValidSnapshot(for: item)
         let location = item.interpolatedLocation?.location
         let squish = titleViewSquishPercentage(for: location)
         
@@ -679,7 +686,8 @@ extension TabOverview {
             snapshotAlpha = snapshotAlpha.rounded()
         }
         
-        let showsLivePage = !hasSnapshot && squish <= 0 && activeItem === item && presentationState != .dismissing
+        let isPresentingActiveItem = activeItem === item && presentationState != .dismissing
+        let showsLivePage = isPresentingActiveItem && squish <= 0 && !hasValidSnapshot(for: item)
         if showsLivePage {
             snapshotAlpha = 0
         }

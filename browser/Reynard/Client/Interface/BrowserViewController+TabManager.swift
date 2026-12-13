@@ -79,7 +79,12 @@ extension BrowserViewController: TabManagerDelegate {
         let animateTabBarVisibility = tabBar.visibility != targetTabBarVisibility
         tabBar.reloadTabs()
         homepageOverlayCoordinator.updatePresentation(animated: false)
-        updateBrowserLayout(animated: animateTabBarVisibility)
+        if animateTabBarVisibility {
+            updateBrowserLayout(animated: true)
+        } else {
+            updateBrowserLayoutIfNeeded(animated: false)
+            setNeedsStatusBarAppearanceUpdate()
+        }
         
         contentView.setTab(
             tab,
