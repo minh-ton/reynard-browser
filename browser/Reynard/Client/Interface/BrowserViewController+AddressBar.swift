@@ -253,10 +253,6 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
         tabOverview.setInteractiveInsertionProgress(progress, forTabWithID: tab.id)
     }
     
-    func setPendingTabExpansion(to tab: Tab?) {
-        tabBar.setPendingExpansion(to: tab)
-    }
-    
     func beginTabOverviewSwipe(isHorizontal: Bool) {
         toolbarController.lock(for: .tabOverview)
         prepareChromeForTabOverview()

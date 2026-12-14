@@ -70,6 +70,7 @@ final class BrowserViewController: UIViewController {
     private let allowsSidebarHosting: Bool
     private(set) var startup: TabStartup?
     private var shouldRestoreContentFocus = false
+    var tabBarDropSessions = Set<ObjectIdentifier>()
     private(set) var browserLayout = BrowserLayout.initial(
         interfaceIdiom: UIDevice.current.userInterfaceIdiom
     )
@@ -169,6 +170,18 @@ final class BrowserViewController: UIViewController {
     }
     
     override var childForStatusBarHidden: UIViewController? {
+        return sidebarCoordinator.statusBarController
+    }
+    
+    override func _multitaskingDragExclusionRects() -> [NSValue] {
+        guard !tabOverview.isPresented else {
+            return []
+        }
+        
+        return browserChrome.multitaskingDragExclusionRects(in: view).map(NSValue.init(cgRect:))
+    }
+    
+    override func _childViewControllerForMultitaskingDragExclusionRects() -> UIViewController? {
         return sidebarCoordinator.statusBarController
     }
     
@@ -309,7 +322,7 @@ final class BrowserViewController: UIViewController {
             self.refreshAddressBar()
             self.updateBrowserLayout(animated: false)
             self.tabOverview.invalidateItemLayout()
-            self.tabBar.invalidateLayout()
+            self.tabBar.setNeedsLayout()
         }
     }
     
@@ -337,13 +350,15 @@ final class BrowserViewController: UIViewController {
                 if !self.sidebarCoordinator.hostsSidebar {
                     self.tabOverview.applyLayout(toolbarPosition: self.resolveBrowserLayout().tabOverviewToolbarPosition, animated: false)
                 }
-                self.tabBar.invalidateLayout()
+                self.tabBar.setNeedsLayout()
             } completion: { _ in
                 self.syncBrowserNavigationChrome(animated: false)
                 self.browserChrome.syncSidebarButton(splitViewController: self.splitViewController)
                 self.contentView.setTransitionTransform(.identity)
                 self.browserChrome.addressBar.resetHorizontalTransition()
                 self.tabOverview.invalidateItemLayout()
+                self.tabBar.scrollToActiveItem()
+                self._setNeedsUpdateOfMultitaskingDragExclusionRects()
                 DispatchQueue.main.async {
                     guard self.isViewLoaded,
                           self.view.window != nil else {
@@ -371,6 +386,7 @@ final class BrowserViewController: UIViewController {
         )
         configureBrowserChromeActions()
         tabBar.dataSource = self
+        browserChrome.tabBarDropExpansionView.delegate = self
         tabOverview.configure(dataSource: self, delegate: self, presentationContext: self)
         
         view.addSubview(tabOverview.backdropView)
@@ -628,6 +644,10 @@ final class BrowserViewController: UIViewController {
         browserChrome.onKeyboardDismissal = { [weak self] in
             self?.tabManager.selectedTab?.session.dismissSoftwareKeyboard()
         }
+        
+        browserChrome.onDragExclusionAreaChange = { [weak self] in
+            self?._setNeedsUpdateOfMultitaskingDragExclusionRects()
+        }
     }
     
     func updateBrowserLayout(
@@ -715,6 +735,7 @@ final class BrowserViewController: UIViewController {
             }
         }
         
+        browserChrome.tabBarDropExpansionView.isHidden = !showsTabBarDropExpansion
         applyTabOverviewLayout()
         applyBrowserChromeLayout(animated: animated)
         updateNavigationButtons()
@@ -761,18 +782,24 @@ final class BrowserViewController: UIViewController {
     }
     
     var targetTabBarVisibility: TabBar.Visibility {
-        guard browserLayout.chromeMode == .pad else {
-            return .hidden
-        }
-        
-        let showsTabBar = browserLayout.interfaceIdiom == .pad
-        ? tabManager.activeTabs.count > 1
-        : tabManager.activeTabs.count > 1 && Prefs.AppearanceSettings.showsLandscapeTabBar
-        guard showsTabBar else {
+        let hasTabBarContent = tabManager.activeTabs.count > 1 || !tabBarDropSessions.isEmpty
+        guard usesTabBar, hasTabBarContent else {
             return .hidden
         }
         
         return tabOverview.isPresented ? .layoutReserved : .visible
+    }
+    
+    private var usesTabBar: Bool {
+        guard browserLayout.chromeMode == .pad else {
+            return false
+        }
+        
+        return browserLayout.interfaceIdiom == .pad || Prefs.AppearanceSettings.showsLandscapeTabBar
+    }
+    
+    private var showsTabBarDropExpansion: Bool {
+        return !isShowingFullscreenMedia && usesTabBar && targetTabBarVisibility == .hidden
     }
     
     private func applyTabOverviewLayout() {

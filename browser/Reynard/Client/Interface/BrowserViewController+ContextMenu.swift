@@ -33,7 +33,6 @@ extension BrowserViewController: ContextMenuCoordinatorHost {
             return
         }
         
-        tabBar.setPendingExpansion(to: tab)
         browserChrome.addressBar.animateAutomaticTabTransition(to: tab) { [weak self] in
             self?.tabManager.selectTab(tab)
         }

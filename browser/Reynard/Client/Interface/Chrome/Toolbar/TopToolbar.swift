@@ -191,6 +191,17 @@ final class TopToolbar: UIView {
         return button(for: .share)
     }
     
+    func dragExclusionButtonFrames(in view: UIView) -> [CGRect] {
+        guard layoutState == .standard else {
+            return []
+        }
+        
+        let buttons = [sidebarButton, itemButtons[.newTab]].compactMap { $0 }
+        return buttons
+            .filter { $0.superview != nil && !$0.isHidden }
+            .map { $0.convert($0.bounds, to: view) }
+    }
+    
     func extendBackground(to bottomAnchor: NSLayoutYAxisAnchor) {
         backgroundBottomConstraint.isActive = false
         backgroundBottomConstraint = backgroundView.bottomAnchor.constraint(equalTo: bottomAnchor)

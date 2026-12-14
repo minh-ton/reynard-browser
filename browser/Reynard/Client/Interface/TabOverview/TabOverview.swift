@@ -21,7 +21,6 @@ protocol TabOverviewDelegate: AnyObject {
     func tabOverviewDidRequestNewTab(_ tabOverview: TabOverview)
     func tabOverviewDidRequestDone(_ tabOverview: TabOverview)
     func tabOverviewDidRequestDismiss(_ tabOverview: TabOverview, animated: Bool)
-    func tabOverviewDidRequestClearPendingTabExpansion(_ tabOverview: TabOverview)
 }
 
 protocol TabOverviewPresentationContext: AnyObject {

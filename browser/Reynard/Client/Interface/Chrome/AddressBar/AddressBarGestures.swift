@@ -20,7 +20,6 @@ protocol AddressBarGestureDelegate: TabListSource {
     func createTabForSwipe() -> Tab
     func removeTabForSwipe(_ tab: Tab)
     func setSwipeInsertionProgress(_ progress: CGFloat, for tab: Tab)
-    func setPendingTabExpansion(to tab: Tab?)
     func beginTabOverviewSwipe(isHorizontal: Bool)
     func updateTabOverviewSwipe(
         selectionProgress: CGFloat,
@@ -629,7 +628,6 @@ final class AddressBarGestures: NSObject {
             return
         }
         
-        delegate.setPendingTabExpansion(to: tab)
         delegate.selectTabFromGesture(at: index, mode: delegate.selectedTabMode)
         delegate.setSwipeInsertionProgress(1, for: tab)
         insertedTab = nil

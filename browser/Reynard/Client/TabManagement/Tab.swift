@@ -67,6 +67,10 @@ extension Tab {
         }
     }
     
+    var displayedHost: String? {
+        return url.flatMap { URL(string: $0)?.host }.map { URLUtils.strippedHostString(from: $0) }
+    }
+    
     var shareableURL: URL? {
         guard let value = url?.trimmingCharacters(in: .whitespacesAndNewlines),
               !value.isEmpty,
