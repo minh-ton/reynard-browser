@@ -43,6 +43,7 @@ fi
 # I absolutely hate Apple for this
 # Why is my bundle identifier just become unavailable for no reason?
 plutil -replace CFBundleIdentifier -string "com.minh-ton.Reynard" "$APP_PATH/Info.plist"
+plutil -replace NSUserActivityTypes -json '["com.minh-ton.Reynard.UserActivity.create-window"]' "$APP_PATH/Info.plist"
 plutil -replace CFBundleIdentifier -string "com.minh-ton.Reynard.Helper" "$APP_PATH/PlugIns/Reynard Helper.appex/Info.plist"
 plutil -replace CFBundleIdentifier -string "com.minh-ton.Reynard.OpenIn" "$APP_PATH/PlugIns/OpenIn.appex/Info.plist"
 
