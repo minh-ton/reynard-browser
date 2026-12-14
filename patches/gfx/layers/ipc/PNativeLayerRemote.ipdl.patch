@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/ipc/PNativeLayerRemote.ipdl b/gfx/layers/ipc/PNativeLayerRemote.ipdl
-index 3fab56e941d8..2854f380602e 100644
+index 3fab56e941d8..cafd0f1bfe64 100644
 --- a/gfx/layers/ipc/PNativeLayerRemote.ipdl
 +++ b/gfx/layers/ipc/PNativeLayerRemote.ipdl
 @@ -3,6 +3,7 @@
@@ -48,7 +48,7 @@ index 3fab56e941d8..2854f380602e 100644
    async CommitNativeLayerCommands(NativeLayerCommand[] commands);
    sync RequestReadback(IntSize size) returns (Shmem pixels);
  
-@@ -98,6 +107,19 @@ parent:
+@@ -98,6 +107,20 @@ parent:
    // Used for synchronous widget-initiated paints, most importantly
    // during window resize or when a new window is opened.
    sync Flush();
@@ -58,6 +58,7 @@ index 3fab56e941d8..2854f380602e 100644
 +
 +child:
 +  async SetHostedWindowIsFullscreen(bool fullscreen);
++  async SetHostedBackingScale(float scale);
 +  async Snapshot(IntSize size, float scale) returns (IOSurfacePort? surface);
 +  // Sends the frames of a video to the parent for the iOS native video
 +  // player, also while the page doesn't show the video. handle finds the
