@@ -1,21 +1,8 @@
 diff --git a/gfx/thebes/CoreTextFontList.cpp b/gfx/thebes/CoreTextFontList.cpp
-index a4ec9ca5f83b..ab16e79d7e8a 100644
+index a4ec9ca5f83b..1e03fd22b98c 100644
 --- a/gfx/thebes/CoreTextFontList.cpp
 +++ b/gfx/thebes/CoreTextFontList.cpp
-@@ -351,6 +351,12 @@ nsresult CTFontEntry::ReadCMAP(FontInfoData* aFontInfoData) {
-   } else {
-     // if error occurred, initialize to null cmap
-     charmap = new gfxCharacterMap(0);
-+    if (!mIsDataUserFont) {
-+      // If cmap access is unavailable on iOS system fonts, force
-+      // CoreText shaping for this face instead of HarfBuzz table-driven
-+      // shaping.
-+      mRequiresAAT = true;
-+    }
-   }
-   if (setCharMap) {
-     // Temporarily retain charmap, until the shared version is
-@@ -385,7 +391,13 @@ gfxFont* CTFontEntry::CreateFontInstance(const gfxFontStyle* aFontStyle) {
+@@ -385,7 +385,13 @@ gfxFont* CTFontEntry::CreateFontInstance(const gfxFontStyle* aFontStyle) {
        return nullptr;
      }
      AutoWriteLock lock(mLock);
@@ -30,7 +17,7 @@ index a4ec9ca5f83b..ab16e79d7e8a 100644
      mUnscaledFont = unscaledFont;
    }
  
-@@ -444,6 +456,32 @@ CTFontEntry::CTFontEntry(const nsACString& aPostscriptName, WeightRange aWeight,
+@@ -444,6 +450,32 @@ CTFontEntry::CTFontEntry(const nsACString& aPostscriptName, WeightRange aWeight,
    mOpszAxis.mTag = 0;
  }
  
@@ -63,7 +50,7 @@ index a4ec9ca5f83b..ab16e79d7e8a 100644
  CTFontEntry::CTFontEntry(const nsACString& aPostscriptName, CGFontRef aFontRef,
                           WeightRange aWeight, WidthRange aWidth,
                           SlantStyleRange aStyle, bool aIsDataUserFont,
-@@ -481,6 +519,17 @@ gfxFontEntry* CTFontEntry::Clone() const {
+@@ -481,6 +513,17 @@ gfxFontEntry* CTFontEntry::Clone() const {
    fe->mStyleRange = mStyleRange;
    fe->mWidthRange = mWidthRange;
    fe->mFixedPitch = mFixedPitch;
@@ -81,7 +68,7 @@ index a4ec9ca5f83b..ab16e79d7e8a 100644
    return fe;
  }
  
-@@ -552,6 +601,12 @@ void CTFontEntry::InitSkrifaFontFace() {
+@@ -552,6 +595,12 @@ void CTFontEntry::InitSkrifaFontFace() {
  }
  #endif
  
@@ -94,7 +81,7 @@ index a4ec9ca5f83b..ab16e79d7e8a 100644
  CGFontRef CTFontEntry::GetFontRef() {
    {
      AutoReadLock lock(mLock);
-@@ -986,7 +1041,7 @@ void CTFontFamily::FindStyleVariationsLocked(FontInfoData* aFontInfoData) {
+@@ -986,7 +1035,7 @@ void CTFontFamily::FindStyleVariationsLocked(FontInfoData* aFontInfoData) {
    AUTO_PROFILER_LABEL_DYNAMIC_NSCSTRING("CTFontFamily::FindStyleVariations",
                                          LAYOUT, mName);
  
@@ -103,7 +90,7 @@ index a4ec9ca5f83b..ab16e79d7e8a 100644
      MOZ_ASSERT(gfxPlatform::HasVariationFontSupport());
  
      auto addToFamily = [&](CTFontRef aFont) MOZ_REQUIRES(mLock) {
-@@ -996,8 +1051,14 @@ void CTFontFamily::FindStyleVariationsLocked(FontInfoData* aFontInfoData) {
+@@ -996,8 +1045,14 @@ void CTFontFamily::FindStyleVariationsLocked(FontInfoData* aFontInfoData) {
        GetStringForCFString(psName, nameUTF16);
        CopyUTF16toUTF8(nameUTF16, nameUTF8);
  
@@ -118,7 +105,7 @@ index a4ec9ca5f83b..ab16e79d7e8a 100644
  
        // Set the appropriate style, assuming it may not have a variation range.
        CTFontSymbolicTraits traits = CTFontGetSymbolicTraits(aFont);
-@@ -1010,17 +1071,20 @@ void CTFontFamily::FindStyleVariationsLocked(FontInfoData* aFontInfoData) {
+@@ -1010,17 +1065,20 @@ void CTFontFamily::FindStyleVariationsLocked(FontInfoData* aFontInfoData) {
        AddFontEntryLocked(fe);
      };
  
@@ -147,7 +134,7 @@ index a4ec9ca5f83b..ab16e79d7e8a 100644
  
      SetHasStyles(true);
  
-@@ -1473,6 +1537,22 @@ gfxFontEntry* CoreTextFontList::PlatformGlobalFontFallback(
+@@ -1473,6 +1531,22 @@ gfxFontEntry* CoreTextFontList::PlatformGlobalFontFallback(
            }
          }
        }
@@ -170,7 +157,7 @@ index a4ec9ca5f83b..ab16e79d7e8a 100644
      }
    }
  
-@@ -1967,7 +2047,9 @@ void CoreTextFontList::InitSystemFontNames() {
+@@ -1967,7 +2041,9 @@ void CoreTextFontList::InitSystemFontNames() {
    // shared fontlist to manage "normal" fonts, because the hidden system fonts
    // may be excluded from the font list altogether. This family will be
    // populated based on the given NSFont.
@@ -181,7 +168,7 @@ index a4ec9ca5f83b..ab16e79d7e8a 100644
    if (fam) {
      nsAutoCString key;
      GenerateFontListKey(mSystemFontFamilyName, key);
-@@ -1978,14 +2060,10 @@ void CoreTextFontList::InitSystemFontNames() {
+@@ -1978,14 +2054,10 @@ void CoreTextFontList::InitSystemFontNames() {
  FontFamily CoreTextFontList::GetDefaultFontForPlatform(
      FontVisibilityProvider* aFontVisibilityProvider, const gfxFontStyle* aStyle,
      nsAtom* aLanguage) {

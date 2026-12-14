@@ -1,0 +1,13 @@
+diff --git a/gfx/thebes/gfxFontUtils.cpp b/gfx/thebes/gfxFontUtils.cpp
+index 97ecec51080e..a17bfc4595aa 100644
+--- a/gfx/thebes/gfxFontUtils.cpp
++++ b/gfx/thebes/gfxFontUtils.cpp
+@@ -404,7 +404,7 @@ nsresult gfxFontUtils::ReadCMAPTableFormat14(const uint8_t* aBuf,
+ // preferred on the Mac; on other platforms we allow the Microsoft-platform
+ // subtable to replace it.
+ 
+-#if defined(XP_MACOSX)
++#if defined(XP_DARWIN)
+ #  define acceptableFormat4(p, e, k)                                         \
+     (((p) == PLATFORM_ID_MICROSOFT && (e) == EncodingIDMicrosoft && !(k)) || \
+      ((p) == PLATFORM_ID_UNICODE))
