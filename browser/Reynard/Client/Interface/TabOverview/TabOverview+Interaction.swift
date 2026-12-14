@@ -148,6 +148,10 @@ extension TabOverview {
         return presentedTabLayout != .row && item !== interactivelyLiftingItem && !item.isPlaceholder
     }
     
+    private var closingLastItemOpensNewTab: Bool {
+        return items.count == 1 && mode == .regularTabs
+    }
+    
     func startClosing(_ item: TabOverviewItem) {
         guard !item.isClosing else {
             return
@@ -208,11 +212,15 @@ extension TabOverview {
             let translation = recognizer.translation(in: self).x
             let distance = isLeftToRight ? -translation : translation
             let passesThreshold = projectedDistance > UX.swipeCloseVelocityThreshold || distance > UX.swipeCloseDistanceThreshold
-            if canClose(item), recognizer.state == .ended, passesThreshold {
+            let closesItem = canClose(item) && recognizer.state == .ended && passesThreshold
+            if closesItem, closingLastItemOpensNewTab {
+                closeTab(for: item)
+            } else if closesItem {
                 item.isClosing = true
                 deferredClosingItems.append(item)
                 hideInteractivelyClosedItem(item)
             }
+            
             if !item.isClosing {
                 location.setDecelerationFactor(UX.itemDeceleration)
             }
@@ -229,7 +237,7 @@ extension TabOverview {
             return
         }
         
-        if items.count == 1 {
+        if items.count == 1, !closingLastItemOpensNewTab {
             startClosing(item)
             swipeCloseTranslation = 0
             item.interpolatedLocation?.setDecelerationFactor(UX.itemDeceleration)

@@ -124,22 +124,25 @@ final class TabOverviewItemView: UIView {
         let progress = usesRowLayout ? 0 : min(max(transitionProgress, 0), 1)
         let titlePadding = UX.titlePadding
         
+        let windowScale = windowSize.width > 0 ? bounds.width / windowSize.width : 1
+        let titleSpace = progress * (Self.titleHeight + titlePadding.top + titlePadding.bottom)
+        let aspectHeight = windowSize.height > 0 ? bounds.width / (windowSize.width / windowSize.height) : bounds.height
+        let availableContentHeight = roundToPixels(min(bounds.maxY - titleSpace, aspectHeight))
+        let pageHeight = roundToPixels(aspectHeight - windowScale * topBackdropHeight)
+        let contentHeight = min(availableContentHeight, pageHeight)
+        let titleRaise = availableContentHeight - contentHeight
+        
         let availableTitleWidth = bounds.width - titlePadding.left - titlePadding.right
         let titleWidth = min(titleView.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width, availableTitleWidth)
         titleView.frame = CGRect(
             x: titlePadding.left + (availableTitleWidth - titleWidth) / 2,
-            y: bounds.maxY - Self.titleHeight + titlePadding.top - titlePadding.bottom,
+            y: bounds.maxY - titleRaise - Self.titleHeight + titlePadding.top - titlePadding.bottom,
             width: titleWidth,
             height: Self.titleHeight
         )
         titleView.alpha = pow(progress, 3)
         
-        let windowScale = windowSize.width > 0 ? bounds.width / windowSize.width : 1
         let topInset = roundToPixels((1 - progress) * windowScale * topBackdropHeight)
-        let titleSpace = progress * (Self.titleHeight + titlePadding.top + titlePadding.bottom)
-        let aspectHeight = windowSize.height > 0 ? bounds.width / (windowSize.width / windowSize.height) : bounds.height
-        let contentHeight = roundToPixels(min(bounds.maxY - titleSpace, aspectHeight))
-        
         let clipperFrame = CGRect(x: 0, y: -topInset, width: bounds.width, height: topInset + contentHeight)
         snapshotClipperView.frame = clipperFrame
         shadowView.frame = clipperFrame
@@ -222,11 +225,9 @@ final class TabOverviewItemView: UIView {
         let scale = max(bounds.width / canvasSize.width, bounds.height / canvasSize.height)
         let canvasTop = (bounds.height - canvasSize.height * scale) / 2 - offsetY * canvasSize.width / bounds.width * scale
         let width = canvasSize.width * scale
-        let windowHeight = windowSize.width > 0 ? width * windowSize.height / windowSize.width : 0
-        let maximumRaise = max(canvasTop + windowHeight - bounds.height, 0)
         snapshotImageContentView.frame = CGRect(
             x: (bounds.width - width) / 2,
-            y: canvasTop - min(topBackdropHeight, maximumRaise),
+            y: canvasTop - topBackdropHeight,
             width: width,
             height: canvasSize.height * scale
         )
