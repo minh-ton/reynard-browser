@@ -421,7 +421,7 @@ final class FaviconStore {
     }
     
     private static func shouldInsetIcon(forTransparencyAnalysisResult result: Int) -> Bool {
-        return result == 0 || result == 2
+        return result == 0 || result == 2 || result >= 5
     }
     
     private func fetchAndCacheFavicon(for pageURL: URL) async -> UIImage? {

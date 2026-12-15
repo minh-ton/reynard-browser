@@ -1,5 +1,5 @@
 //
-//  PrivateBrowsingSectionViewController.swift
+//  PrivateBrowsingCollectionViewCell.swift
 //  Reynard
 //
 //  Created by Minh Ton on 23/6/26.
@@ -7,7 +7,7 @@
 
 import UIKit
 
-final class PrivateBrowsingSectionViewController: UIViewController {
+final class PrivateBrowsingCollectionViewCell: UICollectionViewCell {
     private enum UX {
         static let horizontalInset: CGFloat = 2
         static let sectionBottomSpacing: CGFloat = 24
@@ -27,8 +27,7 @@ final class PrivateBrowsingSectionViewController: UIViewController {
         static let expandedContentBottomInset: CGFloat = 32
     }
     
-    private var contentMode: HomepageContentMode = .embeddedNarrow
-    private var isPrivateBrowsing = false
+    static let reuseIdentifier = "PrivateBrowsingCollectionViewCell"
     
     private let cardView: UIView = {
         let view = UIView()
@@ -40,7 +39,7 @@ final class PrivateBrowsingSectionViewController: UIViewController {
         return view
     }()
     
-    private let backgroundView: UIVisualEffectView = {
+    private let blurView: UIVisualEffectView = {
         let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
         view.translatesAutoresizingMaskIntoConstraints = false
         view.isUserInteractionEnabled = false
@@ -96,33 +95,17 @@ final class PrivateBrowsingSectionViewController: UIViewController {
     
     // MARK: - Lifecycle
     
-    override func viewDidLoad() {
-        super.viewDidLoad()
+    override init(frame: CGRect) {
+        super.init(frame: frame)
         configureView()
-        updateContentInsets()
-        updateVisibility()
     }
     
-    func setContentMode(_ contentMode: HomepageContentMode) {
-        guard self.contentMode != contentMode else {
-            return
-        }
-        
-        self.contentMode = contentMode
-        if isViewLoaded {
-            updateContentInsets()
-        }
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
     
-    func setPrivateBrowsing(_ isPrivateBrowsing: Bool) {
-        guard self.isPrivateBrowsing != isPrivateBrowsing else {
-            return
-        }
-        
-        self.isPrivateBrowsing = isPrivateBrowsing
-        if isViewLoaded {
-            updateVisibility()
-        }
+    func configure(contentMode: HomepageContentMode) {
+        cardView.directionalLayoutMargins = contentInsets(for: contentMode)
     }
     
     // MARK: - Configuration
@@ -134,12 +117,12 @@ final class PrivateBrowsingSectionViewController: UIViewController {
     }
     
     private func configureAppearance() {
-        view.backgroundColor = .clear
+        contentView.backgroundColor = .clear
     }
     
     private func configureHierarchy() {
-        view.addSubview(cardView)
-        cardView.addSubview(backgroundView)
+        contentView.addSubview(cardView)
+        cardView.addSubview(blurView)
         cardView.addSubview(textContainerView)
         textContainerView.addSubview(textStackView)
         textStackView.addArrangedSubview(titleLabel)
@@ -153,15 +136,15 @@ final class PrivateBrowsingSectionViewController: UIViewController {
         preferredContentWidthConstraint.priority = .defaultHigh
         
         NSLayoutConstraint.activate([
-            cardView.topAnchor.constraint(equalTo: view.topAnchor),
-            cardView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: UX.horizontalInset),
-            cardView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -UX.horizontalInset),
-            cardView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -UX.sectionBottomSpacing),
+            cardView.topAnchor.constraint(equalTo: contentView.topAnchor),
+            cardView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: UX.horizontalInset),
+            cardView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -UX.horizontalInset),
+            cardView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -UX.sectionBottomSpacing),
             
-            backgroundView.topAnchor.constraint(equalTo: cardView.topAnchor),
-            backgroundView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor),
-            backgroundView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor),
-            backgroundView.bottomAnchor.constraint(equalTo: cardView.bottomAnchor),
+            blurView.topAnchor.constraint(equalTo: cardView.topAnchor),
+            blurView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor),
+            blurView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor),
+            blurView.bottomAnchor.constraint(equalTo: cardView.bottomAnchor),
             
             textContainerView.topAnchor.constraint(equalTo: cardView.layoutMarginsGuide.topAnchor),
             textContainerView.bottomAnchor.constraint(equalTo: cardView.layoutMarginsGuide.bottomAnchor),
@@ -180,15 +163,7 @@ final class PrivateBrowsingSectionViewController: UIViewController {
     
     // MARK: - Layout
     
-    private func updateContentInsets() {
-        cardView.directionalLayoutMargins = contentInsets
-    }
-    
-    private func updateVisibility() {
-        view.isHidden = !isPrivateBrowsing
-    }
-    
-    private var contentInsets: NSDirectionalEdgeInsets {
+    private func contentInsets(for contentMode: HomepageContentMode) -> NSDirectionalEdgeInsets {
         switch contentMode {
         case .embeddedNarrow, .detachedNarrow:
             return NSDirectionalEdgeInsets(

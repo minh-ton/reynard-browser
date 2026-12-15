@@ -7,13 +7,13 @@
 
 import UIKit
 
-enum HomepageRecommendation: CaseIterable, Hashable {
+nonisolated enum HomepageRecommendation: CaseIterable, Hashable {
     case performance
     case updateAvailable
     case donation
 }
 
-enum HomepageSection: CaseIterable, Hashable {
+nonisolated enum HomepageSection: CaseIterable, Hashable {
     case recommendation(HomepageRecommendation)
     case privateBrowsing
     case favorites
@@ -30,16 +30,20 @@ enum HomepageSection: CaseIterable, Hashable {
     }
 }
 
+nonisolated enum HomepageItem: Hashable {
+    case recommendation(HomepageRecommendation)
+    case privateBrowsing
+    case favorite(guid: String)
+    case frequentlyVisited
+    case recentlyClosedTab(UUID)
+}
+
 protocol HomepageSectionDelegate: AnyObject {
-    func homepageSection(_ viewController: UIViewController, didRequestOpenURL url: URL, disposition: TabOpenDisposition)
-    func homepageSection(
-        _ viewController: UIViewController,
-        didRequestShareURL url: URL,
-        sourceView: UIView
-    )
-    func homepageSection(_ viewController: UIViewController, didRequestHideFromSuggestions siteID: Int64)
-    func homepageSection(_ viewController: UIViewController, didSelectRecentlyClosedTab id: UUID)
-    func homepageSectionDidSelectSettings(_ viewController: UIViewController)
-    func homepageSection(_ viewController: UIViewController, didSelectFolder folder: BookmarkFolderSnapshot)
+    func homepageDidRequestOpenURL(_ url: URL, disposition: TabOpenDisposition)
+    func homepageDidRequestShareURL(_ url: URL, sourceView: UIView)
+    func homepageDidRequestHideFromSuggestions(siteID: Int64)
+    func homepageDidSelectRecentlyClosedTab(id: UUID)
+    func homepageDidSelectSettings()
+    func homepageDidSelectFolder(_ folder: BookmarkFolderSnapshot)
     func homepageDidStartScrolling()
 }

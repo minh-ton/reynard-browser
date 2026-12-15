@@ -1,5 +1,5 @@
 //
-//  DonationRecommendationViewController.swift
+//  DonationRecommendationCollectionViewCell.swift
 //  Reynard
 //
 //  Created by Minh Ton on 24/6/26.
@@ -7,7 +7,7 @@
 
 import UIKit
 
-final class DonationRecommendationViewController: UIViewController, HomepageRecommendationViewController {
+final class DonationRecommendationCollectionViewCell: UICollectionViewCell {
     private enum UX {
         static let horizontalInset: CGFloat = 2
         static let sectionBottomSpacing: CGFloat = 24
@@ -39,10 +39,11 @@ final class DonationRecommendationViewController: UIViewController, HomepageReco
         static let buyMeACoffee = URL(string: "https://buymeacoffee.com/hnimnot")!
     }
     
+    static let reuseIdentifier = "DonationRecommendationCollectionViewCell"
+    
     weak var delegate: HomepageSectionDelegate?
     
-    private var contentMode: HomepageContentMode = .embeddedNarrow
-    private var isPrivateBrowsing = false
+    private var homepageContentMode: HomepageContentMode = .embeddedNarrow
     
     private let cardView: UIView = {
         let view = UIView()
@@ -56,7 +57,7 @@ final class DonationRecommendationViewController: UIViewController, HomepageReco
         return view
     }()
     
-    private let backgroundView: UIVisualEffectView = {
+    private let blurView: UIVisualEffectView = {
         let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
         view.translatesAutoresizingMaskIntoConstraints = false
         view.isUserInteractionEnabled = false
@@ -151,50 +152,45 @@ final class DonationRecommendationViewController: UIViewController, HomepageReco
     
     // MARK: - Lifecycle
     
-    deinit {
-        NotificationCenter.default.removeObserver(self)
-    }
-    
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        observeUpdates()
+    override init(frame: CGRect) {
+        super.init(frame: frame)
         configureView()
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func preferredLayoutAttributesFitting(_ layoutAttributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
+        updateActionButtonLayout(cardWidth: layoutAttributes.size.width - (UX.horizontalInset * 2))
+        return super.preferredLayoutAttributesFitting(layoutAttributes)
+    }
+    
+    func configure(contentMode: HomepageContentMode) {
+        homepageContentMode = contentMode
         updateContentInsets()
-        updateRecommendationState()
     }
     
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        updateRecommendationState()
-    }
-    
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        updateActionButtonLayout()
-    }
-    
-    func setContentMode(_ contentMode: HomepageContentMode) {
-        guard self.contentMode != contentMode else {
-            return
+    static func isRecommendationShown(isPrivateBrowsing: Bool, contentMode: HomepageContentMode) -> Bool {
+        if isPrivateBrowsing || contentMode.isDetached {
+            return false
         }
         
-        self.contentMode = contentMode
-        if isViewLoaded {
-            updateContentInsets()
-            updateRecommendationState()
-            updateActionButtonLayout()
-        }
-    }
-    
-    func setPrivateBrowsing(_ isPrivateBrowsing: Bool) {
-        guard self.isPrivateBrowsing != isPrivateBrowsing else {
-            return
+        if PerformanceRecommendationCollectionViewCell.isRecommendationShown(
+            isPrivateBrowsing: isPrivateBrowsing,
+            contentMode: contentMode
+        ) {
+            return false
         }
         
-        self.isPrivateBrowsing = isPrivateBrowsing
-        if isViewLoaded {
-            updateRecommendationState()
+        if UpdateAvailableCollectionViewCell.isRecommendationShown(
+            isPrivateBrowsing: isPrivateBrowsing,
+            contentMode: contentMode
+        ) {
+            return false
         }
+        
+        return Date() >= Prefs.HomepageSettings.donationRecommendationShowTime
     }
     
     // MARK: - Configuration
@@ -206,15 +202,16 @@ final class DonationRecommendationViewController: UIViewController, HomepageReco
     }
     
     private func configureAppearance() {
-        view.backgroundColor = .clear
-        view.clipsToBounds = false
+        contentView.backgroundColor = .clear
+        clipsToBounds = false
+        contentView.clipsToBounds = false
     }
     
     private func configureHierarchy() {
-        view.addSubview(cardView)
-        view.addSubview(coffeeImageView)
+        contentView.addSubview(cardView)
+        contentView.addSubview(coffeeImageView)
         
-        cardView.addSubview(backgroundView)
+        cardView.addSubview(blurView)
         cardView.addSubview(tintView)
         cardView.addSubview(textStackView)
         
@@ -230,15 +227,15 @@ final class DonationRecommendationViewController: UIViewController, HomepageReco
     
     private func configureConstraints() {
         NSLayoutConstraint.activate([
-            cardView.topAnchor.constraint(equalTo: view.topAnchor),
-            cardView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: UX.horizontalInset),
-            cardView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -UX.horizontalInset),
-            cardView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -UX.sectionBottomSpacing),
+            cardView.topAnchor.constraint(equalTo: contentView.topAnchor),
+            cardView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: UX.horizontalInset),
+            cardView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -UX.horizontalInset),
+            cardView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -UX.sectionBottomSpacing),
             
-            backgroundView.topAnchor.constraint(equalTo: cardView.topAnchor),
-            backgroundView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor),
-            backgroundView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor),
-            backgroundView.bottomAnchor.constraint(equalTo: cardView.bottomAnchor),
+            blurView.topAnchor.constraint(equalTo: cardView.topAnchor),
+            blurView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor),
+            blurView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor),
+            blurView.bottomAnchor.constraint(equalTo: cardView.bottomAnchor),
             
             tintView.topAnchor.constraint(equalTo: cardView.topAnchor),
             tintView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor),
@@ -274,30 +271,18 @@ final class DonationRecommendationViewController: UIViewController, HomepageReco
         return button
     }
     
-    private func observeUpdates() {
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(appUpdateAvailable),
-            name: .appUpdateAvailable,
-            object: nil
-        )
-    }
     
     // MARK: - Actions
     
     @objc private func openDonationLink() {
-        delegate?.homepageSection(self, didRequestOpenURL: DonationRecommendationLink.buyMeACoffee, disposition: .currentTab)
+        delegate?.homepageDidRequestOpenURL(DonationRecommendationLink.buyMeACoffee, disposition: .currentTab)
     }
     
     @objc private func postponeDonationRecommendation() {
         let multiplier = max(Prefs.HomepageSettings.donationRecommendationMultiplier, 1)
         Prefs.HomepageSettings.donationRecommendationShowTime = nextDonationRecommendationShowTime(months: multiplier)
         Prefs.HomepageSettings.donationRecommendationMultiplier = multiplier * 2
-        updateRecommendationState()
-    }
-    
-    @objc private func appUpdateAvailable() {
-        updateRecommendationState()
+        NotificationCenter.default.post(name: .homepageSettingsDidChange, object: nil)
     }
     
     // MARK: - Layout
@@ -306,12 +291,8 @@ final class DonationRecommendationViewController: UIViewController, HomepageReco
         cardView.directionalLayoutMargins = contentInsets
     }
     
-    private func updateRecommendationState() {
-        view.isHidden = !isRecommendationShown
-    }
-    
-    private func updateActionButtonLayout() {
-        let availableButtonWidth = cardView.bounds.width - cardView.directionalLayoutMargins.leading - cardView.directionalLayoutMargins.trailing
+    private func updateActionButtonLayout(cardWidth: CGFloat) {
+        let availableButtonWidth = cardWidth - cardView.directionalLayoutMargins.leading - cardView.directionalLayoutMargins.trailing
         guard availableButtonWidth > 0 else {
             return
         }
@@ -328,7 +309,7 @@ final class DonationRecommendationViewController: UIViewController, HomepageReco
     }
     
     private var contentInsets: NSDirectionalEdgeInsets {
-        switch contentMode {
+        switch homepageContentMode {
         case .embeddedNarrow, .detachedNarrow:
             return NSDirectionalEdgeInsets(
                 top: UX.narrowContentTopInset,
@@ -354,28 +335,6 @@ final class DonationRecommendationViewController: UIViewController, HomepageReco
     }
     
     // MARK: - Helpers
-    
-    private var isRecommendationShown: Bool {
-        if isPrivateBrowsing || contentMode.isDetached {
-            return false
-        }
-        
-        if PerformanceRecommendationViewController.isRecommendationShown(
-            isPrivateBrowsing: isPrivateBrowsing,
-            contentMode: contentMode
-        ) {
-            return false
-        }
-        
-        if UpdateAvailableViewController.isRecommendationShown(
-            isPrivateBrowsing: isPrivateBrowsing,
-            contentMode: contentMode
-        ) {
-            return false
-        }
-        
-        return Date() >= Prefs.HomepageSettings.donationRecommendationShowTime
-    }
     
     private func nextDonationRecommendationShowTime(months: Int) -> Date {
         return Calendar.current.date(byAdding: .month, value: months, to: Date()) ?? Date().addingTimeInterval(TimeInterval(months * 30 * 86_400))

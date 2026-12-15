@@ -398,7 +398,7 @@ extension HomepageOverlayCoordinator: AddressBarSearchDelegate {
 // MARK: - Homepage Section Delegate
 
 extension HomepageOverlayCoordinator: HomepageSectionDelegate {
-    func homepageSection(_ viewController: UIViewController, didRequestOpenURL url: URL, disposition: TabOpenDisposition) {
+    func homepageDidRequestOpenURL(_ url: URL, disposition: TabOpenDisposition) {
         overlayCoordinator.clearAddressBarScrollDismissal(for: .homepage)
         browserChrome.addressBar.setEditingState(.inactive)
         delegate?.updateHomepageLayout(animated: true, duration: UX.layoutAnimationDuration)
@@ -408,22 +408,18 @@ extension HomepageOverlayCoordinator: HomepageSectionDelegate {
         dismiss(animated: true)
     }
     
-    func homepageSection(
-        _ viewController: UIViewController,
-        didRequestShareURL url: URL,
-        sourceView: UIView
-    ) {
+    func homepageDidRequestShareURL(_ url: URL, sourceView: UIView) {
         delegate?.shareURLFromHomepage(
             url,
             sourceView: sourceView
         )
     }
     
-    func homepageSection(_ viewController: UIViewController, didRequestHideFromSuggestions siteID: Int64) {
+    func homepageDidRequestHideFromSuggestions(siteID: Int64) {
         HistoryStore.shared.hideFromSuggestions(siteID: siteID)
     }
     
-    func homepageSection(_ viewController: UIViewController, didSelectRecentlyClosedTab id: UUID) {
+    func homepageDidSelectRecentlyClosedTab(id: UUID) {
         overlayCoordinator.clearAddressBarScrollDismissal(for: .homepage)
         browserChrome.addressBar.setEditingState(.inactive)
         delegate?.updateHomepageLayout(animated: true, duration: UX.layoutAnimationDuration)
@@ -436,7 +432,7 @@ extension HomepageOverlayCoordinator: HomepageSectionDelegate {
         dismiss(animated: true)
     }
     
-    func homepageSectionDidSelectSettings(_ viewController: UIViewController) {
+    func homepageDidSelectSettings() {
         overlayCoordinator.clearAddressBarScrollDismissal(for: .homepage)
         browserChrome.addressBar.setEditingState(.inactive)
         delegate?.updateHomepageLayout(animated: true, duration: UX.layoutAnimationDuration)
@@ -444,7 +440,7 @@ extension HomepageOverlayCoordinator: HomepageSectionDelegate {
         delegate?.endHomepageEditing()
     }
     
-    func homepageSection(_ viewController: UIViewController, didSelectFolder folder: BookmarkFolderSnapshot) {
+    func homepageDidSelectFolder(_ folder: BookmarkFolderSnapshot) {
         homepageViewController.showFolder(folder)
     }
     

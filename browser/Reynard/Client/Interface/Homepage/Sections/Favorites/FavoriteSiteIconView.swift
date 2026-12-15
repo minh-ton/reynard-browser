@@ -15,7 +15,8 @@ final class FavoriteSiteIconView: UIView {
     private let imageView: UIImageView = {
         let view = UIImageView()
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.contentMode = .scaleAspectFit
+        view.contentMode = .scaleAspectFill
+        view.clipsToBounds = true
         view.tintColor = .secondaryLabel
         return view
     }()

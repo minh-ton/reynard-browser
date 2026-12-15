@@ -1,5 +1,5 @@
 //
-//  PerformanceRecommendationViewController.swift
+//  PerformanceRecommendationCollectionViewCell.swift
 //  Reynard
 //
 //  Created by Minh Ton on 24/6/26.
@@ -7,7 +7,7 @@
 
 import UIKit
 
-final class PerformanceRecommendationViewController: UIViewController, HomepageRecommendationViewController {
+final class PerformanceRecommendationCollectionViewCell: UICollectionViewCell {
     private enum UX {
         static let horizontalInset: CGFloat = 2
         static let sectionBottomSpacing: CGFloat = 24
@@ -94,11 +94,12 @@ final class PerformanceRecommendationViewController: UIViewController, HomepageR
         }
     }
     
+    static let reuseIdentifier = "PerformanceRecommendationCollectionViewCell"
+    
     weak var delegate: HomepageSectionDelegate?
     
-    private var contentMode: HomepageContentMode = .embeddedNarrow
+    private var homepageContentMode: HomepageContentMode = .embeddedNarrow
     private var currentRecommendation: PerformanceRecommendationContent?
-    private var isPrivateBrowsing = false
     
     private let cardView: UIView = {
         let view = UIView()
@@ -110,7 +111,7 @@ final class PerformanceRecommendationViewController: UIViewController, HomepageR
         return view
     }()
     
-    private let backgroundView: UIVisualEffectView = {
+    private let blurView: UIVisualEffectView = {
         let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
         view.translatesAutoresizingMaskIntoConstraints = false
         view.isUserInteractionEnabled = false
@@ -188,45 +189,24 @@ final class PerformanceRecommendationViewController: UIViewController, HomepageR
     
     // MARK: - Lifecycle
     
-    override func viewDidLoad() {
-        super.viewDidLoad()
+    override init(frame: CGRect) {
+        super.init(frame: frame)
         configureView()
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func preferredLayoutAttributesFitting(_ layoutAttributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
+        updateActionButtonLayout(cardWidth: layoutAttributes.size.width - (UX.horizontalInset * 2))
+        return super.preferredLayoutAttributesFitting(layoutAttributes)
+    }
+    
+    func configure(contentMode: HomepageContentMode) {
+        homepageContentMode = contentMode
         updateContentInsets()
-        updateRecommendationState()
-    }
-    
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        updateRecommendationState()
-    }
-    
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        updateActionButtonLayout()
-    }
-    
-    func setContentMode(_ contentMode: HomepageContentMode) {
-        guard self.contentMode != contentMode else {
-            return
-        }
-        
-        self.contentMode = contentMode
-        if isViewLoaded {
-            updateContentInsets()
-            updateRecommendationState()
-            updateActionButtonLayout()
-        }
-    }
-    
-    func setPrivateBrowsing(_ isPrivateBrowsing: Bool) {
-        guard self.isPrivateBrowsing != isPrivateBrowsing else {
-            return
-        }
-        
-        self.isPrivateBrowsing = isPrivateBrowsing
-        if isViewLoaded {
-            updateRecommendationState()
-        }
+        updateRecommendationContent()
     }
     
     static func isRecommendationShown(isPrivateBrowsing: Bool, contentMode: HomepageContentMode) -> Bool {
@@ -242,12 +222,12 @@ final class PerformanceRecommendationViewController: UIViewController, HomepageR
     }
     
     private func configureAppearance() {
-        view.backgroundColor = .clear
+        contentView.backgroundColor = .clear
     }
     
     private func configureHierarchy() {
-        view.addSubview(cardView)
-        cardView.addSubview(backgroundView)
+        contentView.addSubview(cardView)
+        cardView.addSubview(blurView)
         cardView.addSubview(textStackView)
         
         textStackView.addArrangedSubview(titleLabel)
@@ -262,15 +242,15 @@ final class PerformanceRecommendationViewController: UIViewController, HomepageR
     
     private func configureConstraints() {
         NSLayoutConstraint.activate([
-            cardView.topAnchor.constraint(equalTo: view.topAnchor),
-            cardView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: UX.horizontalInset),
-            cardView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -UX.horizontalInset),
-            cardView.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -UX.sectionBottomSpacing),
+            cardView.topAnchor.constraint(equalTo: contentView.topAnchor),
+            cardView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: UX.horizontalInset),
+            cardView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -UX.horizontalInset),
+            cardView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -UX.sectionBottomSpacing),
             
-            backgroundView.topAnchor.constraint(equalTo: cardView.topAnchor),
-            backgroundView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor),
-            backgroundView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor),
-            backgroundView.bottomAnchor.constraint(equalTo: cardView.bottomAnchor),
+            blurView.topAnchor.constraint(equalTo: cardView.topAnchor),
+            blurView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor),
+            blurView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor),
+            blurView.bottomAnchor.constraint(equalTo: cardView.bottomAnchor),
             
             textStackView.topAnchor.constraint(equalTo: cardView.layoutMarginsGuide.topAnchor),
             textStackView.leadingAnchor.constraint(equalTo: cardView.layoutMarginsGuide.leadingAnchor),
@@ -313,9 +293,9 @@ final class PerformanceRecommendationViewController: UIViewController, HomepageR
         
         switch action {
         case .settings:
-            delegate?.homepageSectionDidSelectSettings(self)
+            delegate?.homepageDidSelectSettings()
         case let .openURL(url):
-            delegate?.homepageSection(self, didRequestOpenURL: url, disposition: .currentTab)
+            delegate?.homepageDidRequestOpenURL(url, disposition: .currentTab)
         }
     }
     
@@ -325,28 +305,20 @@ final class PerformanceRecommendationViewController: UIViewController, HomepageR
         cardView.directionalLayoutMargins = contentInsets
     }
     
-    private func updateRecommendationState() {
-        guard let content = resolvedContent else {
-            currentRecommendation = nil
-            view.isHidden = true
+    private func updateRecommendationContent() {
+        currentRecommendation = Self.resolvedContent(isPrivateBrowsing: false, contentMode: homepageContentMode)
+        guard let content = currentRecommendation else {
             return
         }
         
-        currentRecommendation = content
-        updateRecommendationContent(content)
-        updateActionButtonLayout()
-        view.isHidden = false
-    }
-    
-    private func updateRecommendationContent(_ content: PerformanceRecommendationContent) {
         titleLabel.text = content.title
         messageLabel.text = content.message
         primaryActionButton.setTitle(content.primaryButtonTitle, for: .normal)
         secondaryActionButton.setTitle(content.secondaryButtonTitle, for: .normal)
     }
     
-    private func updateActionButtonLayout() {
-        let availableButtonWidth = cardView.bounds.width - cardView.directionalLayoutMargins.leading - cardView.directionalLayoutMargins.trailing
+    private func updateActionButtonLayout(cardWidth: CGFloat) {
+        let availableButtonWidth = cardWidth - cardView.directionalLayoutMargins.leading - cardView.directionalLayoutMargins.trailing
         guard availableButtonWidth > 0 else {
             return
         }
@@ -363,7 +335,7 @@ final class PerformanceRecommendationViewController: UIViewController, HomepageR
     }
     
     private var contentInsets: NSDirectionalEdgeInsets {
-        switch contentMode {
+        switch homepageContentMode {
         case .embeddedNarrow, .detachedNarrow:
             return NSDirectionalEdgeInsets(
                 top: UX.narrowContentTopInset,
@@ -390,10 +362,6 @@ final class PerformanceRecommendationViewController: UIViewController, HomepageR
     
     // MARK: - Helpers
     
-    private var resolvedContent: PerformanceRecommendationContent? {
-        return Self.resolvedContent(isPrivateBrowsing: isPrivateBrowsing, contentMode: contentMode)
-    }
-    
     private static func resolvedContent(isPrivateBrowsing: Bool, contentMode: HomepageContentMode) -> PerformanceRecommendationContent? {
         guard Prefs.HomepageSettings.showsRecommendations else {
             return nil
@@ -402,7 +370,7 @@ final class PerformanceRecommendationViewController: UIViewController, HomepageR
         if isPrivateBrowsing || contentMode.isDetached {
             return nil
         }
-
+        
         if getEntitlementValue("com.apple.private.security.no-sandbox") {
             return nil
         }

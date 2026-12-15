@@ -1,5 +1,5 @@
 //
-//  FrequentlyVisitedSiteCardView.swift
+//  FrequentlyVisitedSiteCollectionViewCell.swift
 //  Reynard
 //
 //  Created by Minh Ton on 24/6/26.
@@ -7,7 +7,7 @@
 
 import UIKit
 
-final class FrequentlyVisitedSiteCardView: UIControl {
+final class FrequentlyVisitedSiteCollectionViewCell: UICollectionViewCell {
     private enum UX {
         static let previewCornerRadius: CGFloat = 17
         static let previewImageViewPadding: CGFloat = 3
@@ -24,11 +24,13 @@ final class FrequentlyVisitedSiteCardView: UIControl {
         static let shadowOffsetHeight: CGFloat = 2
     }
     
+    static let reuseIdentifier = "FrequentlyVisitedSiteCollectionViewCell"
+    
     private static let titleFont = UIFontMetrics(forTextStyle: .caption1).scaledFont(
         for: .systemFont(ofSize: UX.titleFontSize, weight: .regular)
     )
     
-    private let backgroundView: UIVisualEffectView = {
+    private let blurView: UIVisualEffectView = {
         let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
         view.translatesAutoresizingMaskIntoConstraints = false
         view.isUserInteractionEnabled = false
@@ -66,7 +68,7 @@ final class FrequentlyVisitedSiteCardView: UIControl {
     private let titleLabel: FrequentlyVisitedCardLabel = {
         let label = FrequentlyVisitedCardLabel()
         label.translatesAutoresizingMaskIntoConstraints = false
-        label.font = FrequentlyVisitedSiteCardView.titleFont
+        label.font = FrequentlyVisitedSiteCollectionViewCell.titleFont
         label.textColor = .label
         label.numberOfLines = 2
         label.adjustsFontForContentSizeCategory = true
@@ -135,23 +137,23 @@ final class FrequentlyVisitedSiteCardView: UIControl {
     }
     
     private func configureHierarchy() {
-        addSubview(backgroundView)
-        addSubview(previewView)
+        contentView.addSubview(blurView)
+        contentView.addSubview(previewView)
         previewView.addSubview(previewImageView)
         previewView.addSubview(iconView)
-        addSubview(titleLabel)
+        contentView.addSubview(titleLabel)
     }
     
     private func configureConstraints() {
         NSLayoutConstraint.activate([
-            backgroundView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            backgroundView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            backgroundView.topAnchor.constraint(equalTo: topAnchor),
-            backgroundView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            blurView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            blurView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            blurView.topAnchor.constraint(equalTo: contentView.topAnchor),
+            blurView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             
-            previewView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: UX.previewImageViewPadding),
-            previewView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -UX.previewImageViewPadding),
-            previewView.topAnchor.constraint(equalTo: topAnchor, constant: UX.previewImageViewPadding),
+            previewView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: UX.previewImageViewPadding),
+            previewView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -UX.previewImageViewPadding),
+            previewView.topAnchor.constraint(equalTo: contentView.topAnchor, constant: UX.previewImageViewPadding),
             previewView.heightAnchor.constraint(equalTo: previewView.widthAnchor, multiplier: UX.previewAspectRatio),
             
             previewImageView.leadingAnchor.constraint(equalTo: previewView.leadingAnchor),
@@ -164,11 +166,11 @@ final class FrequentlyVisitedSiteCardView: UIControl {
             iconView.widthAnchor.constraint(equalToConstant: UX.iconSize),
             iconView.heightAnchor.constraint(equalToConstant: UX.iconSize),
             
-            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: UX.titleHorizontalInset),
-            titleLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -UX.titleHorizontalInset),
+            titleLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: UX.titleHorizontalInset),
+            titleLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -UX.titleHorizontalInset),
             titleLabel.topAnchor.constraint(equalTo: previewView.bottomAnchor, constant: UX.titleTopSpacing),
             titleLabel.heightAnchor.constraint(equalToConstant: UX.titleHeight),
-            titleLabel.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -UX.titleBottomSpacing),
+            titleLabel.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -UX.titleBottomSpacing),
         ])
     }
     
