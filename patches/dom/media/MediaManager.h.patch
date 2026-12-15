@@ -1,5 +1,5 @@
 diff --git a/dom/media/MediaManager.h b/dom/media/MediaManager.h
-index 820e07f8cc1b..8d06ffa6b64f 100644
+index 04123966fa63..545c6a44c6d9 100644
 --- a/dom/media/MediaManager.h
 +++ b/dom/media/MediaManager.h
 @@ -89,7 +89,8 @@ class MediaDevice final {

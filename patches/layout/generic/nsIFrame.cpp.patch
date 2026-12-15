@@ -1,5 +1,5 @@
 diff --git a/layout/generic/nsIFrame.cpp b/layout/generic/nsIFrame.cpp
-index 57f56e6de8eb..f2213a952b8e 100644
+index 242804df0127..023361f58cac 100644
 --- a/layout/generic/nsIFrame.cpp
 +++ b/layout/generic/nsIFrame.cpp
 @@ -3531,6 +3531,9 @@ void nsIFrame::BuildDisplayListForStackingContext(
