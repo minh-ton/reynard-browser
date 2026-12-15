@@ -12,6 +12,7 @@ final class UpdateAvailableCollectionViewCell: UICollectionViewCell {
         static let horizontalInset: CGFloat = 2
         static let sectionBottomSpacing: CGFloat = 24
         static let cornerRadius: CGFloat = 17
+        static let blurEffect = UIBlurEffect(style: .systemChromeMaterial)
         static let labelSpacing: CGFloat = 8
         static let buttonStackTopSpacing: CGFloat = 14
         static let buttonSpacing: CGFloat = 22
@@ -46,7 +47,7 @@ final class UpdateAvailableCollectionViewCell: UICollectionViewCell {
     }()
     
     private let blurView: UIVisualEffectView = {
-        let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
+        let view = UIVisualEffectView(effect: UX.blurEffect)
         view.translatesAutoresizingMaskIntoConstraints = false
         view.isUserInteractionEnabled = false
         view.layer.cornerCurve = .continuous
@@ -122,6 +123,11 @@ final class UpdateAvailableCollectionViewCell: UICollectionViewCell {
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
+        super.apply(layoutAttributes)
+        applyBannerAlpha(layoutAttributes.alpha, blurView: blurView, effect: UX.blurEffect, fadingViews: [textStackView])
     }
     
     override func preferredLayoutAttributesFitting(_ layoutAttributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {

@@ -12,6 +12,7 @@ final class DonationRecommendationCollectionViewCell: UICollectionViewCell {
         static let horizontalInset: CGFloat = 2
         static let sectionBottomSpacing: CGFloat = 24
         static let cornerRadius: CGFloat = 17
+        static let blurEffect = UIBlurEffect(style: .systemChromeMaterial)
         static let borderWidth: CGFloat = 2
         static let labelSpacing: CGFloat = 8
         static let buttonStackTopSpacing: CGFloat = 14
@@ -50,15 +51,13 @@ final class DonationRecommendationCollectionViewCell: UICollectionViewCell {
         view.translatesAutoresizingMaskIntoConstraints = false
         view.layer.cornerCurve = .continuous
         view.layer.cornerRadius = UX.cornerRadius
-        view.layer.borderColor = UIColor.systemYellow.cgColor
-        view.layer.borderWidth = UX.borderWidth
         view.clipsToBounds = true
         view.backgroundColor = .clear
         return view
     }()
     
     private let blurView: UIVisualEffectView = {
-        let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
+        let view = UIVisualEffectView(effect: UX.blurEffect)
         view.translatesAutoresizingMaskIntoConstraints = false
         view.isUserInteractionEnabled = false
         view.layer.cornerCurve = .continuous
@@ -71,6 +70,10 @@ final class DonationRecommendationCollectionViewCell: UICollectionViewCell {
         let view = UIView()
         view.translatesAutoresizingMaskIntoConstraints = false
         view.backgroundColor = UIColor.systemYellow.withAlphaComponent(0.08)
+        view.layer.cornerCurve = .continuous
+        view.layer.cornerRadius = UX.cornerRadius
+        view.layer.borderColor = UIColor.systemYellow.cgColor
+        view.layer.borderWidth = UX.borderWidth
         view.isUserInteractionEnabled = false
         return view
     }()
@@ -159,6 +162,11 @@ final class DonationRecommendationCollectionViewCell: UICollectionViewCell {
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
+        super.apply(layoutAttributes)
+        applyBannerAlpha(layoutAttributes.alpha, blurView: blurView, effect: UX.blurEffect, fadingViews: [tintView, textStackView, coffeeImageView])
     }
     
     override func preferredLayoutAttributesFitting(_ layoutAttributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {

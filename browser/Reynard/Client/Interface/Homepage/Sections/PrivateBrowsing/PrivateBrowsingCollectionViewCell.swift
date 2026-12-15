@@ -12,6 +12,7 @@ final class PrivateBrowsingCollectionViewCell: UICollectionViewCell {
         static let horizontalInset: CGFloat = 2
         static let sectionBottomSpacing: CGFloat = 24
         static let cornerRadius: CGFloat = 17
+        static let blurEffect = UIBlurEffect(style: .systemChromeMaterial)
         static let titleFontSize: CGFloat = 28
         static let messageFontSize: CGFloat = 17
         static let labelSpacing: CGFloat = 10
@@ -40,7 +41,7 @@ final class PrivateBrowsingCollectionViewCell: UICollectionViewCell {
     }()
     
     private let blurView: UIVisualEffectView = {
-        let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
+        let view = UIVisualEffectView(effect: UX.blurEffect)
         view.translatesAutoresizingMaskIntoConstraints = false
         view.isUserInteractionEnabled = false
         view.layer.cornerCurve = .continuous
@@ -102,6 +103,11 @@ final class PrivateBrowsingCollectionViewCell: UICollectionViewCell {
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
+        super.apply(layoutAttributes)
+        applyBannerAlpha(layoutAttributes.alpha, blurView: blurView, effect: UX.blurEffect, fadingViews: [textContainerView])
     }
     
     func configure(contentMode: HomepageContentMode) {
