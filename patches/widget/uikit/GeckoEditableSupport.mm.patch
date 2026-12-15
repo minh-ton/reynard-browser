@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoEditableSupport.mm b/widget/uikit/GeckoEditableSupport.mm
 new file mode 100644
-index 000000000000..d4d186746023
+index 000000000000..3ee825f79789
 --- /dev/null
 +++ b/widget/uikit/GeckoEditableSupport.mm
-@@ -0,0 +1,4362 @@
+@@ -0,0 +1,4370 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -261,6 +261,7 @@ index 000000000000..d4d186746023
 +- (void)setupAutofill;
 +- (void)teardownAutofill;
 +- (void)updateAutofillField:(nullable NSDictionary*)aField;
++- (void)removeAutofillGroupTypesExcept:(nullable UITextContentType)aType;
 +@end
 +
 +@implementation ChildViewTextPosition
@@ -4268,6 +4269,12 @@ index 000000000000..d4d186746023
 +    return;
 +  }
 +
++  [self removeAutofillGroupTypesExcept:field[@"textContentType"]];
++}
++
++- (void)removeAutofillGroupTypesExcept:(UITextContentType)aType {
++  UIKeyboardImpl* keyboard =
++      [NSClassFromString(@"UIKeyboardImpl") activeInstance];
 +  id<GeckoKeyboardAutofillState> keyboardState =
 +      [keyboard respondsToSelector:@selector(keyboardStateManager)]
 +          ? (id<GeckoKeyboardAutofillState>)[keyboard keyboardStateManager]
@@ -4279,7 +4286,7 @@ index 000000000000..d4d186746023
 +  };
 +  NSMutableDictionary* group = keyboardState.autofillController.autofillGroup;
 +  for (UITextContentType type in groupKeys) {
-+    if (![type isEqual:field[@"textContentType"]]) {
++    if (![type isEqual:aType]) {
 +      [group removeObjectsForKeys:@[ type, groupKeys[type] ]];
 +    }
 +  }
@@ -4363,6 +4370,7 @@ index 000000000000..d4d186746023
 +  AssertIsOnMainThread();
 +  dispatcher->Dispatch(u"GeckoView:Autofill:FillCredentials"_ns,
 +                       nsTArray<nsString>{username, password});
++  [self removeAutofillGroupTypesExcept:nil];
 +}
 +
 +@end
