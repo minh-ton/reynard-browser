@@ -7,7 +7,7 @@
 
 import UIKit
 
-protocol TabOverviewDataSource: TabListSource {
+protocol TabOverviewDataSource: TabContextMenuDataSource {
     func selectTab(at index: Int, mode: TabMode)
     func closeTab(at index: Int, mode: TabMode)
     func moveTab(from sourceIndex: Int, to destinationIndex: Int, mode: TabMode)
@@ -207,6 +207,7 @@ final class TabOverview: UIView {
     var toolbarAppearance = ToolbarAppearance.hidden
     var isDismissingWithAddTabAnimation = false
     var lastDecelerationWasInterrupted = false
+    var isShowingContextMenu = false
     var lastPanTranslation = CGPoint.zero
     var lastLayoutBounds = CGRect.zero
     var lastScrollBounds = CGRect.zero
@@ -854,6 +855,7 @@ final class TabOverview: UIView {
         addGestureRecognizer(tapGestureRecognizer)
         addInteraction(UIDragInteraction(delegate: self))
         addInteraction(UIDropInteraction(delegate: self))
+        addInteraction(UIContextMenuInteraction(delegate: self))
         reorderingAutoscroller.onScroll = { [weak self] delta in self?.handleAutoscroll(by: delta) }
         updatePanGesture()
         updateTabCloseRecognizer()

@@ -21,6 +21,27 @@ enum TabRemovalBehavior {
     case none
 }
 
+enum TabArrangement {
+    case title
+    case website
+    
+    func orders(_ tab: Tab, before otherTab: Tab) -> Bool {
+        switch self {
+        case .title:
+            return tab.title.localizedStandardCompare(otherTab.title) == .orderedAscending
+        case .website:
+            switch (tab.highLevelDomain, otherTab.highLevelDomain) {
+            case let (domain?, otherDomain?):
+                return domain.localizedStandardCompare(otherDomain) == .orderedAscending
+            case (.some, nil):
+                return true
+            case (nil, _):
+                return false
+            }
+        }
+    }
+}
+
 enum TabInsertionTarget: Equatable {
     case end
     case afterSelected
@@ -119,6 +140,16 @@ final class TabManager: NSObject {
         func move(from sourceIndex: Int, to destinationIndex: Int) {
             let selectedTab = self.selectedTab
             tabs.insert(tabs.remove(at: sourceIndex), at: destinationIndex)
+            
+            if let selectedTab,
+               let index = tabs.firstIndex(where: { $0 === selectedTab }) {
+                selectedIndex = index
+            }
+        }
+        
+        func sort(by arrangement: TabArrangement) {
+            let selectedTab = self.selectedTab
+            tabs.sort(by: arrangement.orders)
             
             if let selectedTab,
                let index = tabs.firstIndex(where: { $0 === selectedTab }) {
@@ -766,6 +797,12 @@ final class TabManager: NSObject {
         
         tabList(for: mode).move(from: sourceIndex, to: destinationIndex)
         persistState()
+    }
+    
+    func arrangeTabs(by arrangement: TabArrangement, mode: TabMode) {
+        tabList(for: mode).sort(by: arrangement)
+        persistState()
+        delegate?.tabManagerDidChangeTabs(self)
     }
     
     func removeTab(_ tab: Tab, behavior: TabRemovalBehavior) {

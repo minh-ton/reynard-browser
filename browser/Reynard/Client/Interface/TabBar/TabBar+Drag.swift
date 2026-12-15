@@ -24,8 +24,11 @@ extension TabBar: UIDragInteractionDelegate, UIDropInteractionDelegate {
     }
     
     func dragInteraction(_ interaction: UIDragInteraction, previewForLifting item: UIDragItem, session: UIDragSession) -> UITargetedDragPreview? {
-        guard let item = liftedItem(for: item),
-              let itemView = item.view,
+        return liftedItem(for: item).flatMap(liftingPreview(for:))
+    }
+    
+    func liftingPreview(for item: TabBarItem) -> UITargetedDragPreview? {
+        guard let itemView = item.view,
               let container = itemView.superview,
               let itemIndex = items.firstIndex(where: { $0 === item }) else {
             return nil

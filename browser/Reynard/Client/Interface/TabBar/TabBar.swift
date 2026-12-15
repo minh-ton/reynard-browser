@@ -7,7 +7,7 @@
 
 import UIKit
 
-protocol TabBarDataSource: TabListSource, TabBarDropSessionTracking {
+protocol TabBarDataSource: TabContextMenuDataSource, TabBarDropSessionTracking {
     func selectTab(at index: Int, mode: TabMode)
     func closeTab(at index: Int, mode: TabMode)
     func moveTab(from sourceIndex: Int, to destinationIndex: Int, mode: TabMode)
@@ -732,6 +732,7 @@ final class TabBar: UIView {
         dragInteraction.isEnabled = true
         addInteraction(dragInteraction)
         addInteraction(UIDropInteraction(delegate: self))
+        addInteraction(UIContextMenuInteraction(delegate: self))
         
         let springLoadingBehavior = TabBarSpringLoadingBehavior()
         addInteraction(UISpringLoadedInteraction(

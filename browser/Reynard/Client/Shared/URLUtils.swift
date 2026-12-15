@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Network
 
 enum URLUtils {
     struct URLMatchComponents {
@@ -173,6 +174,31 @@ enum URLUtils {
         }
         
         return host
+    }
+    
+    static func highLevelDomain(fromHost host: String) -> String? {
+        guard !host.isEmpty else {
+            return nil
+        }
+        
+        let isIPAddress = IPv4Address(host) != nil || IPv6Address(host) != nil
+        guard !isIPAddress else {
+            return host
+        }
+        
+        let components = host.components(separatedBy: ".")
+        var domain = ""
+        var foundTopLevelDomain = false
+        for index in components.indices.reversed() {
+            domain = components[index...].joined(separator: ".")
+            if _CFHostIsDomainTopLevel(domain as CFString) {
+                foundTopLevelDomain = true
+            } else if foundTopLevelDomain {
+                break
+            }
+        }
+        
+        return foundTopLevelDomain ? domain : nil
     }
     
     static func displayString(for url: URL) -> String {

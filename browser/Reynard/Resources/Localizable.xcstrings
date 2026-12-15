@@ -7169,6 +7169,39 @@
         }
       }
     },
+    "Arrange Tabs By" : {
+      "comment" : "Tab context menu",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrange Tabs By"
+          }
+        }
+      }
+    },
+    "Arrange Tabs By Title" : {
+      "comment" : "Tab context menu",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrange Tabs By Title"
+          }
+        }
+      }
+    },
+    "Arrange Tabs By Website" : {
+      "comment" : "Tab context menu",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrange Tabs By Website"
+          }
+        }
+      }
+    },
     "Ask" : {
       "comment" : "Permission option",
       "localizations" : {
@@ -10049,6 +10082,7 @@
       }
     },
     "Close Other Tabs" : {
+      "comment" : "Tab context menu",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -10960,6 +10994,7 @@
       }
     },
     "Copy Link" : {
+      "comment" : "Tab context menu",
       "localizations" : {
         "cs" : {
           "stringUnit" : {

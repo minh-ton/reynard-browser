@@ -77,6 +77,22 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
         BrowserWindowManager.shared.moveTab(withID: tabID, to: self, at: destinationIndex)
     }
     
+    func arrangeTabs(by arrangement: TabArrangement, mode: TabMode) {
+        toolbarController.reset()
+        tabManager.arrangeTabs(by: arrangement, mode: mode)
+    }
+    
+    func closeTabs(otherThan tab: Tab) {
+        toolbarController.reset()
+        let isTabOverviewActive = tabOverview.isPresented || tabOverview.isTransitionRunning
+        if !isTabOverviewActive, tabManager.selectedTab !== tab {
+            tabManager.selectTab(tab)
+        }
+        
+        let otherTabs = tabManager.tabs(for: tab.mode).filter { $0 !== tab }
+        otherTabs.reversed().forEach { tabManager.removeTab($0, behavior: .none) }
+    }
+    
     // MARK: - TabBarDropSessionTracking
     
     func beginTrackingDropSession(_ session: UIDropSession) {

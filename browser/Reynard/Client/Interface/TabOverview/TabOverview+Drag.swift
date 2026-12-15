@@ -24,7 +24,11 @@ extension TabOverview: UIDragInteractionDelegate, UIDropInteractionDelegate {
     }
     
     func dragInteraction(_ interaction: UIDragInteraction, previewForLifting item: UIDragItem, session: UIDragSession) -> UITargetedDragPreview? {
-        guard presentationState != .hidden, let item = liftedItem(for: item), let itemView = view(for: item) else {
+        return liftedItem(for: item).flatMap(liftingPreview(for:))
+    }
+    
+    func liftingPreview(for item: TabOverviewItem) -> UITargetedDragPreview? {
+        guard presentationState != .hidden, let itemView = view(for: item) else {
             return nil
         }
         
@@ -321,7 +325,7 @@ extension TabOverview: UIDragInteractionDelegate, UIDropInteractionDelegate {
         return dragItem.draggedTab.flatMap { liftedItems[$0.id] }
     }
     
-    private func view(for item: TabOverviewItem) -> TabOverviewItemView? {
+    func view(for item: TabOverviewItem) -> TabOverviewItemView? {
         layOutDisplayedItem(item, forceVisible: true)
         return item.itemView
     }

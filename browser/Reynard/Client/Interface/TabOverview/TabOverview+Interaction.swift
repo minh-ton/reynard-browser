@@ -96,7 +96,7 @@ extension TabOverview {
             return
         }
         
-        guard !lastDecelerationWasInterrupted else {
+        guard !lastDecelerationWasInterrupted, !isShowingContextMenu else {
             return
         }
         
