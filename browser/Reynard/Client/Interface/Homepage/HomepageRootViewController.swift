@@ -535,21 +535,18 @@ final class HomepageRootViewController: UIViewController {
         let interitemSpacing = max((gridWidth - (itemWidth * CGFloat(columnCount))) / CGFloat(columnCount - 1), 0)
         let itemHeight = itemWidth + UX.favoriteTitleHeight
         
-        let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
-            widthDimension: .absolute(itemWidth),
-            heightDimension: .absolute(itemHeight)
-        ))
-        let group = NSCollectionLayoutGroup.horizontal(
-            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(itemHeight)),
-            subitems: Array(repeating: item, count: columnCount)
-        )
-        group.interItemSpacing = .fixed(interitemSpacing)
-        group.contentInsets = NSDirectionalEdgeInsets(
-            top: 0,
-            leading: UX.favoriteHorizontalInset,
-            bottom: 0,
-            trailing: UX.favoriteHorizontalInset
-        )
+        let group = NSCollectionLayoutGroup.custom(
+            layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(itemHeight))
+        ) { _ in
+            return (0..<columnCount).map { column in
+                NSCollectionLayoutGroupCustomItem(frame: CGRect(
+                    x: UX.favoriteHorizontalInset + (CGFloat(column) * (itemWidth + interitemSpacing)),
+                    y: 0,
+                    width: itemWidth,
+                    height: itemHeight
+                ))
+            }
+        }
         
         let section = NSCollectionLayoutSection(group: group)
         section.interGroupSpacing = UX.favoriteRowSpacing
