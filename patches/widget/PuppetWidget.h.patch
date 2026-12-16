@@ -1,0 +1,14 @@
+diff --git a/widget/PuppetWidget.h b/widget/PuppetWidget.h
+index 262239666123..2b532ebe0d7e 100644
+--- a/widget/PuppetWidget.h
++++ b/widget/PuppetWidget.h
+@@ -324,6 +324,9 @@ class PuppetWidget final : public nsIWidget,
+   void Paint();
+ 
+   nsresult RequestIMEToCommitComposition(bool aCancel);
++#ifdef MOZ_WIDGET_UIKIT
++  bool NotifyNativeTextInputStateChanged(bool aHasFocus);
++#endif
+   nsresult NotifyIMEOfFocusChange(const IMENotification& aIMENotification);
+   nsresult NotifyIMEOfSelectionChange(const IMENotification& aIMENotification);
+   nsresult NotifyIMEOfCompositionUpdate(

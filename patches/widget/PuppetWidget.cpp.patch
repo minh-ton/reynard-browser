@@ -1,0 +1,76 @@
+diff --git a/widget/PuppetWidget.cpp b/widget/PuppetWidget.cpp
+index 9945348bd679..b781737fe2f2 100644
+--- a/widget/PuppetWidget.cpp
++++ b/widget/PuppetWidget.cpp
+@@ -665,6 +665,18 @@ NativeIMEContext PuppetWidget::GetNativeIMEContext() {
+   return mNativeIMEContext;
+ }
+ 
++#ifdef MOZ_WIDGET_UIKIT
++bool PuppetWidget::NotifyNativeTextInputStateChanged(bool aHasFocus) {
++  RefPtr<BrowserChild> browserChild = mBrowserChild;
++  if (!browserChild) {
++    return false;
++  }
++
++  browserChild->NotifyNativeTextInputStateChanged(aHasFocus);
++  return !!mBrowserChild;
++}
++#endif
++
+ nsresult PuppetWidget::NotifyIMEOfFocusChange(
+     const IMENotification& aIMENotification) {
+   MOZ_ASSERT(IMEStateManager::CanSendNotificationToWidget());
+@@ -686,6 +698,12 @@ nsresult PuppetWidget::NotifyIMEOfFocusChange(
+     mContentCache.Clear();
+   }
+ 
++#ifdef MOZ_WIDGET_UIKIT
++  if (!NotifyNativeTextInputStateChanged(gotFocus)) {
++    return NS_ERROR_FAILURE;
++  }
++#endif
++
+   mIMENotificationRequestsOfParent =
+       IMENotificationRequests(AllIMENotificationRequests);
+   RefPtr<PuppetWidget> self = this;
+@@ -741,6 +759,12 @@ nsresult PuppetWidget::NotifyIMEOfTextChange(
+     return NS_ERROR_FAILURE;
+   }
+ 
++#ifdef MOZ_WIDGET_UIKIT
++  if (!NotifyNativeTextInputStateChanged(true)) {
++    return NS_ERROR_FAILURE;
++  }
++#endif
++
+   // BrowserParent doesn't this this to cache.  we don't send the notification
+   // if parent process doesn't request text changes.
+   if (mIMENotificationRequestsOfParent.contains(
+@@ -771,6 +795,12 @@ nsresult PuppetWidget::NotifyIMEOfSelectionChange(
+     return NS_OK;
+   }
+ 
++#ifdef MOZ_WIDGET_UIKIT
++  if (!NotifyNativeTextInputStateChanged(true)) {
++    return NS_ERROR_FAILURE;
++  }
++#endif
++
+   mBrowserChild->SendNotifyIMESelection(mContentCache, aIMENotification);
+ 
+   return NS_OK;
+@@ -806,6 +836,13 @@ nsresult PuppetWidget::NotifyIMEOfPositionChange(
+           !mContentCache.CacheCaretAndTextRects(this, &aIMENotification))) {
+     return NS_ERROR_FAILURE;
+   }
++
++#ifdef MOZ_WIDGET_UIKIT
++  if (!NotifyNativeTextInputStateChanged(true)) {
++    return NS_ERROR_FAILURE;
++  }
++#endif
++
+   if (mIMENotificationRequestsOfParent.contains(
+           IMENotificationRequest::PositionChange)) {
+     mBrowserChild->SendNotifyIMEPositionChange(mContentCache, aIMENotification);

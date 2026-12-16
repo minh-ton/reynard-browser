@@ -1,8 +1,8 @@
 diff --git a/widget/uikit/TextInputHandler.h b/widget/uikit/TextInputHandler.h
-index 5073da48f88c..0ebbbfe54c2b 100644
+index 5073da48f88c..5402db0d0acf 100644
 --- a/widget/uikit/TextInputHandler.h
 +++ b/widget/uikit/TextInputHandler.h
-@@ -8,13 +8,20 @@
+@@ -8,13 +8,24 @@
  #import <UIKit/UITextInput.h>
  
  #include "mozilla/EventForwards.h"
@@ -17,13 +17,17 @@ index 5073da48f88c..0ebbbfe54c2b 100644
  class nsWindow;
 +@class WebEvent;
 +@protocol GeckoViewKeyCommandDelegate;
++
++namespace mozilla::dom {
++class BrowserParent;
++}  // namespace mozilla::dom
  
  namespace mozilla::widget {
 +class GeckoKeyboardSupport;
  class TextEventDispatcher;
  
  // This is the temporary input class. When implementing UITextInpt protocol, we
-@@ -36,29 +43,106 @@ class TextInputHandler final : public TextEventDispatcherListener {
+@@ -36,29 +47,112 @@ class TextInputHandler final : public TextEventDispatcherListener {
                              WidgetKeyboardEvent& aKeyboardEvent,
                              uint32_t aIndexOfKeypress, void* aData) override;
  
@@ -54,10 +58,12 @@ index 5073da48f88c..0ebbbfe54c2b 100644
 +
 +  bool QueryNativeTextInput(const NativeTextInputRequest& aRequest,
 +                            NativeTextInputReply& aReply);
++  void SetWritingDirection(NativeTextInputDirection aDirection);
 +  void InvalidateTextInputState(bool aFocusChanged = false);
 +  void InvalidateTextInputGeometry();
 +  const NativeTextInputReply* NativeTextInputState();
-+  bool SynchronizeTextInputState(bool aNotifyInputDelegate = false);
++  bool SynchronizeTextInputState(bool aNotifyInputDelegate = false,
++                                 bool aUsePushedState = false);
 +
 +  bool TextLength(uint32_t& aLength);
 +  bool TextInRange(const NSRange& aRange, nsString& aText);
@@ -111,6 +117,10 @@ index 5073da48f88c..0ebbbfe54c2b 100644
 +                               bool* aPreventedByContent = nullptr);
 +  bool CancelMarkedText();
 +  void ClearCompositionState();
++  bool UsesPushedTextInputState();
++  Maybe<NativeTextInputReply> NewerPushedTextInputState();
++  const NativeTextInputReply* LatestTextInputState(
++      dom::BrowserParent& aBrowser);
 +  bool HasMarkedText() const;
  
    bool Destroyed() { return !mWidget; }

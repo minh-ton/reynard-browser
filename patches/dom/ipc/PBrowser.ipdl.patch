@@ -1,5 +1,5 @@
 diff --git a/dom/ipc/PBrowser.ipdl b/dom/ipc/PBrowser.ipdl
-index 0c52be9aa0a7..f1f92c7a6ede 100644
+index 0c52be9aa0a7..49c2693b2c38 100644
 --- a/dom/ipc/PBrowser.ipdl
 +++ b/dom/ipc/PBrowser.ipdl
 @@ -40,6 +40,7 @@ include "mozilla/ipc/TransportSecurityInfoUtils.h";
@@ -10,24 +10,27 @@ index 0c52be9aa0a7..f1f92c7a6ede 100644
  using mozilla::contentanalysis::StringHashSet from "mozilla/contentanalysis/ContentAnalysisIPCTypes.h";
  using mozilla::gfx::Matrix4x4 from "mozilla/gfx/Matrix.h";
  using mozilla::gfx::SurfaceFormat from "mozilla/gfx/Types.h";
-@@ -73,6 +74,8 @@ using class mozilla::WidgetDragEvent from "ipc/nsGUIEventIPC.h";
+@@ -73,6 +74,9 @@ using class mozilla::WidgetDragEvent from "ipc/nsGUIEventIPC.h";
  using class mozilla::WidgetPointerEvent from "ipc/nsGUIEventIPC.h";
  using struct nsRect from "nsRect.h";
  using class mozilla::WidgetSelectionEvent from "ipc/nsGUIEventIPC.h";
 +using mozilla::NativeTextInputRequest from "ipc/nsGUIEventIPC.h";
 +using mozilla::NativeTextInputReply from "ipc/nsGUIEventIPC.h";
++using mozilla::NativeTextInputDirection from "ipc/nsGUIEventIPC.h";
  using class mozilla::WidgetTouchEvent from "ipc/nsGUIEventIPC.h";
  using struct mozilla::dom::RemoteDOMEvent from "mozilla/dom/TabMessageTypes.h";
  using struct mozilla::layers::TextureFactoryIdentifier from "mozilla/layers/CompositorTypes.h";
-@@ -206,6 +209,7 @@ both:
+@@ -206,6 +210,9 @@ both:
      async AsyncMessage(nsString aMessage, StructuredCloneData aData);
  
  parent:
 +    [Compress] async NativeTextInputPositionChanged();
++    [Nested=inside_cpow] async NativeTextInputStateChanged(NativeTextInputReply state);
++
      async PPaymentRequest();
  
      /**
-@@ -385,6 +389,7 @@ parent:
+@@ -385,6 +392,7 @@ parent:
                      IPCImage? customCursor,
                      float resolutionX, float resolutionY,
                      uint32_t hotspotX, uint32_t hotspotY, bool force);
@@ -35,7 +38,7 @@ index 0c52be9aa0a7..f1f92c7a6ede 100644
  
      /**
       * Used to set the current text of the status tooltip.
-@@ -705,7 +710,8 @@ child:
+@@ -705,7 +713,8 @@ child:
  
      async UpdateRemoteStyle(StyleImageRendering aImageRendering);
  
@@ -45,7 +48,7 @@ index 0c52be9aa0a7..f1f92c7a6ede 100644
  
      async DynamicToolbarOffsetChanged(ScreenIntCoord offset);
  
-@@ -797,6 +803,9 @@ child:
+@@ -797,6 +806,9 @@ child:
      [Priority=input]
      async RealKeyEvent(WidgetKeyboardEvent aEvent, nsID aUUID);
      async NormalPriorityRealKeyEvent(WidgetKeyboardEvent aEvent, nsID aUUID);
@@ -55,7 +58,7 @@ index 0c52be9aa0a7..f1f92c7a6ede 100644
  
      [Priority=input]
      async MouseWheelEvent(WidgetWheelEvent event,
-@@ -861,19 +870,31 @@ both:
+@@ -861,19 +873,32 @@ both:
  child:
      [Priority=input] async CompositionEvent(WidgetCompositionEvent event);
      async NormalPriorityCompositionEvent(WidgetCompositionEvent event);
@@ -65,6 +68,7 @@ index 0c52be9aa0a7..f1f92c7a6ede 100644
 +    // events synchronously before reading their result.
 +    [Nested=inside_sync] sync QueryNativeTextInput(NativeTextInputRequest request)
 +        returns (NativeTextInputReply reply);
++    async SetNativeTextInputWritingDirection(NativeTextInputDirection direction);
 +
 +    async StartNativeTextDrag(LayoutDeviceIntPoint point) returns (bool started);
  

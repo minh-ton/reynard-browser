@@ -1,5 +1,5 @@
 diff --git a/dom/ipc/BrowserChild.cpp b/dom/ipc/BrowserChild.cpp
-index 028fc5185bfc..50a89a8d57a8 100644
+index 028fc5185bfc..e6474e141833 100644
 --- a/dom/ipc/BrowserChild.cpp
 +++ b/dom/ipc/BrowserChild.cpp
 @@ -11,6 +11,7 @@
@@ -115,7 +115,7 @@ index 028fc5185bfc..50a89a8d57a8 100644
    (void)SendOnEventNeedingAckHandled(aEvent.mMessage, 0u);
    return IPC_OK();
  }
-@@ -2643,6 +2683,59 @@ mozilla::ipc::IPCResult BrowserChild::RecvNormalPrioritySelectionEvent(
+@@ -2643,6 +2683,118 @@ mozilla::ipc::IPCResult BrowserChild::RecvNormalPrioritySelectionEvent(
    return RecvSelectionEvent(aEvent);
  }
  
@@ -134,6 +134,55 @@ index 028fc5185bfc..50a89a8d57a8 100644
 +    SendNativeTextInputPositionChanged();
 +  }
 +#endif
++}
++
++void BrowserChild::NotifyNativeTextInputStateChanged(bool aHasFocus) {
++  NativeTextInputReply state;
++  if (aHasFocus) {
++    RecvQueryNativeTextInput(NativeTextInputRequest(), &state);
++    AppendNativeTextInputLineBoundaries(state);
++  }
++
++  state.mSequence = ++mNativeTextInputSequence;
++  SendNativeTextInputStateChanged(state);
++}
++
++void BrowserChild::AppendNativeTextInputLineBoundaries(
++    NativeTextInputReply& aState) {
++  if (!aState.mSucceeded || aState.mSelectionStart == UINT32_MAX) {
++    return;
++  }
++
++  const uint32_t start = aState.mSelectionStart;
++  const uint32_t end = start + aState.mSelectionLength;
++  AutoTArray<uint32_t, 6> offsets;
++  for (uint32_t edge : {start, end}) {
++    for (uint32_t offset : {edge - 1, edge, edge + 1}) {
++      if (offset <= aState.mText.Length() && !offsets.Contains(offset)) {
++        offsets.AppendElement(offset);
++      }
++    }
++  }
++
++  for (uint32_t offset : offsets) {
++    for (bool associateWithNext : {false, true}) {
++      for (bool backward : {true, false}) {
++        NativeTextInputRequest request;
++        request.mQuery = NativeTextInputQuery::LineBoundary;
++        request.mOffset = offset;
++        request.mAssociateWithNext = associateWithNext;
++        request.mDirection = backward ? NativeTextInputDirection::Backward
++                                      : NativeTextInputDirection::Forward;
++        NativeTextInputReply reply;
++        RecvQueryNativeTextInput(request, &reply);
++        if (reply.mSucceeded) {
++          aState.mLineBoundaries.AppendElement(NativeTextInputLineBoundary{
++              offset, associateWithNext, backward, reply.mOffset,
++              reply.mAssociateWithNext});
++        }
++      }
++    }
++  }
 +}
 +
 +mozilla::ipc::IPCResult BrowserChild::RecvQueryNativeTextInput(
@@ -157,7 +206,17 @@ index 028fc5185bfc..50a89a8d57a8 100644
 +    }
 +  }
 +
++  aReply->mSequence = mNativeTextInputSequence;
 +  return IPC_OK();
++}
++
++mozilla::ipc::IPCResult BrowserChild::RecvSetNativeTextInputWritingDirection(
++    const NativeTextInputDirection& aDirection) {
++  NativeTextInputRequest request;
++  request.mQuery = NativeTextInputQuery::SetWritingDirection;
++  request.mDirection = aDirection;
++  NativeTextInputReply reply;
++  return RecvQueryNativeTextInput(request, &reply);
 +}
 +
 +mozilla::ipc::IPCResult BrowserChild::RecvStartNativeTextDrag(
@@ -175,7 +234,7 @@ index 028fc5185bfc..50a89a8d57a8 100644
  mozilla::ipc::IPCResult BrowserChild::RecvSimpleContentCommandEvent(
      const EventMessage& aMessage) {
    WidgetContentCommandEvent localEvent(true, aMessage, mPuppetWidget);
-@@ -2658,6 +2751,11 @@ BrowserChild::RecvNormalPrioritySimpleContentCommandEvent(
+@@ -2658,6 +2810,11 @@ BrowserChild::RecvNormalPrioritySimpleContentCommandEvent(
    return RecvSimpleContentCommandEvent(aMessage);
  }
  
@@ -187,7 +246,7 @@ index 028fc5185bfc..50a89a8d57a8 100644
  mozilla::ipc::IPCResult BrowserChild::RecvInsertText(
      const nsAString& aStringToInsert) {
    // Use normal event path to reach focused document.
-@@ -2675,6 +2773,11 @@ mozilla::ipc::IPCResult BrowserChild::RecvNormalPriorityInsertText(
+@@ -2675,6 +2832,11 @@ mozilla::ipc::IPCResult BrowserChild::RecvNormalPriorityInsertText(
    return RecvInsertText(aStringToInsert);
  }
  

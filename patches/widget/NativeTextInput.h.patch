@@ -1,9 +1,9 @@
 diff --git a/widget/NativeTextInput.h b/widget/NativeTextInput.h
 new file mode 100644
-index 000000000000..96b1200b2eb4
+index 000000000000..2d8e3090ca9e
 --- /dev/null
 +++ b/widget/NativeTextInput.h
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,157 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -108,6 +108,14 @@ index 000000000000..96b1200b2eb4
 +  bool mAssociateWithNext = true;
 +};
 +
++struct NativeTextInputLineBoundary {
++  uint32_t mOffset = 0;
++  bool mAssociateWithNext = true;
++  bool mBackward = false;
++  uint32_t mBoundaryOffset = UINT32_MAX;
++  bool mBoundaryAssociateWithNext = true;
++};
++
 +struct NativeTextInputReply {
 +  bool mSucceeded = false;
 +  bool mEditable = false;
@@ -130,11 +138,13 @@ index 000000000000..96b1200b2eb4
 +  LayoutDeviceIntRect mRect;
 +  bool mRTL = false;
 +  bool mBackward = false;
-+  nsTArray<NativeTextInputRect> mRects;
-+  nsTArray<layers::ScrollableLayerGuid> mSelectionScrollers;
-+  nsTArray<NativeTextInputScrollReference> mScrollReferences;
-+  nsTArray<NativeTextInputRect> mClipRects;
-+  nsTArray<NativeTextInputRect> mCaretRects;
++  CopyableTArray<NativeTextInputRect> mRects;
++  CopyableTArray<layers::ScrollableLayerGuid> mSelectionScrollers;
++  CopyableTArray<NativeTextInputScrollReference> mScrollReferences;
++  CopyableTArray<NativeTextInputRect> mClipRects;
++  CopyableTArray<NativeTextInputRect> mCaretRects;
++  CopyableTArray<NativeTextInputLineBoundary> mLineBoundaries;
++  uint64_t mSequence = 0;
 +};
 +
 +struct NativeTextInputScrollUpdate {

@@ -1,5 +1,5 @@
 diff --git a/widget/nsGUIEventIPC.h b/widget/nsGUIEventIPC.h
-index 41476f14bd09..3ae609d7ac54 100644
+index 41476f14bd09..44827c0c5d68 100644
 --- a/widget/nsGUIEventIPC.h
 +++ b/widget/nsGUIEventIPC.h
 @@ -16,6 +16,7 @@
@@ -10,7 +10,7 @@ index 41476f14bd09..3ae609d7ac54 100644
  #include "mozilla/TextEvents.h"
  #include "mozilla/TouchEvents.h"
  #include "mozilla/WheelHandlingHelper.h"  // for WheelDeltaAdjustmentStrategy
-@@ -26,6 +27,46 @@
+@@ -26,6 +27,47 @@
  
  namespace IPC {
  
@@ -40,15 +40,16 @@ index 41476f14bd09..3ae609d7ac54 100644
 +                                  mEndOffset, mRTL, mVertical, mContainsStart,
 +                                  mContainsEnd, mScrollReferences,
 +                                  mAssociateWithNext);
-+DEFINE_IPC_SERIALIZER_WITH_FIELDS(mozilla::NativeTextInputReply, mSucceeded,
-+                                  mEditable, mSelectable, mHasText, mCanUndo,
-+                                  mCanRedo, mCanFormat, mScrolled, mCaretColor,
-+                                  mCaretColorIsAuto, mSuppressSelectionDisplay,
-+                                  mText, mSelectionStart, mSelectionLength,
-+                                  mOffset, mCharacterOffset, mAssociateWithNext,
-+                                  mHitSelectableContent, mRect, mRTL, mBackward,
-+                                  mRects, mSelectionScrollers,
-+                                  mScrollReferences, mClipRects, mCaretRects);
++DEFINE_IPC_SERIALIZER_WITH_FIELDS(mozilla::NativeTextInputLineBoundary, mOffset,
++                                  mAssociateWithNext, mBackward,
++                                  mBoundaryOffset, mBoundaryAssociateWithNext);
++DEFINE_IPC_SERIALIZER_WITH_FIELDS(
++    mozilla::NativeTextInputReply, mSucceeded, mEditable, mSelectable, mHasText,
++    mCanUndo, mCanRedo, mCanFormat, mScrolled, mCaretColor, mCaretColorIsAuto,
++    mSuppressSelectionDisplay, mText, mSelectionStart, mSelectionLength,
++    mOffset, mCharacterOffset, mAssociateWithNext, mHitSelectableContent, mRect,
++    mRTL, mBackward, mRects, mSelectionScrollers, mScrollReferences, mClipRects,
++    mCaretRects, mLineBoundaries, mSequence);
 +
 +DEFINE_IPC_SERIALIZER_WITH_FIELDS(mozilla::NativeTextInputScrollUpdate, mGuid,
 +                                  mGeneration, mVisualOffset, mLayoutOffset,
@@ -57,7 +58,7 @@ index 41476f14bd09..3ae609d7ac54 100644
  template <>
  struct ParamTraits<mozilla::EventMessage>
      : public ContiguousEnumSerializer<
-@@ -360,6 +401,7 @@ struct ParamTraits<mozilla::WidgetDragEvent> {
+@@ -360,6 +402,7 @@ struct ParamTraits<mozilla::WidgetDragEvent> {
      WriteParam(aWriter, aParam.mUserCancelled);
      WriteParam(aWriter, aParam.mDefaultPreventedOnContent);
      WriteParam(aWriter, aParam.mInHTMLEditorEventListener);
@@ -65,7 +66,7 @@ index 41476f14bd09..3ae609d7ac54 100644
    }
  
    static bool Read(MessageReader* aReader, paramType* aResult) {
-@@ -367,7 +409,8 @@ struct ParamTraits<mozilla::WidgetDragEvent> {
+@@ -367,7 +410,8 @@ struct ParamTraits<mozilla::WidgetDragEvent> {
                 aReader, mozilla::eDragEventClass, aResult) &&
             ReadParam(aReader, &aResult->mUserCancelled) &&
             ReadParam(aReader, &aResult->mDefaultPreventedOnContent) &&
@@ -75,7 +76,7 @@ index 41476f14bd09..3ae609d7ac54 100644
    }
  };
  
-@@ -677,6 +720,7 @@ struct ParamTraits<mozilla::WidgetSelectionEvent> {
+@@ -677,6 +721,7 @@ struct ParamTraits<mozilla::WidgetSelectionEvent> {
      WriteParam(aWriter, aParam.mLength);
      WriteParam(aWriter, aParam.mDirection);
      WriteParam(aWriter, aParam.mExpandToClusterBoundary);
@@ -83,7 +84,7 @@ index 41476f14bd09..3ae609d7ac54 100644
      WriteParam(aWriter, aParam.mSucceeded);
    }
  
-@@ -687,6 +731,7 @@ struct ParamTraits<mozilla::WidgetSelectionEvent> {
+@@ -687,6 +732,7 @@ struct ParamTraits<mozilla::WidgetSelectionEvent> {
             ReadParam(aReader, &aResult->mLength) &&
             ReadParam(aReader, &aResult->mDirection) &&
             ReadParam(aReader, &aResult->mExpandToClusterBoundary) &&
@@ -91,7 +92,7 @@ index 41476f14bd09..3ae609d7ac54 100644
             ReadParam(aReader, &aResult->mSucceeded);
    }
  };
-@@ -821,11 +866,11 @@ struct ParamTraits<mozilla::widget::InputContext::Origin>
+@@ -821,11 +867,11 @@ struct ParamTraits<mozilla::widget::InputContext::Origin>
            mozilla::widget::InputContext::Origin::ORIGIN_MAIN,
            mozilla::widget::InputContext::Origin::ORIGIN_CONTENT> {};
  
@@ -108,7 +109,7 @@ index 41476f14bd09..3ae609d7ac54 100644
  
  template <>
  struct ParamTraits<mozilla::widget::InputContextAction::Cause>
-@@ -1030,6 +1075,7 @@ struct ParamTraits<mozilla::PanGestureInput>
+@@ -1030,6 +1076,7 @@ struct ParamTraits<mozilla::PanGestureInput>
      WriteParam(aWriter, aParam.mMayTriggerSwipe);
      WriteParam(aWriter, aParam.mOverscrollBehaviorAllowsSwipe);
      WriteParam(aWriter, aParam.mSimulateMomentum);
@@ -116,7 +117,7 @@ index 41476f14bd09..3ae609d7ac54 100644
      WriteParam(aWriter, aParam.mIsNoLineOrPageDelta);
    }
  
-@@ -1053,6 +1099,8 @@ struct ParamTraits<mozilla::PanGestureInput>
+@@ -1053,6 +1100,8 @@ struct ParamTraits<mozilla::PanGestureInput>
                                 &paramType::SetOverscrollBehaviorAllowsSwipe) &&
             ReadBoolForBitfield(aReader, aResult,
                                 &paramType::SetSimulateMomentum) &&

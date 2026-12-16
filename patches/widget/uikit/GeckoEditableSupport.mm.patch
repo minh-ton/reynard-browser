@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoEditableSupport.mm b/widget/uikit/GeckoEditableSupport.mm
 new file mode 100644
-index 000000000000..3ee825f79789
+index 000000000000..2d11e54b2c85
 --- /dev/null
 +++ b/widget/uikit/GeckoEditableSupport.mm
-@@ -0,0 +1,4370 @@
+@@ -0,0 +1,4464 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -414,36 +414,62 @@ index 000000000000..3ee825f79789
 +  RefPtr<TextInputHandler> self(this);
 +  const uint64_t focusGeneration = mNativeTextInputFocusGeneration;
 +
-+  bool hasCachedGeometry = false;
++  bool hasCachedReply = false;
 +  const bool geometryQuery =
 +      aRequest.mQuery == NativeTextInputQuery::Caret ||
 +      aRequest.mQuery == NativeTextInputQuery::SelectionHighlightRects;
-+  if (geometryQuery && mNativeTextInputState && !mNativeTextInputStateDirty) {
++  const bool lineQuery = aRequest.mQuery == NativeTextInputQuery::LineBoundary;
++  const bool cacheableQuery = geometryQuery || lineQuery;
++  const NativeTextInputReply* cachedState = nullptr;
++  if (cacheableQuery && UsesPushedTextInputState()) {
++    cachedState = LatestTextInputState(*browser);
++    if (!cachedState) {
++      return false;
++    }
++  } else if (cacheableQuery && mNativeTextInputState &&
++             !mNativeTextInputStateDirty) {
++    cachedState = &mNativeTextInputState.ref();
++  }
++
++  if (cachedState) {
 +    aReply = NativeTextInputReply();
 +    aReply.mSucceeded = true;
-+    aReply.mEditable = mNativeTextInputState->mEditable;
-+    aReply.mSelectable = mNativeTextInputState->mSelectable;
++    aReply.mEditable = cachedState->mEditable;
++    aReply.mSelectable = cachedState->mSelectable;
 +
 +    if (aRequest.mQuery == NativeTextInputQuery::Caret) {
-+      for (const auto& caret : mNativeTextInputState->mCaretRects) {
++      for (const auto& caret : cachedState->mCaretRects) {
 +        if (caret.mStartOffset == aRequest.mOffset &&
 +            caret.mAssociateWithNext == aRequest.mAssociateWithNext) {
 +          aReply.mRect = caret.mRect;
 +          aReply.mRTL = caret.mRTL;
 +          aReply.mScrollReferences = caret.mScrollReferences.Clone();
 +          aReply.mCaretRects.AppendElement(caret);
-+          hasCachedGeometry = true;
++          hasCachedReply = true;
 +          break;
 +        }
 +      }
-+    } else if (aRequest.mOffset == mNativeTextInputState->mSelectionStart &&
-+               aRequest.mLength == mNativeTextInputState->mSelectionLength) {
-+      aReply.mRects = mNativeTextInputState->mRects.Clone();
-+      hasCachedGeometry = true;
++    } else if (lineQuery) {
++      const bool backward =
++          aRequest.mDirection == NativeTextInputDirection::Backward;
++      for (const auto& boundary : cachedState->mLineBoundaries) {
++        if (boundary.mOffset == aRequest.mOffset &&
++            boundary.mAssociateWithNext == aRequest.mAssociateWithNext &&
++            boundary.mBackward == backward) {
++          aReply.mOffset = boundary.mBoundaryOffset;
++          aReply.mAssociateWithNext = boundary.mBoundaryAssociateWithNext;
++          hasCachedReply = true;
++          break;
++        }
++      }
++    } else if (aRequest.mOffset == cachedState->mSelectionStart &&
++               aRequest.mLength == cachedState->mSelectionLength) {
++      aReply.mRects = cachedState->mRects.Clone();
++      hasCachedReply = true;
 +    }
 +  }
 +
-+  if (!hasCachedGeometry) {
++  if (!hasCachedReply) {
 +    if (mUpdatingSelectionFromCompositor) {
 +      return false;
 +    }
@@ -466,6 +492,18 @@ index 000000000000..3ee825f79789
 +  }
 +
 +  return focusGeneration == mNativeTextInputFocusGeneration;
++}
++
++void TextInputHandler::SetWritingDirection(
++    NativeTextInputDirection aDirection) {
++  RefPtr<dom::BrowserParent> browser = dom::BrowserParent::GetFocused();
++  nsCOMPtr<nsIWidget> widget =
++      browser ? browser->GetTextInputHandlingWidget() : nullptr;
++  if (Destroyed() || widget != mWidget) {
++    return;
++  }
++
++  (void)browser->SendSetNativeTextInputWritingDirection(aDirection);
 +}
 +
 +void TextInputHandler::InvalidateTextInputState(bool aFocusChanged) {
@@ -494,6 +532,20 @@ index 000000000000..3ee825f79789
 +const NativeTextInputReply* TextInputHandler::NativeTextInputState() {
 +  RefPtr<TextInputHandler> self(this);
 +  if (mUpdatingSelectionFromCompositor) {
++    return mNativeTextInputState.isSome() ? &mNativeTextInputState.ref()
++                                          : nullptr;
++  }
++
++  if (UsesPushedTextInputState() && !mSynchronizingNativeTextInputState) {
++    const bool asyncScrolling =
++        mNativeTextInputState &&
++        mWidget->IsAsyncScrolling(mNativeTextInputState->mSelectionScrollers);
++    const bool geometryDirty = mNativeTextInputGeometryDirty && !asyncScrolling;
++    if ((mNativeTextInputStateDirty || geometryDirty) &&
++        !SynchronizeTextInputState(true, true)) {
++      return nullptr;
++    }
++
 +    return mNativeTextInputState.isSome() ? &mNativeTextInputState.ref()
 +                                          : nullptr;
 +  }
@@ -546,7 +598,43 @@ index 000000000000..3ee825f79789
 +                                        : nullptr;
 +}
 +
-+bool TextInputHandler::SynchronizeTextInputState(bool aNotifyInputDelegate) {
++// Editable content sends its state with each IME notification, so reading it
++// never waits for the content process.
++bool TextInputHandler::UsesPushedTextInputState() {
++  return !Destroyed() && mWidget->GetInputContext().mIMEState.IsEditable();
++}
++
++Maybe<NativeTextInputReply> TextInputHandler::NewerPushedTextInputState() {
++  RefPtr<dom::BrowserParent> browser = dom::BrowserParent::GetFocused();
++  nsCOMPtr<nsIWidget> widget =
++      browser ? browser->GetTextInputHandlingWidget() : nullptr;
++  const bool selectable =
++      !Destroyed() && mWidget->GetInputContext().IsTextSelectable();
++  if (!selectable || widget != mWidget) {
++    return Some(NativeTextInputReply());
++  }
++
++  const NativeTextInputReply* latest = LatestTextInputState(*browser);
++  if (mNativeTextInputState && latest == &mNativeTextInputState.ref()) {
++    return Nothing();
++  }
++
++  return Some(latest ? *latest : NativeTextInputReply());
++}
++
++const NativeTextInputReply* TextInputHandler::LatestTextInputState(
++    dom::BrowserParent& aBrowser) {
++  const NativeTextInputReply& pushed = aBrowser.NativeTextInputState();
++  if (mNativeTextInputState &&
++      pushed.mSequence <= mNativeTextInputState->mSequence) {
++    return &mNativeTextInputState.ref();
++  }
++
++  return pushed.mSucceeded && pushed.mSelectable ? &pushed : nullptr;
++}
++
++bool TextInputHandler::SynchronizeTextInputState(bool aNotifyInputDelegate,
++                                                 bool aUsePushedState) {
 +  if (mSynchronizingNativeTextInputState) {
 +    mNativeTextInputStateDirty = true;
 +    return false;
@@ -555,9 +643,22 @@ index 000000000000..3ee825f79789
 +  RefPtr<TextInputHandler> self(this);
 +  AutoRestore<bool> synchronizing(mSynchronizingNativeTextInputState);
 +  mSynchronizingNativeTextInputState = true;
-+  NativeTextInputRequest request;
 +  NativeTextInputReply reply;
-+  if (!QueryNativeTextInput(request, reply)) {
++  if (aUsePushedState) {
++    Maybe<NativeTextInputReply> pushed = NewerPushedTextInputState();
++    if (!pushed) {
++      mNativeTextInputStateDirty = false;
++      mNativeTextInputGeometryDirty = false;
++      return mNativeTextInputState.isSome();
++    }
++
++    reply = pushed.extract();
++  }
++
++  const bool succeeded =
++      aUsePushedState ? reply.mSucceeded && reply.mSelectable
++                      : QueryNativeTextInput(NativeTextInputRequest(), reply);
++  if (!succeeded) {
 +    mNativeTextInputState.reset();
 +    mNativeTextInputStateDirty = true;
 +    return false;
@@ -2697,16 +2798,9 @@ index 000000000000..3ee825f79789
 +    return;
 +  }
 +
-+  NativeTextInputRequest request;
-+  request.mQuery = NativeTextInputQuery::SetWritingDirection;
-+  request.mDirection = aDirection == NSWritingDirectionRightToLeft
-+                           ? NativeTextInputDirection::Backward
-+                           : NativeTextInputDirection::Forward;
-+  NativeTextInputReply reply;
-+  if (handler->QueryNativeTextInput(request, reply)) {
-+    handler->SynchronizeTextInputState();
-+    [self refreshSelectionUI];
-+  }
++  handler->SetWritingDirection(aDirection == NSWritingDirectionRightToLeft
++                                   ? NativeTextInputDirection::Backward
++                                   : NativeTextInputDirection::Forward);
 +}
 +
 +// MARK: - Text Boundaries

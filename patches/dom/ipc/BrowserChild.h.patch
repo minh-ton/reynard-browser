@@ -1,5 +1,5 @@
 diff --git a/dom/ipc/BrowserChild.h b/dom/ipc/BrowserChild.h
-index 1d870477a7b8..dfb439cdc25a 100644
+index 1d870477a7b8..15bf3b9759cb 100644
 --- a/dom/ipc/BrowserChild.h
 +++ b/dom/ipc/BrowserChild.h
 @@ -10,6 +10,7 @@
@@ -31,7 +31,7 @@ index 1d870477a7b8..dfb439cdc25a 100644
    MOZ_CAN_RUN_SCRIPT_BOUNDARY
    mozilla::ipc::IPCResult RecvMouseWheelEvent(
        const mozilla::WidgetWheelEvent& aEvent, const ScrollableLayerGuid& aGuid,
-@@ -401,13 +407,29 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+@@ -401,13 +407,34 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
    mozilla::ipc::IPCResult RecvNormalPriorityCompositionEvent(
        const mozilla::WidgetCompositionEvent& aEvent);
  
@@ -52,16 +52,21 @@ index 1d870477a7b8..dfb439cdc25a 100644
 +      const mozilla::NativeTextInputRequest& aRequest,
 +      mozilla::NativeTextInputReply* aReply);
 +
++  MOZ_CAN_RUN_SCRIPT_BOUNDARY
++  mozilla::ipc::IPCResult RecvSetNativeTextInputWritingDirection(
++      const mozilla::NativeTextInputDirection& aDirection);
++
 +  MOZ_CAN_RUN_SCRIPT_BOUNDARY mozilla::ipc::IPCResult RecvStartNativeTextDrag(
 +      const LayoutDeviceIntPoint& aPoint,
 +      StartNativeTextDragResolver&& aResolve);
 +
 +  void NotifyNativeTextInputPositionChanged();
++  void NotifyNativeTextInputStateChanged(bool aHasFocus);
 +
    MOZ_CAN_RUN_SCRIPT_BOUNDARY
    mozilla::ipc::IPCResult RecvSimpleContentCommandEvent(
        const mozilla::EventMessage& aMessage);
-@@ -415,6 +437,9 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+@@ -415,6 +442,9 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
    mozilla::ipc::IPCResult RecvNormalPrioritySimpleContentCommandEvent(
        const mozilla::EventMessage& aMessage);
  
@@ -71,7 +76,7 @@ index 1d870477a7b8..dfb439cdc25a 100644
    MOZ_CAN_RUN_SCRIPT_BOUNDARY
    mozilla::ipc::IPCResult RecvInsertText(const nsAString& aStringToInsert);
  
-@@ -424,6 +449,9 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+@@ -424,6 +454,9 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
    mozilla::ipc::IPCResult RecvNormalPriorityInsertText(
        const nsAString& aStringToInsert);
  
@@ -81,7 +86,7 @@ index 1d870477a7b8..dfb439cdc25a 100644
    MOZ_CAN_RUN_SCRIPT_BOUNDARY
    mozilla::ipc::IPCResult RecvReplaceText(
        const nsString& aReplaceSrcString, const nsString& aStringToInsert,
-@@ -461,7 +489,7 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+@@ -461,7 +494,7 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
  
    const EffectsInfo& GetEffectsInfo() const { return mEffectsInfo; }
  
@@ -90,7 +95,7 @@ index 1d870477a7b8..dfb439cdc25a 100644
  
    MOZ_CAN_RUN_SCRIPT_BOUNDARY virtual mozilla::ipc::IPCResult RecvUpdateEffects(
        const EffectsInfo& aEffects);
-@@ -566,6 +594,9 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+@@ -566,6 +599,9 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
    ScreenIntCoord GetDynamicToolbarMaxHeight() const {
      return mDynamicToolbarMaxHeight;
    };
@@ -100,7 +105,16 @@ index 1d870477a7b8..dfb439cdc25a 100644
    mozilla::ScreenIntCoord GetKeyboardHeight() const { return mKeyboardHeight; }
  
    bool InAndroidPipMode() const { return mInAndroidPipMode; }
-@@ -820,6 +851,11 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+@@ -808,6 +844,8 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+ 
+   void ApplyParentShowInfo(const ParentShowInfo&);
+ 
++  void AppendNativeTextInputLineBoundaries(NativeTextInputReply& aState);
++
+   bool HasValidInnerSize();
+ 
+   LayoutDeviceIntRect GetOuterRect();
+@@ -820,6 +858,11 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
  
    void UpdateRepeatedKeyEventEndTime(const WidgetKeyboardEvent& aEvent);
  
@@ -112,7 +126,15 @@ index 1d870477a7b8..dfb439cdc25a 100644
    MOZ_CAN_RUN_SCRIPT void DispatchCoalescedWheelEvent();
  
    /**
-@@ -900,6 +936,7 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+@@ -886,6 +929,7 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+   uint32_t mMaxTouchPoints;
+   // The number of windows which may have ePointerRawUpdate event listener.
+   uint32_t mPointerRawUpdateWindowCount = 0;
++  uint64_t mNativeTextInputSequence = 0;
+   layers::LayersId mLayersId;
+   CSSRect mUnscaledOuterRect;
+   Maybe<bool> mLayersConnected;
+@@ -900,6 +944,7 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
    // NOTE: This value is valuable only for the top level browser.
    LayoutDeviceIntPoint mChromeOffset;
    ScreenIntCoord mDynamicToolbarMaxHeight;
