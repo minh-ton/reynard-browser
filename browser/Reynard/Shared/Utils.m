@@ -17,12 +17,10 @@
 #import <spawn.h>
 #import <sys/wait.h>
 
-#define MEMORYSTATUS_CMD_SET_JETSAM_TASK_LIMIT 6
 #define POSIX_SPAWN_PERSONA_FLAGS_OVERRIDE 1
 
 CFTypeRef SecTaskCopyValueForEntitlement(void *task, NSString *entitlement, CFErrorRef _Nullable *error);
 void *SecTaskCreateFromSelf(CFAllocatorRef allocator);
-int memorystatus_control(uint32_t command, int32_t pid, uint32_t flags, void *buffer, size_t buffersize);
 
 extern int posix_spawnattr_set_persona_np(const posix_spawnattr_t * __restrict attr, uid_t persona, uint32_t flags);
 extern int posix_spawnattr_set_persona_uid_np(const posix_spawnattr_t * __restrict attr, uid_t uid);
@@ -39,18 +37,6 @@ BOOL getEntitlementValue(NSString *key) {
     BOOL hasValue = ![(__bridge id)value isKindOfClass:NSNumber.class] || [(__bridge NSNumber *)value boolValue];
     CFRelease(value);
     return hasValue;
-}
-
-void updateJetsamControl(pid_t pid) {
-    if (!getEntitlementValue(@"com.apple.private.memorystatus")) return;
-    
-    // FIXME: Find an actual resonable limit instead of setting 75% of physical mem
-    int limit = (int)((NSProcessInfo.processInfo.physicalMemory >> 20) * 0.75);
-    if (memorystatus_control(MEMORYSTATUS_CMD_SET_JETSAM_TASK_LIMIT, pid, limit, NULL, 0) == -1) {
-        NSLog(@"Failed to set Jetsam task limit to %d MB for pid %d: error: %s", limit, pid, strerror(errno));
-    } else {
-        NSLog(@"Successfully set Jetsam task limit to %d MB for pid %d", limit, pid);
-    }
 }
 
 int spawnRoot(NSString *path, NSArray<NSString *> *args) {

@@ -108,13 +108,6 @@
 			);
 			target = 018C679D2F2F289C001F0BBB /* Reynard */;
 		};
-		01D723872FE2DDA300E9D86C /* Exceptions for "Reynard" folder in "GeckoView" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Shared/Utils.m,
-			);
-			target = 01GECKO0012F2F289C001F0002 /* GeckoView */;
-		};
 		01GECKO0072F2F289C001F0001 /* Exceptions for "GeckoView" folder in "GeckoView" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -145,7 +138,6 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				018C67B02F2F289E001F0BBB /* Exceptions for "Reynard" folder in "Reynard" target */,
-				01D723872FE2DDA300E9D86C /* Exceptions for "Reynard" folder in "GeckoView" target */,
 			);
 			path = Reynard;
 			sourceTree = "<group>";
