@@ -43,6 +43,10 @@ public class GeckoView: UIView {
         session?.window?.setKeyCommandDelegate(nil)
     }
     
+    public func setContentTranslation(_ translation: CGPoint, clipTop: CGFloat) {
+        session?.window?.setContentTranslation(translation, clipTop: clipTop)
+    }
+    
     private func embedSessionView() {
         subviews.forEach { $0.removeFromSuperview() }
         

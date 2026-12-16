@@ -246,7 +246,7 @@ final class ContentView: UIView {
         webContentBottomConstraint = bottomConstraint
         webContentView.extendPageBackground(from: topAnchor, to: bottomAnchor)
         webContentView.positionErrorView(from: topAnchor, to: bottomAnchor, viewport: self)
-        webContentView.positionRefreshIndicator(below: self.topAnchor)
+        webContentView.positionRefreshControl(below: self.topAnchor)
         overlayContentView.topAnchor.constraint(equalTo: topAnchor).isActive = true
         overlayContentView.bottomAnchor.constraint(equalTo: bottomAnchor).isActive = true
         overlayContentView.configureContentLayout(
@@ -278,7 +278,7 @@ final class ContentView: UIView {
         bottomAnchor: NSLayoutYAxisAnchor
     ) {
         let usesSameAnchors = topConstraint?.secondAnchor === topAnchor
-            && bottomConstraint?.secondAnchor === bottomAnchor
+        && bottomConstraint?.secondAnchor === bottomAnchor
         if !usesSameAnchors {
             let nextTopConstraint = self.topAnchor.constraint(equalTo: topAnchor)
             let nextBottomConstraint = self.bottomAnchor.constraint(equalTo: bottomAnchor)
@@ -510,10 +510,6 @@ final class ContentView: UIView {
     
     func resetScrollTracking() {
         webContentView.resetScrollTracking()
-    }
-    
-    func didFinishLoading(session: GeckoSession) {
-        webContentView.didFinishLoading(session: session)
     }
     
     func isDisplaying(session: GeckoSession) -> Bool {

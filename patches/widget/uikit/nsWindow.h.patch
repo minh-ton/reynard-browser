@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/nsWindow.h b/widget/uikit/nsWindow.h
-index 027dbf683744..10a7af602e05 100644
+index 027dbf683744..fc6cfe9e2399 100644
 --- a/widget/uikit/nsWindow.h
 +++ b/widget/uikit/nsWindow.h
 @@ -6,25 +6,46 @@
@@ -169,7 +169,7 @@ index 027dbf683744..10a7af602e05 100644
    void HandleMainThreadCATransaction();
  
    // Called when the main thread enters a phase during which visual changes
-@@ -128,15 +207,33 @@ class nsWindow final : public nsIWidget {
+@@ -128,24 +207,50 @@ class nsWindow final : public nsIWidget {
    // and we can start modifying CALayers from the compositor thread again.
    void UnsuspendAsyncCATransactions();
  
@@ -203,10 +203,16 @@ index 027dbf683744..10a7af602e05 100644
 +  void NotifyAPZInputResult(
 +      uint64_t aSequenceId,
 +      const mozilla::layers::APZHandledResult& aHandledResult);
++  void UpdateOverscrollOffset(float aX, float aY);
++  void UpdateOverscrollVelocity(float aX, float aY);
  
   protected:
    virtual ~nsWindow();
-@@ -146,6 +243,10 @@ class nsWindow final : public nsIWidget {
++  already_AddRefed<GeckoContentController> CreateRootContentController()
++      override;
+   void BringToFront();
+   nsWindow* FindTopLevel();
+   bool IsTopLevel();
    nsresult GetCurrentOffset(uint32_t& aOffset, uint32_t& aLength);
    nsresult DeleteRange(int aOffset, int aLen);
  
@@ -217,7 +223,7 @@ index 027dbf683744..10a7af602e05 100644
    void TearDownView();
  
    ChildView* mNativeView;
-@@ -155,13 +256,35 @@ class nsWindow final : public nsIWidget {
+@@ -155,13 +260,35 @@ class nsWindow final : public nsIWidget {
    nsWindow* mParent;
  
    mozilla::widget::InputContext mInputContext;

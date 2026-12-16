@@ -9,16 +9,8 @@ import GeckoView
 import UIKit
 
 final class WebContentView: UIView, UIScrollViewDelegate {
-    fileprivate enum UX {
-        static let minimumPullDistance: CGFloat = 8
-        static let refreshThreshold: CGFloat = 350
-        static let landscapePhoneRefreshThreshold: CGFloat = 100
-        static let quickScaleMaximumInterval: TimeInterval = 0.3
-        static let quickScaleSpatialTolerance: CGFloat = 44
-        static let refreshingContentOffset: CGFloat = 64
-        static let rubberBandCoefficient: CGFloat = 0.55
-        static let returnAnimationDuration: TimeInterval = 0.45
-        static let returnSpringDamping: CGFloat = 0.9
+    private enum UX {
+        static let refreshEndDelay: TimeInterval = 2.5
         static let scrollToTopTriggerOffset: CGFloat = 1
         static let restorationThumbnailFadeDuration: TimeInterval = 0.2
     }
@@ -29,11 +21,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     }
     
     private(set) var visibility: VisibilityState = .visible
-    private var refreshingSession: GeckoSession?
-    private var isTrackingPullProgress = false
-    private var pullToRefreshRecognizer: PullToRefreshGestureRecognizer?
     private var lastScrollState: (position: CGFloat, zoomScale: CGFloat)?
-    private var currentScrollY: CGFloat = 0
     private var awaitsScrollInteraction = true
     private var pageBackgroundTopConstraint: NSLayoutConstraint?
     private var pageBackgroundBottomConstraint: NSLayoutConstraint?
@@ -45,8 +33,8 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     private var restorationThumbnailHeightConstraint: NSLayoutConstraint?
     private let errorView = WebContentErrorView()
     private let scrollToTopTriggerView = UIScrollView() // For scrolling up when tap the iOS status bar
-    private let refreshIndicatorContainer = UIView()
-    private let refreshIndicator = UIActivityIndicatorView(style: .large)
+    private let refreshScrollView = RefreshScrollView()
+    private let refreshControl = UIRefreshControl()
     
     weak var navigationGestureController: NavigationGestureController?
     var onVerticalScroll: ((CGFloat, CGFloat) -> Void)?
@@ -78,6 +66,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
             height: bounds.height + UX.scrollToTopTriggerOffset
         )
         scrollToTopTriggerView.contentOffset.y = UX.scrollToTopTriggerOffset
+        updateContentTranslation()
     }
     
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -85,7 +74,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         guard previousTraitCollection?.hasDifferentColorAppearance(comparedTo: traitCollection) == true else {
             return
         }
-        updateRefreshIndicatorTint()
+        updateRefreshControlStyle()
     }
     
     private func configureHierarchy() {
@@ -96,28 +85,25 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         errorView.translatesAutoresizingMaskIntoConstraints = false
         restorationThumbnailView.translatesAutoresizingMaskIntoConstraints = false
         scrollToTopTriggerView.translatesAutoresizingMaskIntoConstraints = false
-        refreshIndicatorContainer.translatesAutoresizingMaskIntoConstraints = false
-        refreshIndicator.translatesAutoresizingMaskIntoConstraints = false
+        refreshScrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollToTopTriggerView.delegate = self
         scrollToTopTriggerView.showsVerticalScrollIndicator = false
         scrollToTopTriggerView.contentInsetAdjustmentBehavior = .never
+        refreshScrollView.delegate = self
+        refreshControl.addTarget(self, action: #selector(refreshControlDidTrigger), for: .valueChanged)
         webView.interactionDelegate = self
         pageBackgroundView.backgroundColor = .systemBackground
-        updateRefreshIndicatorTint()
+        updateRefreshControlStyle()
         errorView.isHidden = true
         restorationThumbnailView.isHidden = true
         restorationThumbnailView.isUserInteractionEnabled = true
-        refreshIndicator.hidesWhenStopped = false
-        refreshIndicatorContainer.addSubview(refreshIndicator)
         addSubview(contentContainerView)
         contentContainerView.addSubview(scrollToTopTriggerView)
         contentContainerView.addSubview(pageBackgroundView)
+        contentContainerView.addSubview(refreshScrollView)
         contentContainerView.addSubview(webView)
         contentContainerView.addSubview(restorationThumbnailView)
-        contentContainerView.addSubview(refreshIndicatorContainer)
         contentContainerView.addSubview(errorView)
-        resetRefreshIndicator()
-        refreshIndicatorContainer.alpha = 0
     }
     
     private func configureConstraints() {
@@ -153,19 +139,14 @@ final class WebContentView: UIView, UIScrollViewDelegate {
             errorView.leadingAnchor.constraint(equalTo: leadingAnchor),
             errorView.trailingAnchor.constraint(equalTo: trailingAnchor),
             
-            refreshIndicatorContainer.centerXAnchor.constraint(equalTo: centerXAnchor),
-            refreshIndicator.topAnchor.constraint(equalTo: refreshIndicatorContainer.topAnchor),
-            refreshIndicator.leadingAnchor.constraint(equalTo: refreshIndicatorContainer.leadingAnchor),
-            refreshIndicator.trailingAnchor.constraint(equalTo: refreshIndicatorContainer.trailingAnchor),
-            refreshIndicator.bottomAnchor.constraint(equalTo: refreshIndicatorContainer.bottomAnchor),
+            refreshScrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            refreshScrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            refreshScrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
     }
     
-    func positionRefreshIndicator(below topAnchor: NSLayoutYAxisAnchor) {
-        refreshIndicatorContainer.topAnchor.constraint(
-            equalTo: topAnchor,
-            constant: (UX.refreshingContentOffset - refreshIndicator.intrinsicContentSize.height) / 2
-        ).isActive = true
+    func positionRefreshControl(below topAnchor: NSLayoutYAxisAnchor) {
+        refreshScrollView.topAnchor.constraint(equalTo: topAnchor).isActive = true
     }
     
     func extendPageBackground(
@@ -205,26 +186,38 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         return false
     }
     
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard scrollView === refreshScrollView else {
+            return
+        }
+        updateContentTranslation()
+    }
+    
+    private func updateContentTranslation() {
+        let contentOffset = refreshScrollView.contentOffset
+        webView.setContentTranslation(
+            CGPoint(x: -contentOffset.x, y: -contentOffset.y),
+            clipTop: refreshScrollView.frame.minY - webView.frame.minY
+        )
+    }
+    
     func setTab(_ tab: Tab?, pageBackgroundColor: UIColor? = nil) {
         updateLoadError(for: tab)
         updateRestorationThumbnail(for: tab, animated: false)
         pageBackgroundView.backgroundColor = pageBackgroundColor ?? .systemBackground
-        updateRefreshIndicatorTint()
+        updateRefreshControlStyle()
         
         guard webView.session !== tab?.session else {
             return
         }
         resetScrollTracking()
-        currentScrollY = 0
-        refreshingSession = nil
-        pullToRefreshRecognizer?.cancelPull()
-        cancelRefreshPresentation()
+        refreshScrollView.reset()
         webView.session = tab?.session
     }
     
     func setPageBackgroundColor(_ color: UIColor) {
         pageBackgroundView.backgroundColor = color
-        updateRefreshIndicatorTint()
+        updateRefreshControlStyle()
     }
     
     func updateRestorationThumbnail(for tab: Tab?, animated: Bool) {
@@ -269,27 +262,13 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     
     func setPullToRefreshEnabled(_ enabled: Bool) {
         let enabled = enabled && errorView.isHidden
-        guard enabled != (pullToRefreshRecognizer != nil) else {
+        guard enabled != (refreshScrollView.refreshControl != nil) else {
             return
         }
-        if enabled {
-            installPullToRefreshRecognizer()
-        } else if let pullToRefreshRecognizer {
-            refreshingSession = nil
-            pullToRefreshRecognizer.cancelPull()
-            cancelRefreshPresentation()
-            webView.removeGestureRecognizer(pullToRefreshRecognizer)
-            self.pullToRefreshRecognizer = nil
+        if !enabled {
+            refreshScrollView.reset()
         }
-    }
-    
-    func didFinishLoading(session: GeckoSession) {
-        guard session === refreshingSession else {
-            return
-        }
-        refreshingSession = nil
-        pullToRefreshRecognizer?.completeRefresh()
-        cancelRefreshPresentation()
+        refreshScrollView.refreshControl = enabled ? refreshControl : nil
     }
     
     func isDisplaying(session: GeckoSession) -> Bool {
@@ -385,129 +364,28 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         applyVisibility()
     }
     
-    private func installPullToRefreshRecognizer() {
-        let recognizer = PullToRefreshGestureRecognizer(
-            target: self,
-            action: #selector(handlePullToRefresh(_:))
-        )
-        recognizer.delaysTouchesEnded = false
-        pullToRefreshRecognizer = recognizer
-        webView.addGestureRecognizer(recognizer)
-    }
-    
-    @objc private func handlePullToRefresh(_ recognizer: PullToRefreshGestureRecognizer) {
-        switch recognizer.state {
-        case .began, .changed:
-            updatePullPresentation(pullDistance: recognizer.pullDistance)
-        case .ended where recognizer.progress >= 1:
-            guard refreshingSession == nil,
-                  let session = webView.session else {
-                return
-            }
-            refreshingSession = session
-            beginRefreshingPresentation()
-            session.reload()
-        case .ended, .cancelled, .failed:
-            guard refreshingSession == nil else {
-                return
-            }
-            cancelRefreshPresentation()
-        default:
-            break
-        }
-    }
-    
-    private func updatePullPresentation(pullDistance: CGFloat) {
-        let viewportHeight = max(bounds.height, 1)
-        let rubberBandDistance = UX.rubberBandCoefficient * pullDistance
-        let contentOffset = rubberBandDistance * viewportHeight / (viewportHeight + rubberBandDistance)
-        let indicatorHeight = refreshIndicator.intrinsicContentSize.height
-        let opacity = (contentOffset - indicatorHeight) / (UX.refreshingContentOffset - indicatorHeight)
-        setRefreshIndicatorProgress(contentOffset / UX.refreshingContentOffset)
-        refreshIndicatorContainer.alpha = min(max(opacity, 0), 1)
-        webView.transform = CGAffineTransform(translationX: 0, y: contentOffset)
-    }
-    
-    private func beginRefreshingPresentation() {
-        startRefreshIndicatorAnimation()
-        UIView.animate(
-            withDuration: UX.returnAnimationDuration,
-            delay: 0,
-            usingSpringWithDamping: UX.returnSpringDamping,
-            initialSpringVelocity: 0,
-            options: [.beginFromCurrentState, .allowUserInteraction]
-        ) {
-            self.refreshIndicatorContainer.alpha = 1
-            self.webView.transform = CGAffineTransform(
-                translationX: 0,
-                y: UX.refreshingContentOffset
-            )
-        }
-    }
-    
-    private func cancelRefreshPresentation() {
-        UIView.animate(
-            withDuration: UX.returnAnimationDuration,
-            delay: 0,
-            usingSpringWithDamping: UX.returnSpringDamping,
-            initialSpringVelocity: 0,
-            options: [.beginFromCurrentState, .allowUserInteraction]
-        ) {
-            self.refreshIndicatorContainer.alpha = 0
-            self.webView.transform = .identity
-        } completion: { _ in
-            if self.refreshingSession == nil {
-                self.resetRefreshIndicator()
+    @objc private func refreshControlDidTrigger() {
+        webView.session?.reload()
+        DispatchQueue.main.asyncAfter(deadline: .now() + UX.refreshEndDelay) { [refreshControl] in
+            if refreshControl.isRefreshing {
+                refreshControl.endRefreshing()
             }
         }
     }
     
-    private func setRefreshIndicatorProgress(_ progress: CFTimeInterval) {
-        if !isTrackingPullProgress {
-            refreshIndicator.layer.speed = 0
-            refreshIndicator.layer.timeOffset = 0
-            refreshIndicator.layer.beginTime = 0
-            refreshIndicator.startAnimating()
-            isTrackingPullProgress = true
-        }
-        refreshIndicator.layer.timeOffset = progress * 0.3 // much better to look at
-    }
-    
-    private func startRefreshIndicatorAnimation() {
-        guard isTrackingPullProgress else {
-            refreshIndicator.startAnimating()
-            return
-        }
-        let pausedTime = refreshIndicator.layer.timeOffset
-        refreshIndicator.layer.speed = 1
-        refreshIndicator.layer.timeOffset = 0
-        refreshIndicator.layer.beginTime = 0
-        refreshIndicator.layer.beginTime = refreshIndicator.layer.convertTime(
-            CACurrentMediaTime(),
-            from: nil
-        ) - pausedTime
-        isTrackingPullProgress = false
-    }
-    
-    private func resetRefreshIndicator() {
-        refreshIndicator.stopAnimating()
-        refreshIndicator.layer.speed = 1
-        refreshIndicator.layer.timeOffset = 0
-        refreshIndicator.layer.beginTime = 0
-        isTrackingPullProgress = false
-    }
-    
-    private func updateRefreshIndicatorTint() {
+    private func updateRefreshControlStyle() {
         guard let pageBackgroundColor = pageBackgroundView.backgroundColor else {
             return
         }
-        refreshIndicator.color = pageBackgroundColor.isLightColor(in: traitCollection) ? .black : .white
+        refreshControl.overrideUserInterfaceStyle = pageBackgroundColor.isLightColor(in: traitCollection)
+        ? .light
+        : .dark
     }
 }
 
 extension WebContentView: GeckoViewInteractionDelegate {
     func touchSequenceDidBegin(_ sequenceID: UInt64) {
-        pullToRefreshRecognizer?.beginInputSequence(sequenceID)
+        refreshScrollView.beginPan(deviceCategory: 0)
     }
     
     func touchSequence(
@@ -517,38 +395,36 @@ extension WebContentView: GeckoViewInteractionDelegate {
         overscrollAxes: GeckoOverscrollAxes
     ) {
         awaitsScrollInteraction = false
-        pullToRefreshRecognizer?.resolveInputSequence(PullInputResult(
-            sequenceID: sequenceID,
-            inputHandling: inputHandling,
-            scrollableEdges: scrollableEdges,
-            overscrollAxes: overscrollAxes
-        ))
     }
     
-    func touchSequenceDidEnd(_ sequenceID: UInt64) {}
+    func touchSequenceDidEnd(_ sequenceID: UInt64) {
+        refreshScrollView.endPan()
+    }
     
-    func trackpadScrollDidBegin(_ delta: CGPoint) {
+    func trackpadScrollDidBegin(_ delta: CGPoint, deviceCategory: UInt) {
         awaitsScrollInteraction = false
-        guard currentScrollY <= 0.5 else {
-            return
-        }
-        pullToRefreshRecognizer?.beginTrackpadScroll(delta)
+        refreshScrollView.beginPan(deviceCategory: deviceCategory)
     }
     
-    func trackpadScrollDidUpdate(_ delta: CGPoint) {
-        pullToRefreshRecognizer?.updateTrackpadScroll(delta)
-    }
+    func trackpadScrollDidUpdate(_ delta: CGPoint) {}
     
     func trackpadScrollDidEnd() {
-        pullToRefreshRecognizer?.endTrackpadScroll()
+        refreshScrollView.endPan()
     }
     
     func trackpadScrollDidCancel() {
-        pullToRefreshRecognizer?.cancelTrackpadScroll()
+        refreshScrollView.endPan()
+    }
+    
+    func rootOverscrollDidChange(_ overscroll: CGPoint) {
+        refreshScrollView.updateOverscroll(overscroll)
+    }
+    
+    func rootOverscrollDidEnd(withVelocity velocity: CGPoint) {
+        refreshScrollView.endOverscroll(velocity: velocity)
     }
     
     func compositorScrollPositionDidChange(_ scrollY: Double, zoom: Double) {
-        currentScrollY = CGFloat(scrollY)
         let currentState = (position: CGFloat(scrollY), zoomScale: CGFloat(zoom))
         defer {
             lastScrollState = currentState
@@ -585,253 +461,211 @@ extension WebContentView: GeckoViewInteractionDelegate {
     }
 }
 
-private struct PullInputResult {
-    let sequenceID: UInt64
-    let inputHandling: GeckoInputHandling
-    let scrollableEdges: GeckoScrollableEdges
-    let overscrollAxes: GeckoOverscrollAxes
-    
-    var canOverscrollTop: Bool {
-        return inputHandling.rawValue != GeckoInputHandling.content.rawValue &&
-        scrollableEdges.rawValue & GeckoScrollableEdges.top.rawValue == 0 &&
-        overscrollAxes.rawValue & GeckoOverscrollAxes.axisVertical.rawValue != 0
-    }
-}
-
-private final class PullToRefreshGestureRecognizer: UIGestureRecognizer {
-    private var touchOrigin = CGPoint.zero
-    private var touchPosition = CGPoint.zero
-    private var activeInputSequenceID: UInt64?
-    private var isPullApproved = false
-    private var previousTap: (position: CGPoint, endTimestamp: TimeInterval)?
-    private var hasTriggeredThresholdFeedback = false
-    private var isAwaitingRefreshCompletion = false
-    private var isTrackingTrackpadScroll = false
-    var pullDistance: CGFloat {
-        return touchPosition.y - touchOrigin.y
-    }
-    var progress: CGFloat {
-        let isLandscapePhone = view?.traitCollection.userInterfaceIdiom == .phone &&
-        (view?.bounds.width ?? 0) > (view?.bounds.height ?? 0)
-        let refreshThreshold = isLandscapePhone
-        ? WebContentView.UX.landscapePhoneRefreshThreshold
-        : WebContentView.UX.refreshThreshold
-        return min(pullDistance / refreshThreshold, 1)
-    }
-    private var isRecognizing: Bool {
-        return state == .began || state == .changed
+private final class RefreshScrollView: UIScrollView {
+    private enum UX {
+        static let bounceDecayRate: CGFloat = -0.01005
+        static let bounceSettleDistance: CGFloat = 0.5
     }
     
-    override func reset() {
-        super.reset()
-        activeInputSequenceID = nil
-        isPullApproved = false
-        isTrackingTrackpadScroll = false
+    private var isPanning = false
+    private var rubberBandCoefficient: CGFloat = 0
+    private var overscrollOrigin: CGPoint?
+    private var velocity = CGPoint.zero
+    private var bounceDisplayLink: CADisplayLink?
+    private var lastBounceTimestamp: CFTimeInterval = 0
+    private var restingOffset: CGPoint {
+        return CGPoint(x: 0, y: -adjustedContentInset.top)
     }
     
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard !isAwaitingRefreshCompletion else {
-            state = .failed
-            return
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        scrollsToTop = false
+        showsVerticalScrollIndicator = false
+        showsHorizontalScrollIndicator = false
+        contentInsetAdjustmentBehavior = .never
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    override var isTracking: Bool {
+        return isPanning && overscrollOrigin != nil
+    }
+    
+    @objc(_isBouncing) private func isBouncingBack() -> Bool {
+        return bounceDisplayLink != nil
+    }
+    
+    // MARK: - Overscroll
+    
+    func beginPan(deviceCategory: UInt) {
+        isPanning = true
+        rubberBandCoefficient = Self.rubberBandCoefficient(for: deviceCategory)
+    }
+    
+    func endPan() {
+        isPanning = false
+    }
+    
+    func updateOverscroll(_ overscroll: CGPoint) {
+        stopBounce()
+        let origin = overscrollOrigin ?? CGPoint(
+            x: unbandedOffset(for: contentOffset.x, bound: restingOffset.x, range: bounds.width),
+            y: unbandedOffsetY(for: contentOffset.y)
+        )
+        overscrollOrigin = origin
+        contentOffset = CGPoint(
+            x: rubberBandedOffset(for: origin.x + overscroll.x, bound: restingOffset.x, range: bounds.width),
+            y: rubberBandedOffsetY(for: origin.y + overscroll.y)
+        )
+        
+        if overscroll == .zero {
+            endOverscroll(velocity: .zero)
         }
-        
-        guard let touch = validSingleTouch(in: touches, event: event) else {
-            return
-        }
-        
-        touchOrigin = touch.location(in: view?.superview)
-        touchPosition = touchOrigin
-        activeInputSequenceID = nil
-        isPullApproved = false
-        hasTriggeredThresholdFeedback = false
-        isTrackingTrackpadScroll = false
-        
-        if let previousTap {
-            let interval = touch.timestamp - previousTap.endTimestamp
-            let distance = hypot(
-                touchOrigin.x - previousTap.position.x,
-                touchOrigin.y - previousTap.position.y
-            )
-            if interval > WebContentView.UX.quickScaleMaximumInterval ||
-                distance > WebContentView.UX.quickScaleSpatialTolerance {
-                self.previousTap = nil
+    }
+    
+    func endOverscroll(velocity: CGPoint) {
+        overscrollOrigin = nil
+        self.velocity = velocity
+        startBounce()
+    }
+    
+    func reset() {
+        overscrollOrigin = nil
+        velocity = .zero
+        stopBounce()
+        if refreshControl?.isRefreshing == true {
+            UIView.performWithoutAnimation {
+                refreshControl?.endRefreshing()
             }
         }
+        contentOffset = restingOffset
     }
     
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard let touch = validSingleTouch(in: touches, event: event) else {
+    // MARK: - Rubber Banding
+    
+    // UIScrollView's coefficient for each _scrollDeviceCategory: touch, small and large trackpads,
+    // continuous mouse, and high and low resolution wheels.
+    private static func rubberBandCoefficient(for deviceCategory: UInt) -> CGFloat {
+        switch deviceCategory {
+        case 1:
+            return 0.715
+        case 2, 4:
+            return 0.17
+        case 3:
+            return 0.4
+        case 5:
+            return 0.5
+        default:
+            return 0.55
+        }
+    }
+    
+    private func rubberBandedOffsetY(for offset: CGFloat) -> CGFloat {
+        let minimumOffset = restingOffset.y
+        let isPastTop = offset < minimumOffset
+        let followsFinger = offset > minimumOffset - refreshControlHeight
+        if isPastTop && followsFinger {
+            return offset
+        }
+        
+        let decoration = isPastTop ? refreshControlDecoration : 0
+        return rubberBandedOffset(for: offset + decoration, bound: minimumOffset, range: bounds.height) - decoration
+    }
+    
+    private func unbandedOffsetY(for offset: CGFloat) -> CGFloat {
+        let minimumOffset = restingOffset.y
+        let isPastTop = offset < minimumOffset
+        let followsFinger = offset > minimumOffset - refreshControlHeight
+        if isPastTop && followsFinger {
+            return offset
+        }
+        
+        let decoration = isPastTop ? refreshControlDecoration : 0
+        return unbandedOffset(for: offset + decoration, bound: minimumOffset, range: bounds.height) - decoration
+    }
+    
+    private var refreshControlHeight: CGFloat {
+        return refreshControl?.bounds.height ?? 0
+    }
+    
+    private var refreshControlDecoration: CGFloat {
+        return adjustedContentInset.top > 0 ? 0 : refreshControlHeight
+    }
+    
+    private func rubberBandedOffset(for offset: CGFloat, bound: CGFloat, range: CGFloat) -> CGFloat {
+        let range = max(range, 1)
+        let distance = rubberBandCoefficient * abs(offset - bound)
+        let bandedDistance = range * distance / (range + distance)
+        return offset < bound ? bound - bandedDistance : bound + bandedDistance
+    }
+    
+    private func unbandedOffset(for offset: CGFloat, bound: CGFloat, range: CGFloat) -> CGFloat {
+        let range = max(range, 1)
+        let bandedDistance = min(abs(offset - bound), range - 1)
+        let distance = range * bandedDistance / (rubberBandCoefficient * (range - bandedDistance))
+        return offset < bound ? bound - distance : bound + distance
+    }
+    
+    // MARK: - Bounce
+    
+    private func startBounce() {
+        stopBounce()
+        guard contentOffset != restingOffset || velocity != .zero else {
             return
         }
         
-        touchPosition = touch.location(in: view?.superview)
-        updatePullRecognition()
+        let displayLink = CADisplayLink(target: self, selector: #selector(stepBounce(_:)))
+        if #available(iOS 15.0, *) {
+            displayLink.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+        }
+        displayLink.add(to: .main, forMode: .common)
+        bounceDisplayLink = displayLink
+        lastBounceTimestamp = CACurrentMediaTime()
     }
     
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
-        guard let touch = touches.first else {
-            rejectPull()
+    private func stopBounce() {
+        bounceDisplayLink?.invalidate()
+        bounceDisplayLink = nil
+    }
+    
+    @objc private func stepBounce(_ displayLink: CADisplayLink) {
+        let interval = CGFloat(displayLink.timestamp - lastBounceTimestamp) * 1000
+        guard interval > 0 else {
             return
         }
+        lastBounceTimestamp = displayLink.timestamp
         
-        touchPosition = touch.location(in: view?.superview)
-        if isRecognizing {
-            isAwaitingRefreshCompletion = progress >= 1
-            state = .ended
-        } else {
-            state = .failed
+        let restingOffset = self.restingOffset
+        let offset = CGPoint(
+            x: bounceStep(from: contentOffset.x, to: restingOffset.x, velocity: &velocity.x, interval: interval),
+            y: bounceStep(from: contentOffset.y, to: restingOffset.y, velocity: &velocity.y, interval: interval)
+        )
+        if offset == restingOffset {
+            stopBounce()
         }
+        contentOffset = offset
+    }
+    
+    private func bounceStep(
+        from offset: CGFloat,
+        to restingOffset: CGFloat,
+        velocity: inout CGFloat,
+        interval: CGFloat
+    ) -> CGFloat {
+        let decelerationFactor = decelerationRate.rawValue
+        let decay = exp(UX.bounceDecayRate * interval)
+        let deceleration = pow(decelerationFactor, interval)
+        var offset = restingOffset + decay * (offset - restingOffset)
+        offset += decelerationFactor * decay * velocity * (1 - deceleration) / (1 - decelerationFactor)
+        velocity *= deceleration * decay
         
-        if previousTap != nil {
-            previousTap = nil
-        } else if hypot(
-            touchPosition.x - touchOrigin.x,
-            touchPosition.y - touchOrigin.y
-        ) < WebContentView.UX.minimumPullDistance {
-            previousTap = (touchOrigin, touch.timestamp)
+        if abs(offset - restingOffset) < UX.bounceSettleDistance {
+            velocity = 0
+            return restingOffset
         }
-    }
-    
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
-        previousTap = nil
-        if isRecognizing {
-            state = .cancelled
-        } else {
-            state = .failed
-        }
-    }
-    
-    func beginInputSequence(_ sequenceID: UInt64) {
-        activeInputSequenceID = sequenceID
-    }
-    
-    func resolveInputSequence(_ result: PullInputResult) {
-        guard !isAwaitingRefreshCompletion,
-              state == .possible,
-              result.sequenceID == activeInputSequenceID else {
-            return
-        }
-        guard result.canOverscrollTop else {
-            rejectPull()
-            return
-        }
-        isPullApproved = true
-        updatePullRecognition()
-    }
-    
-    func beginTrackpadScroll(_ delta: CGPoint) {
-        guard !isAwaitingRefreshCompletion, state == .possible else {
-            return
-        }
-        touchOrigin = .zero
-        touchPosition = delta
-        activeInputSequenceID = nil
-        isPullApproved = true
-        previousTap = nil
-        hasTriggeredThresholdFeedback = false
-        isTrackingTrackpadScroll = true
-        updatePullRecognition()
-    }
-    
-    func updateTrackpadScroll(_ delta: CGPoint) {
-        guard isTrackingTrackpadScroll else {
-            return
-        }
-        touchPosition.x += delta.x
-        touchPosition.y += delta.y
-        updatePullRecognition()
-    }
-    
-    func endTrackpadScroll() {
-        guard isTrackingTrackpadScroll else {
-            return
-        }
-        isTrackingTrackpadScroll = false
-        if isRecognizing {
-            isAwaitingRefreshCompletion = progress >= 1
-            state = .ended
-        } else {
-            state = .failed
-        }
-    }
-    
-    func cancelTrackpadScroll() {
-        guard isTrackingTrackpadScroll else {
-            return
-        }
-        isTrackingTrackpadScroll = false
-        if isRecognizing {
-            state = .cancelled
-        } else {
-            state = .failed
-        }
-    }
-    
-    func completeRefresh() {
-        isAwaitingRefreshCompletion = false
-    }
-    
-    func cancelPull() {
-        previousTap = nil
-        activeInputSequenceID = nil
-        isPullApproved = false
-        isAwaitingRefreshCompletion = false
-        isTrackingTrackpadScroll = false
-        if isRecognizing {
-            state = .cancelled
-        } else if state == .possible {
-            state = .failed
-        }
-    }
-    
-    private func updatePullRecognition() {
-        guard state == .possible || state == .began || state == .changed else {
-            return
-        }
-        
-        let horizontalDistance = touchPosition.x - touchOrigin.x
-        let verticalDistance = touchPosition.y - touchOrigin.y
-        if verticalDistance < 0 || abs(horizontalDistance) > abs(verticalDistance) {
-            rejectPull()
-            return
-        }
-        if previousTap != nil &&
-            hypot(horizontalDistance, verticalDistance) >= WebContentView.UX.minimumPullDistance {
-            previousTap = nil
-            rejectPull()
-            return
-        }
-        guard isPullApproved,
-              verticalDistance >= WebContentView.UX.minimumPullDistance else {
-            return
-        }
-        
-        updateThresholdFeedback()
-        state = state == .possible ? .began : .changed
-    }
-    
-    private func updateThresholdFeedback() {
-        if progress >= 1 && !hasTriggeredThresholdFeedback {
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            hasTriggeredThresholdFeedback = true
-        } else if progress < 1 {
-            hasTriggeredThresholdFeedback = false
-        }
-    }
-    
-    private func validSingleTouch(in touches: Set<UITouch>, event: UIEvent) -> UITouch? {
-        guard touches.count == 1,
-              event.allTouches?.count == 1 else {
-            previousTap = nil
-            rejectPull()
-            return nil
-        }
-        return touches.first
-    }
-    
-    private func rejectPull() {
-        if state == .possible {
-            state = .failed
-        }
+        return offset
     }
 }

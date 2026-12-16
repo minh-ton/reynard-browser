@@ -1,0 +1,20 @@
+diff --git a/gfx/layers/apz/src/GenericFlingAnimation.h b/gfx/layers/apz/src/GenericFlingAnimation.h
+index cbebb154e6f3..9297a8975a65 100644
+--- a/gfx/layers/apz/src/GenericFlingAnimation.h
++++ b/gfx/layers/apz/src/GenericFlingAnimation.h
+@@ -9,6 +9,7 @@
+ #include "AsyncPanZoomAnimation.h"
+ #include "AsyncPanZoomController.h"
+ #include "FrameMetrics.h"
++#include "Overscroll.h"
+ #include "OverscrollHandoffState.h"
+ #include "Units.h"
+ #include "mozilla/Assertions.h"
+@@ -132,6 +133,7 @@ class GenericFlingAnimation : public AsyncPanZoomAnimation,
+     // per frame of animation anyway.
+     ParentLayerPoint overscroll;
+     ParentLayerPoint adjustedOffset;
++    mApzc.GetOverscrollEffect().ConsumeOverscrollReversal(offset);
+     mApzc.mX.AdjustDisplacement(offset.x, adjustedOffset.x, overscroll.x);
+     mApzc.mY.AdjustDisplacement(offset.y, adjustedOffset.y, overscroll.y);
+     if (aFrameMetrics.GetZoom() != CSSToParentLayerScale(0)) {

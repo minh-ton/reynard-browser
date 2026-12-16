@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoPencilSupport.mm b/widget/uikit/GeckoPencilSupport.mm
 new file mode 100644
-index 000000000000..f31a6528442f
+index 000000000000..32ffa4b64f0e
 --- /dev/null
 +++ b/widget/uikit/GeckoPencilSupport.mm
-@@ -0,0 +1,492 @@
+@@ -0,0 +1,491 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -35,6 +35,7 @@ index 000000000000..f31a6528442f
 +#pragma clang diagnostic ignored "-Wunguarded-availability-new"
 +
 +@interface ChildView : UIView
++- (mozilla::LayoutDeviceIntPoint)geckoPointForViewPoint:(CGPoint)aPoint;
 +@end
 +
 +namespace {
@@ -191,8 +192,7 @@ index 000000000000..f31a6528442f
 +
 +- (void)applyPose:(const PencilPose&)pose
 +     toMouseEvent:(WidgetMouseEvent&)event {
-+  event.mRefPoint =
-+      UIKitPointsToDevPixels(pose.mLocation, mView.contentScaleFactor);
++  event.mRefPoint = [mView geckoPointForViewPoint:pose.mLocation];
 +  event.mInputSource = MouseEventBinding::MOZ_SOURCE_PEN;
 +  event.pointerId = kPencilPointerId;
 +  event.mPressure = pose.mPressure;
@@ -275,8 +275,7 @@ index 000000000000..f31a6528442f
 +  mHasLastPose = YES;
 +
 +  WidgetTouchEvent event(true, message, mGeckoChild);
-+  event.mRefPoint =
-+      UIKitPointsToDevPixels(pose.mLocation, mView.contentScaleFactor);
++  event.mRefPoint = [mView geckoPointForViewPoint:pose.mLocation];
 +  event.mModifiers = GeckoModifiersForPencilEvent(uiEvent);
 +  event.mTimeStamp = GeckoTimeStampForUIKitTimestamp(touch.timestamp);
 +  event.mInputSource = MouseEventBinding::MOZ_SOURCE_PEN;

@@ -1,0 +1,13 @@
+diff --git a/gfx/layers/apz/src/OverscrollHandoffState.cpp b/gfx/layers/apz/src/OverscrollHandoffState.cpp
+index ff8e19fb8486..aaaee9a30dc6 100644
+--- a/gfx/layers/apz/src/OverscrollHandoffState.cpp
++++ b/gfx/layers/apz/src/OverscrollHandoffState.cpp
+@@ -100,7 +100,7 @@ bool OverscrollHandoffChain::CanBePanned(
+   // See whether any APZC in the handoff chain starting from |aApzc|
+   // has room to be panned.
+   for (uint32_t j = i; j < Length(); ++j) {
+-    if (mChain[j]->IsPannable()) {
++    if (mChain[j]->IsPannable() || mChain[j]->AlwaysBouncesVertically()) {
+       return true;
+     }
+   }

@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoTouchSupport.mm b/widget/uikit/GeckoTouchSupport.mm
 new file mode 100644
-index 000000000000..d745ec98678e
+index 000000000000..80e002c72fd7
 --- /dev/null
 +++ b/widget/uikit/GeckoTouchSupport.mm
-@@ -0,0 +1,473 @@
+@@ -0,0 +1,490 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -40,6 +40,7 @@ index 000000000000..d745ec98678e
 +}
 +- (void)setSelectionHandlesVisible:(BOOL)visible;
 +- (void)resolveCaretMenuIfPending;
++- (CGPoint)contentTranslation;
 +@end
 +
 +@interface GeckoTouchSupport ()
@@ -110,6 +111,7 @@ index 000000000000..d745ec98678e
 +  NSMapTable<UITouch*, NSNumber*>* mTouches;
 +  int mNextTouchID;
 +  uint64_t mTouchSequenceID;
++  CGPoint mTouchSequenceContentTranslation;
 +  TouchResampler mTouchResampler;
 +  RefPtr<VsyncDispatcher> mVsyncDispatcher;
 +  RefPtr<GeckoTouchVsyncObserver> mVsyncObserver;
@@ -164,6 +166,12 @@ index 000000000000..d745ec98678e
 +  return pointerTouches;
 +}
 +
++- (CGPoint)contentLocationOfTouch:(UITouch*)touch {
++  const CGPoint location = [touch locationInView:mView];
++  return CGPointMake(location.x - mTouchSequenceContentTranslation.x,
++                     location.y - mTouchSequenceContentTranslation.y);
++}
++
 +- (void)sendTouchEvent:(EventMessage)type
 +               touches:(NSSet<UITouch*>*)touches
 +             withEvent:(UIEvent*)uiEvent {
@@ -177,7 +185,7 @@ index 000000000000..d745ec98678e
 +
 +  for (UITouch* touch in touches) {
 +    LayoutDeviceIntPoint location = UIKitPointsToDevPixels(
-+        [touch locationInView:mView], mView.contentScaleFactor);
++        [self contentLocationOfTouch:touch], mView.contentScaleFactor);
 +    LayoutDeviceIntPoint radius = UIKitPointsToDevPixels(
 +        CGPointMake(touch.majorRadius, touch.majorRadius),
 +        mView.contentScaleFactor);
@@ -201,7 +209,7 @@ index 000000000000..d745ec98678e
 +
 +    SingleTouchData& touchData =
 +        input.mTouches[input.IndexOfTouch(value.intValue)];
-+    CGPoint location = [touch locationInView:mView];
++    CGPoint location = [self contentLocationOfTouch:touch];
 +    touchData.mScreenPoint = ScreenPoint(location.x * mView.contentScaleFactor,
 +                                         location.y * mView.contentScaleFactor);
 +
@@ -214,7 +222,7 @@ index 000000000000..d745ec98678e
 +
 +    for (NSUInteger i = 0; i + 1 < coalescedTouches.count; i++) {
 +      UITouch* sample = coalescedTouches[i];
-+      CGPoint location = [sample locationInView:mView];
++      CGPoint location = [self contentLocationOfTouch:sample];
 +      LayoutDeviceIntPoint radius = UIKitPointsToDevPixels(
 +          CGPointMake(sample.majorRadius, sample.majorRadius),
 +          mView.contentScaleFactor);
@@ -296,6 +304,7 @@ index 000000000000..d745ec98678e
 +  }
 +
 +  if (mTouches.count == 0) {
++    mTouchSequenceContentTranslation = [mView contentTranslation];
 +    [mInteractionDelegate touchSequenceDidBegin:++mTouchSequenceID];
 +  }
 +  for (UITouch* touch in directTouches) {
@@ -389,6 +398,14 @@ index 000000000000..d745ec98678e
 +
 +- (void)compositorScrollPositionDidChange:(double)scrollY zoom:(double)zoom {
 +  [mInteractionDelegate compositorScrollPositionDidChange:scrollY zoom:zoom];
++}
++
++- (void)rootOverscrollDidChange:(CGPoint)overscroll {
++  [mInteractionDelegate rootOverscrollDidChange:overscroll];
++}
++
++- (void)rootOverscrollDidEndWithVelocity:(CGPoint)velocity {
++  [mInteractionDelegate rootOverscrollDidEndWithVelocity:velocity];
 +}
 +
 +- (void)widgetDestroyed {

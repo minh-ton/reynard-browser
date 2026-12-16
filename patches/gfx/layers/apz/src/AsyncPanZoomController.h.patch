@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/apz/src/AsyncPanZoomController.h b/gfx/layers/apz/src/AsyncPanZoomController.h
-index 8eb9f84fd818..310db0626dd7 100644
+index 8eb9f84fd818..a739a7c4e1ee 100644
 --- a/gfx/layers/apz/src/AsyncPanZoomController.h
 +++ b/gfx/layers/apz/src/AsyncPanZoomController.h
 @@ -40,6 +40,8 @@
@@ -11,7 +11,18 @@ index 8eb9f84fd818..310db0626dd7 100644
  namespace ipc {
  
  class SharedMemory;
-@@ -603,6 +605,11 @@ class AsyncPanZoomController {
+@@ -579,6 +581,10 @@ class AsyncPanZoomController {
+   // in the given direction.
+   bool CanScroll(ScrollDirection aDirection) const;
+ 
++  // Return whether this APZC can be panned and overscrolled vertically without
++  // room to scroll
++  bool AlwaysBouncesVertically() const;
++
+   // Return the directions in which this APZC is able to scroll.
+   SideBits ScrollableDirections() const;
+ 
+@@ -603,6 +609,11 @@ class AsyncPanZoomController {
    OuterCSSCoord ConvertScrollbarPoint(const ParentLayerPoint& aScrollbarPoint,
                                        const ScrollbarData& aThumbData) const;
  
@@ -23,7 +34,17 @@ index 8eb9f84fd818..310db0626dd7 100644
    MOZ_CAN_RUN_SCRIPT void NotifyMozMouseScrollEvent(
        const nsString& aString) const;
  
-@@ -1360,6 +1367,10 @@ class AsyncPanZoomController {
+@@ -1197,6 +1208,9 @@ class AsyncPanZoomController {
+   RefPtr<AsyncPanZoomAnimation> mAnimation;
+ 
+   UniquePtr<OverscrollEffectBase> mOverscrollEffect;
++#ifdef MOZ_WIDGET_UIKIT
++  UniquePtr<OverscrollEffectBase> mRootContentOverscrollEffect;
++#endif
+ 
+   // Zoom animation id, used for zooming. This should only be set on the APZC
+   // instance for the root content document (i.e. the one we support zooming
+@@ -1360,6 +1374,10 @@ class AsyncPanZoomController {
      return Metrics().GetLayoutScrollOffset();
    }
  
@@ -34,7 +55,7 @@ index 8eb9f84fd818..310db0626dd7 100644
    // Returns the delta for the given InputData.
    ParentLayerPoint GetDeltaForEvent(const InputData& aEvent) const;
  
-@@ -1604,7 +1615,6 @@ class AsyncPanZoomController {
+@@ -1604,7 +1622,6 @@ class AsyncPanZoomController {
    /**
     * Internal helpers for checking general state of this apzc.
     */
@@ -42,7 +63,29 @@ index 8eb9f84fd818..310db0626dd7 100644
    static bool IsTransformingState(PanZoomState aState);
  
    /* ===================================================================
-@@ -1939,6 +1949,7 @@ class AsyncPanZoomController {
+@@ -1692,6 +1709,9 @@ class AsyncPanZoomController {
+ 
+   friend class GenericOverscrollEffect;
+   friend class WidgetOverscrollEffect;
++#ifdef MOZ_WIDGET_UIKIT
++  friend class UIKitRootOverscrollEffect;
++#endif
+   friend struct apz::AsyncScrollThumbTransformer;
+ 
+   FlingAccelerator mFlingAccelerator;
+@@ -1886,6 +1906,11 @@ class AsyncPanZoomController {
+    */
+   void OverscrollBy(ParentLayerPoint& aOverscroll);
+ 
++  /**
++   * The effect that renders this APZC's overscroll.
++   */
++  OverscrollEffectBase& GetOverscrollEffect() const;
++
+   /* ===================================================================
+    * The functions and members in this section are used to maintain the
+    * area that this APZC instance is responsible for. This is used when
+@@ -1939,6 +1964,7 @@ class AsyncPanZoomController {
  
   public:
    bool IsInPanningState() const;
@@ -50,7 +93,7 @@ index 8eb9f84fd818..310db0626dd7 100644
  
    // Returns whether being in the middle of a gesture. E.g., this APZC has
    // started handling a pan gesture but hasn't yet received pan-end, etc.
-@@ -1981,11 +1992,16 @@ class AsyncPanZoomController {
+@@ -1981,11 +2007,16 @@ class AsyncPanZoomController {
      return mState == PINCHING || mState == ANIMATING_ZOOM;
    }
  
@@ -68,7 +111,7 @@ index 8eb9f84fd818..310db0626dd7 100644
    // The start time of the latest autoscroll animation.
    TimeStamp mAutoscrollStartTime;
    // Used for interpolating touch events that cross the touch-start
-@@ -2008,6 +2024,9 @@ class AsyncPanZoomController {
+@@ -2008,6 +2039,9 @@ class AsyncPanZoomController {
    ScrollSnapTargetIds mLastSnapTargetIds;
    // This variable needs to be protected by |mRecursiveMutex|.
    ScreenMargin mCompositorFixedLayerMargins;

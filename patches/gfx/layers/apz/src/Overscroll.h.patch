@@ -1,0 +1,101 @@
+diff --git a/gfx/layers/apz/src/Overscroll.h b/gfx/layers/apz/src/Overscroll.h
+index 554246f9bcf0..e7301ba65942 100644
+--- a/gfx/layers/apz/src/Overscroll.h
++++ b/gfx/layers/apz/src/Overscroll.h
+@@ -156,6 +156,9 @@ class OverscrollEffectBase {
+   // Similarly to RelieveOverscroll(), but has immediate effect
+   // (no animation).
+   virtual void ClearOverscroll() = 0;
++
++  // Consume the part of |aDisplacement| that moves back out of overscroll.
++  virtual void ConsumeOverscrollReversal(ParentLayerPoint& aDisplacement) {}
+ };
+ 
+ // A generic overscroll effect, implemented by AsyncPanZoomController itself.
+@@ -252,6 +255,86 @@ class WidgetOverscrollEffect : public OverscrollEffectBase {
+   bool mIsOverscrolled;
+ };
+ 
++#ifdef MOZ_WIDGET_UIKIT
++class UIKitRootOverscrollEffect : public OverscrollEffectBase {
++ public:
++  explicit UIKitRootOverscrollEffect(AsyncPanZoomController& aApzc)
++      : mApzc(aApzc) {}
++
++  void ConsumeOverscroll(ParentLayerPoint& aOverscroll,
++                         ScrollDirections aOverscrollableDirections) override {
++    if (aOverscrollableDirections.isEmpty()) {
++      return;
++    }
++
++    if (aOverscrollableDirections.contains(ScrollDirection::eHorizontal)) {
++      mOverscroll.x += aOverscroll.x;
++      aOverscroll.x = 0;
++    }
++
++    if (aOverscrollableDirections.contains(ScrollDirection::eVertical)) {
++      mOverscroll.y += aOverscroll.y;
++      aOverscroll.y = 0;
++    }
++
++    NotifyOverscroll();
++  }
++
++  void ConsumeOverscrollReversal(ParentLayerPoint& aDisplacement) override {
++    const ParentLayerPoint reversal(Reversal(mOverscroll.x, aDisplacement.x),
++                                    Reversal(mOverscroll.y, aDisplacement.y));
++    if (reversal == ParentLayerPoint()) {
++      return;
++    }
++
++    mOverscroll -= reversal;
++    aDisplacement += reversal;
++    NotifyOverscroll();
++  }
++
++  void RelieveOverscroll(const ParentLayerPoint& aVelocity,
++                         SideBits aOverscrollSideBits) override {
++    mOverscroll = ParentLayerPoint();
++    if (RefPtr<GeckoContentController> controller =
++            mApzc.GetGeckoContentController()) {
++      controller->UpdateOverscrollVelocity(mApzc.GetGuid(), aVelocity.x,
++                                           aVelocity.y, true);
++    }
++  }
++
++  bool IsOverscrolled() const override {
++    return mOverscroll != ParentLayerPoint();
++  }
++
++  void ClearOverscroll() override {
++    RelieveOverscroll(ParentLayerPoint(), SideBits());
++  }
++
++ private:
++  static ParentLayerCoord Reversal(ParentLayerCoord aOverscroll,
++                                   ParentLayerCoord aDisplacement) {
++    if (aOverscroll > 0 && aDisplacement < 0) {
++      return std::min(aOverscroll, -aDisplacement);
++    }
++    if (aOverscroll < 0 && aDisplacement > 0) {
++      return 0.f - std::min(-aOverscroll, aDisplacement);
++    }
++    return 0;
++  }
++
++  void NotifyOverscroll() {
++    if (RefPtr<GeckoContentController> controller =
++            mApzc.GetGeckoContentController()) {
++      controller->UpdateOverscrollOffset(mApzc.GetGuid(), mOverscroll.x,
++                                         mOverscroll.y, true);
++    }
++  }
++
++  AsyncPanZoomController& mApzc;
++  ParentLayerPoint mOverscroll;
++};
++#endif
++
+ }  // namespace layers
+ }  // namespace mozilla
+ 

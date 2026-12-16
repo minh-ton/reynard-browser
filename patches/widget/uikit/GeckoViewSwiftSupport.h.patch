@@ -1,8 +1,8 @@
 diff --git a/widget/uikit/GeckoViewSwiftSupport.h b/widget/uikit/GeckoViewSwiftSupport.h
-index d91f21ba1ab2..c9e93b958954 100644
+index d91f21ba1ab2..15194648d335 100644
 --- a/widget/uikit/GeckoViewSwiftSupport.h
 +++ b/widget/uikit/GeckoViewSwiftSupport.h
-@@ -23,11 +23,112 @@
+@@ -23,11 +23,115 @@
  #import <UIKit/UIKit.h>
  #import <xpc/xpc.h>
  
@@ -70,11 +70,14 @@ index d91f21ba1ab2..c9e93b958954 100644
 +       scrollableEdges:(GeckoScrollableEdges)scrollableEdges
 +        overscrollAxes:(GeckoOverscrollAxes)overscrollAxes;
 +- (void)touchSequenceDidEnd:(uint64_t)sequenceId;
-+- (void)trackpadScrollDidBegin:(CGPoint)delta;
++- (void)trackpadScrollDidBegin:(CGPoint)delta
++                deviceCategory:(NSUInteger)deviceCategory;
 +- (void)trackpadScrollDidUpdate:(CGPoint)delta;
 +- (void)trackpadScrollDidEnd;
 +- (void)trackpadScrollDidCancel;
 +- (void)compositorScrollPositionDidChange:(double)scrollY zoom:(double)zoom;
++- (void)rootOverscrollDidChange:(CGPoint)overscroll;
++- (void)rootOverscrollDidEndWithVelocity:(CGPoint)velocity;
 +- (GeckoEdgeSwipeDirections)allowedEdgeSwipeDirections;
 +- (void)edgeSwipeDidBegin:(GeckoEdgeSwipeDirections)direction;
 +- (void)edgeSwipeDidChange:(CGPoint)translation
@@ -115,7 +118,7 @@ index d91f21ba1ab2..c9e93b958954 100644
  @end
  
  @protocol GeckoProcessExtension <NSObject>
-@@ -35,38 +136,98 @@
+@@ -35,38 +139,99 @@
  @end
  
  @protocol EventCallback <NSObject>
@@ -168,6 +171,7 @@ index d91f21ba1ab2..c9e93b958954 100644
 +                 topInset:(CGFloat)topInset
 +              bottomInset:(CGFloat)bottomInset
 +      contentTranslationY:(CGFloat)contentTranslationY;
++- (void)setContentTranslation:(CGPoint)translation clipTop:(CGFloat)clipTop;
 +- (void)updateScreenOrientation:(NSInteger)interfaceOrientation;
 +
 +// Keyboard

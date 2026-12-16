@@ -57,10 +57,6 @@ extension BrowserViewController: TabManagerDelegate {
         contentView.updateLoadError(for: tab)
     }
     
-    func tabManager(_ tabManager: TabManager, didFinishLoading session: GeckoSession) {
-        contentView.didFinishLoading(session: session)
-    }
-    
     func tabManager(_ tabManager: TabManager, didSelect tab: Tab, previous previousTab: Tab?) {
         browserChrome.addressBar.clearKeyCommandHint()
         toolbarController.unlock(for: .pageNavigation)

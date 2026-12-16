@@ -1,6 +1,6 @@
 diff --git a/widget/uikit/GeckoDragDropSupport.mm b/widget/uikit/GeckoDragDropSupport.mm
 new file mode 100644
-index 000000000000..6fc034dd607f
+index 000000000000..e8b25f892b3f
 --- /dev/null
 +++ b/widget/uikit/GeckoDragDropSupport.mm
 @@ -0,0 +1,682 @@
@@ -43,6 +43,7 @@ index 000000000000..6fc034dd607f
 +@end
 +
 +@interface ChildView (Shared)
++- (mozilla::LayoutDeviceIntPoint)geckoPointForViewPoint:(CGPoint)aPoint;
 +- (BOOL)isEditable;
 +- (void)refreshSelectionUI;
 +- (void)updateSelectionActivation;
@@ -273,13 +274,13 @@ index 000000000000..6fc034dd607f
 +  RefPtr<nsWindow> widget = mGeckoChild;
 +  WidgetMouseEvent event(true, eMouseTouchDrag, widget,
 +                         WidgetMouseEvent::eReal);
-+  event.mRefPoint = UIKitPointsToDevPixels(point, self.contentScaleFactor);
++  event.mRefPoint = [self geckoPointForViewPoint:point];
 +  event.mInputSource = dom::MouseEvent_Binding::MOZ_SOURCE_TOUCH;
 +  event.mButton = MouseButton::ePrimary;
 +  event.mButtons = MouseButtonsFlag::ePrimaryFlag;
 +  widget->DispatchInputEvent(&event);
-+  const auto childPoint = browser->TransformParentToChild(
-+      UIKitPointsToDevPixels(point, self.contentScaleFactor));
++  const auto childPoint =
++      browser->TransformParentToChild([self geckoPointForViewPoint:point]);
 +
 +  dispatch_block_t completion = [aCompletion copy];
 +  [self retain];
@@ -438,9 +439,8 @@ index 000000000000..6fc034dd607f
 +    RefPtr<nsDragSession> session = CurrentDragSession(mGeckoChild, false);
 +    if (session) {
 +      session->SetDragEndPoint(
-+          UIKitPointsToDevPixels(
-+              [mEditable.mTextDragSession locationInView:self],
-+              self.contentScaleFactor) +
++          [self geckoPointForViewPoint:[mEditable.mTextDragSession
++                                           locationInView:self]] +
 +          mGeckoChild->WidgetToScreenOffset());
 +      session->EndDragSession(true, 0);
 +    }
@@ -528,8 +528,8 @@ index 000000000000..6fc034dd607f
 +
 +  WidgetDragEvent event(true, aMessage, mGeckoChild);
 +  event.mOnlyEditableText = !HasFileDragItems(aSession);
-+  event.mRefPoint = UIKitPointsToDevPixels([aSession locationInView:self],
-+                                           self.contentScaleFactor);
++  event.mRefPoint =
++      [self geckoPointForViewPoint:[aSession locationInView:self]];
 +  event.mInputSource = dom::MouseEvent_Binding::MOZ_SOURCE_TOUCH;
 +  RefPtr<nsWindow> widget = mGeckoChild;
 +  widget->DispatchInputEvent(&event);
@@ -653,7 +653,7 @@ index 000000000000..6fc034dd607f
 +
 +      WidgetDragEvent event(true, eDrop, mGeckoChild);
 +      event.mOnlyEditableText = onlyEditableText;
-+      event.mRefPoint = UIKitPointsToDevPixels(point, self.contentScaleFactor);
++      event.mRefPoint = [self geckoPointForViewPoint:point];
 +      RefPtr<nsWindow> widget = mGeckoChild;
 +      widget->DispatchInputEvent(&event);
 +

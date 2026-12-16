@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoPointerSupport.mm b/widget/uikit/GeckoPointerSupport.mm
 new file mode 100644
-index 000000000000..6fb1724e9568
+index 000000000000..eba9452b9f6d
 --- /dev/null
 +++ b/widget/uikit/GeckoPointerSupport.mm
-@@ -0,0 +1,811 @@
+@@ -0,0 +1,823 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -33,6 +33,7 @@ index 000000000000..6fb1724e9568
 +
 +@interface ChildView : UIView
 +- (void)showEditMenuForSecondaryClickAtPoint:(CGPoint)aPoint;
++- (mozilla::LayoutDeviceIntPoint)geckoPointForViewPoint:(CGPoint)aPoint;
 +@end
 +
 +@interface UIPanGestureRecognizer (Private)
@@ -42,21 +43,25 @@ index 000000000000..6fb1724e9568
 +
 +@interface UIEvent (Private)
 +- (UIScrollType)_scrollType API_AVAILABLE(ios(13.4));
++- (NSUInteger)_scrollDeviceCategory API_AVAILABLE(ios(13.4));
 +@end
 +
 +@interface GeckoScrollGestureRecognizer : UIPanGestureRecognizer
 +- (NSTimeInterval)scrollTimestamp;
 +- (BOOL)isContinuousScroll API_AVAILABLE(ios(13.4));
++- (NSUInteger)scrollDeviceCategory API_AVAILABLE(ios(13.4));
 +@end
 +
 +@implementation GeckoScrollGestureRecognizer {
 +  NSTimeInterval mScrollTimestamp;
 +  BOOL mIsContinuousScroll;
++  NSUInteger mScrollDeviceCategory;
 +}
 +
 +- (void)_scrollingChangedWithEvent:(UIEvent*)event API_AVAILABLE(ios(13.4)) {
 +  mScrollTimestamp = event.timestamp;
 +  mIsContinuousScroll = [event _scrollType] == UIScrollTypeContinuous;
++  mScrollDeviceCategory = [event _scrollDeviceCategory];
 +  [self _setiOSMacUseNonacceleratedDelta:[event _scrollType] ==
 +                                         UIScrollTypeContinuous];
 +  [super _scrollingChangedWithEvent:event];
@@ -68,6 +73,10 @@ index 000000000000..6fb1724e9568
 +
 +- (BOOL)isContinuousScroll {
 +  return mIsContinuousScroll;
++}
++
++- (NSUInteger)scrollDeviceCategory {
++  return mScrollDeviceCategory;
 +}
 +
 +@end
@@ -115,8 +124,8 @@ index 000000000000..6fb1724e9568
 +}
 +
 +static LayoutDeviceIntPoint GeckoPointForUIKitPoint(CGPoint aPoint,
-+                                                    UIView* aView) {
-+  return UIKitPointsToDevPixels(aPoint, aView.contentScaleFactor);
++                                                    ChildView* aView) {
++  return [aView geckoPointForViewPoint:aPoint];
 +}
 +
 +@implementation GeckoPointerSupport {
@@ -546,7 +555,10 @@ index 000000000000..6fb1724e9568
 +  if ([(GeckoScrollGestureRecognizer*)sender isContinuousScroll]) {
 +    switch (sender.state) {
 +      case UIGestureRecognizerStateBegan:
-+        [mInteractionDelegate trackpadScrollDidBegin:displacement];
++        [mInteractionDelegate
++            trackpadScrollDidBegin:displacement
++                    deviceCategory:[(GeckoScrollGestureRecognizer*)
++                                           sender scrollDeviceCategory]];
 +        break;
 +      case UIGestureRecognizerStateChanged:
 +        [mInteractionDelegate trackpadScrollDidUpdate:displacement];

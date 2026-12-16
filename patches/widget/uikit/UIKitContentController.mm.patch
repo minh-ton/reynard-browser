@@ -1,0 +1,47 @@
+diff --git a/widget/uikit/UIKitContentController.mm b/widget/uikit/UIKitContentController.mm
+new file mode 100644
+index 000000000000..6ec582f8d6db
+--- /dev/null
++++ b/widget/uikit/UIKitContentController.mm
+@@ -0,0 +1,41 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/* This source code is introduced during the work of an iOS 13+ browser
++ * https://github.com/minh-ton/reynard-browser in Feb 2026. */
++
++#include "UIKitContentController.h"
++
++#include "nsWindow.h"
++
++namespace mozilla::widget {
++
++UIKitContentController::UIKitContentController(
++    nsWindow* aWindow, mozilla::layers::APZEventState* aAPZEventState,
++    mozilla::layers::IAPZCTreeManager* aAPZCTreeManager)
++    : ChromeProcessController(aWindow, aAPZEventState, aAPZCTreeManager),
++      mUIKitWindow(aWindow) {}
++
++void UIKitContentController::Destroy() {
++  mUIKitWindow = nullptr;
++  ChromeProcessController::Destroy();
++}
++
++void UIKitContentController::UpdateOverscrollVelocity(
++    const ScrollableLayerGuid& aGuid, const float aX, const float aY,
++    const bool aIsRootContent) {
++  if (aIsRootContent && mUIKitWindow) {
++    mUIKitWindow->UpdateOverscrollVelocity(aX, aY);
++  }
++}
++
++void UIKitContentController::UpdateOverscrollOffset(
++    const ScrollableLayerGuid& aGuid, const float aX, const float aY,
++    const bool aIsRootContent) {
++  if (aIsRootContent && mUIKitWindow) {
++    mUIKitWindow->UpdateOverscrollOffset(aX, aY);
++  }
++}
++
++}  // namespace mozilla::widget

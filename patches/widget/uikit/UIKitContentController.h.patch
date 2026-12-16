@@ -1,0 +1,45 @@
+diff --git a/widget/uikit/UIKitContentController.h b/widget/uikit/UIKitContentController.h
+new file mode 100644
+index 000000000000..5df55f79beac
+--- /dev/null
++++ b/widget/uikit/UIKitContentController.h
+@@ -0,0 +1,39 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/* This source code is introduced during the work of an iOS 13+ browser
++ * https://github.com/minh-ton/reynard-browser in Feb 2026. */
++
++#ifndef mozilla_widget_UIKitContentController_h
++#define mozilla_widget_UIKitContentController_h
++
++#include "mozilla/layers/ChromeProcessController.h"
++
++class nsWindow;
++
++namespace mozilla::widget {
++
++class UIKitContentController final
++    : public mozilla::layers::ChromeProcessController {
++ public:
++  UIKitContentController(nsWindow* aWindow,
++                         mozilla::layers::APZEventState* aAPZEventState,
++                         mozilla::layers::IAPZCTreeManager* aAPZCTreeManager);
++
++  void Destroy() override;
++
++  void UpdateOverscrollVelocity(const ScrollableLayerGuid& aGuid,
++                                const float aX, const float aY,
++                                const bool aIsRootContent) override;
++  void UpdateOverscrollOffset(const ScrollableLayerGuid& aGuid, const float aX,
++                              const float aY,
++                              const bool aIsRootContent) override;
++
++ private:
++  nsWindow* mUIKitWindow;
++};
++
++}  // namespace mozilla::widget
++
++#endif  // mozilla_widget_UIKitContentController_h

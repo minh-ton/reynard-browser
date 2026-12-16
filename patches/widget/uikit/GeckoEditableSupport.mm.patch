@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoEditableSupport.mm b/widget/uikit/GeckoEditableSupport.mm
 new file mode 100644
-index 000000000000..2d11e54b2c85
+index 000000000000..451b77273f8b
 --- /dev/null
 +++ b/widget/uikit/GeckoEditableSupport.mm
-@@ -0,0 +1,4464 @@
+@@ -0,0 +1,4472 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -104,7 +104,8 @@ index 000000000000..2d11e54b2c85
 +  BOOL mWaitingForPaint;
 +  GeckoEditableState mEditable;
 +}
-+
++- (CGPoint)contentTranslation;
++- (mozilla::LayoutDeviceIntPoint)geckoPointForViewPoint:(CGPoint)aPoint;
 +@end
 +
 +@interface UIResponder (GeckoTextInteraction)
@@ -1013,7 +1014,14 @@ index 000000000000..2d11e54b2c85
 +    }
 +  }
 +
-+  const LayoutDevicePoint offset = origin * (1.0f - zoom) + translation * zoom;
++  ChildView* view =
++      static_cast<ChildView*>(mWidget->GetNativeData(NS_NATIVE_WIDGET));
++  const CGPoint contentTranslation = [view contentTranslation];
++  const CGFloat scale = view.contentScaleFactor;
++  const LayoutDevicePoint offset =
++      origin * (1.0f - zoom) + translation * zoom +
++      LayoutDevicePoint(contentTranslation.x * scale,
++                        contentTranslation.y * scale);
 +  return gfx::Matrix(zoom, 0, 0, zoom, offset.x, offset.y);
 +}
 +
@@ -2212,7 +2220,7 @@ index 000000000000..2d11e54b2c85
 +  handler->InvalidateTextInputState();
 +  NativeTextInputRequest request;
 +  request.mQuery = NativeTextInputQuery::HitTest;
-+  request.mPoint = UIKitPointsToDevPixels(aPoint, self.contentScaleFactor);
++  request.mPoint = [self geckoPointForViewPoint:aPoint];
 +  NativeTextInputReply reply;
 +  if (!handler->QueryNativeTextInput(request, reply) ||
 +      !reply.mHitSelectableContent) {
@@ -2382,8 +2390,8 @@ index 000000000000..2d11e54b2c85
 +  RefPtr<widget::TextInputHandler> handler = [self textHandler];
 +  NativeTextInputRequest request;
 +  request.mQuery = NativeTextInputQuery::ScrollAtPoint;
-+  request.mPoint = UIKitPointsToDevPixels(mEditable.mTextAutoscrollPoint,
-+                                          self.contentScaleFactor);
++  request.mPoint =
++      [self geckoPointForViewPoint:mEditable.mTextAutoscrollPoint];
 +  NativeTextInputReply reply;
 +  if (!handler || !handler->QueryNativeTextInput(request, reply) ||
 +      !reply.mScrolled) {
@@ -3446,7 +3454,7 @@ index 000000000000..2d11e54b2c85
 +
 +  NativeTextInputRequest request;
 +  request.mQuery = NativeTextInputQuery::HitTest;
-+  request.mPoint = UIKitPointsToDevPixels(aPoint, self.contentScaleFactor);
++  request.mPoint = [self geckoPointForViewPoint:aPoint];
 +  NativeTextInputReply reply;
 +
 +  if (!handler->QueryNativeTextInput(request, reply)) {
@@ -3507,7 +3515,7 @@ index 000000000000..2d11e54b2c85
 +
 +  NativeTextInputRequest request;
 +  request.mQuery = NativeTextInputQuery::HitTest;
-+  request.mPoint = UIKitPointsToDevPixels(aPoint, self.contentScaleFactor);
++  request.mPoint = [self geckoPointForViewPoint:aPoint];
 +  NativeTextInputReply reply;
 +  if (!handler->QueryNativeTextInput(request, reply) ||
 +      reply.mCharacterOffset == UINT32_MAX) {
