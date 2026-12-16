@@ -125,12 +125,12 @@ final class TabManagementStore {
             thumbnailCacheDirectoryURL: directoryURL.appendingPathComponent("ThumbCache", isDirectory: true)
         )
         
-        stateQueue.sync {
-            prepareStorageLocked()
-            openDatabaseLocked()
-            configureDatabaseLocked()
-            createSchemaLocked()
-            ensureStateRowLocked()
+        stateQueue.async {
+            self.prepareStorageLocked()
+            self.openDatabaseLocked()
+            self.configureDatabaseLocked()
+            self.createSchemaLocked()
+            self.ensureStateRowLocked()
         }
     }
     

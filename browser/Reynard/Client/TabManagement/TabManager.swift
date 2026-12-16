@@ -85,6 +85,7 @@ protocol TabListSource: AnyObject {
 
 protocol TabManagerDelegate: AnyObject {
     func tabManagerDidChangeTabs(_ tabManager: TabManager)
+    func tabManagerDidLoadRestoredFavicons(_ tabManager: TabManager)
     func tabManagerDidTerminateSelectedTab(_ tabManager: TabManager)
     func tabManager(_ tabManager: TabManager, didSelect tab: Tab, previous previousTab: Tab?)
     func tabManager(_ tabManager: TabManager, didReplaceSelectedSession previousSession: GeckoSession, with replacementSession: GeckoSession)
@@ -425,6 +426,7 @@ final class TabManager: NSObject {
         
         let selectedTabList = tabList(for: selectedTabMode)
         let selectedTab = selectedTabList.tabs[max(selectedTabList.selectedIndex, 0)]
+        selectedTab.favicon = faviconStore.cachedFavicon(for: selectedTab.url)
         
         if Prefs.HomepageSettings.openingScreen == .lastTab,
            sessionManager.isForeground {
@@ -433,6 +435,7 @@ final class TabManager: NSObject {
         }
         
         (regularTabs + privateTabs).forEach(loadRestoredThumbnail)
+        loadRestoredFavicons(of: regularTabs + privateTabs)
         
         delegate?.tabManagerDidChangeTabs(self)
         
@@ -459,6 +462,35 @@ final class TabManager: NSObject {
         }
     }
     
+    private func loadRestoredFavicons(of tabs: [Tab]) {
+        let group = DispatchGroup()
+        for tab in tabs where tab.favicon == nil {
+            let url = tab.url
+            group.enter()
+            faviconStore.loadCachedFavicon(for: url) { [weak tab] favicon in
+                defer {
+                    group.leave()
+                }
+                
+                guard let tab,
+                      tab.favicon == nil,
+                      tab.url == url else {
+                    return
+                }
+                
+                tab.favicon = favicon
+            }
+        }
+        
+        group.notify(queue: .main) { [weak self] in
+            guard let self else {
+                return
+            }
+            
+            self.delegate?.tabManagerDidLoadRestoredFavicons(self)
+        }
+    }
+    
     private func makeRestoredTab(from snapshot: TabManagementStore.TabSnapshot, isPrivate: Bool) -> Tab {
         let sessionHandler = makeSessionHandler()
         let tab = Tab(
@@ -475,7 +507,6 @@ final class TabManager: NSObject {
             title: snapshot.title,
             url: snapshot.url,
             createdAt: snapshot.createdAt,
-            favicon: faviconStore.cachedFavicon(for: snapshot.url),
             isMuted: snapshot.isMuted,
             isPrivate: isPrivate
         )

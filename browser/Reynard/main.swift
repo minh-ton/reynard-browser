@@ -88,4 +88,11 @@ _ = NotificationCenter.default.addObserver(forName: Notification.Name("GeckoView
     ApplicationMenuBuilder.build(with: builder)
 }
 
+_ = NotificationCenter.default.addObserver(forName: UIApplication.didFinishLaunchingNotification, object: nil, queue: .main) { _ in
+    _ = TabManagementStore.shared
+    _ = FaviconStore.shared
+    _ = HistoryStore.shared
+    _ = SitePermissionStore.shared
+}
+
 GeckoRuntime.main(argc: CommandLine.argc, argv: CommandLine.unsafeArgv)
