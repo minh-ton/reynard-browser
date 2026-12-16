@@ -613,6 +613,18 @@ final class ContentView: UIView {
         isHidden = hidden
     }
     
+    func setTransitionInteractionEnabled(_ enabled: Bool) {
+        guard isUserInteractionEnabled != enabled else {
+            return
+        }
+        
+        if !enabled {
+            endEditing(true)
+        }
+        
+        isUserInteractionEnabled = enabled
+    }
+    
     func frame(in view: UIView) -> CGRect {
         convert(bounds, to: view)
     }

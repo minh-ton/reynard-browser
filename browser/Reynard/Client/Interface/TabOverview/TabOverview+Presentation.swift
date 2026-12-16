@@ -627,7 +627,7 @@ extension TabOverview {
               let superview = contentView.superview else {
             contentView.setTransitionTransform(.identity)
             contentView.mask = nil
-            contentView.isUserInteractionEnabled = true
+            contentView.setTransitionInteractionEnabled(true)
             contentView.setTransitionHidden(presentationState != .hidden)
             return
         }
@@ -668,7 +668,7 @@ extension TabOverview {
         )
         maskView.layer.cornerRadius = itemView.renderedCornerRadius(in: superview) / scale
         contentView.mask = maskView
-        contentView.isUserInteractionEnabled = slotView.isUserInteractionEnabled
+        contentView.setTransitionInteractionEnabled(slotView.isUserInteractionEnabled)
         contentView.setTransitionHidden(false)
     }
     
