@@ -232,6 +232,8 @@ final class TabOverview: UIView {
     lazy var tapGestureRecognizer = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
     
     private var appliesNextTabChangesWithoutAnimation = false
+    private var topToolbarConstraints: [NSLayoutConstraint] = []
+    private var bottomToolbarConstraints: [NSLayoutConstraint] = []
     private var holdsTabChanges = false
     
     // MARK: - Lifecycle
@@ -326,8 +328,13 @@ final class TabOverview: UIView {
     func applyLayout(toolbarPosition: ToolbarPosition, animated: Bool) {
         self.toolbarPosition = toolbarPosition
         let usesBottomToolbar = toolbarPosition == .bottom
-        topToolbar.isHidden = usesBottomToolbar
-        bottomToolbar.isHidden = !usesBottomToolbar
+        let activeToolbar: UIView = usesBottomToolbar ? bottomToolbar : topToolbar
+        let inactiveToolbar: UIView = usesBottomToolbar ? topToolbar : bottomToolbar
+        inactiveToolbar.removeFromSuperview()
+        if activeToolbar.superview == nil {
+            addSubview(activeToolbar)
+            NSLayoutConstraint.activate(usesBottomToolbar ? bottomToolbarConstraints : topToolbarConstraints)
+        }
         updateToolbarState()
         
         let changes = {
@@ -772,22 +779,21 @@ final class TabOverview: UIView {
         addSubview(privateModeIntroView)
         addSubview(scrollingContainerView)
         addSubview(statusBarBlurView)
-        addSubview(bottomToolbar)
-        addSubview(topToolbar)
     }
     
     private func configureConstraints() {
-        NSLayoutConstraint.activate([
+        topToolbarConstraints = [
             topToolbar.leadingAnchor.constraint(equalTo: leadingAnchor),
             topToolbar.trailingAnchor.constraint(equalTo: trailingAnchor),
             topToolbar.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor),
             topToolbar.heightAnchor.constraint(equalToConstant: UX.topToolbarContainerHeight),
-            
+        ]
+        bottomToolbarConstraints = [
             bottomToolbar.leadingAnchor.constraint(equalTo: leadingAnchor),
             bottomToolbar.trailingAnchor.constraint(equalTo: trailingAnchor),
             bottomToolbar.bottomAnchor.constraint(equalTo: bottomAnchor),
             bottomToolbar.heightAnchor.constraint(equalToConstant: UX.bottomToolbarContainerHeight),
-        ])
+        ]
     }
     
     private func makePrivateModeIntroView() -> UIView {

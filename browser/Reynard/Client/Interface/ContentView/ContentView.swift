@@ -272,18 +272,23 @@ final class ContentView: UIView {
         topAnchor: NSLayoutYAxisAnchor,
         bottomAnchor: NSLayoutYAxisAnchor
     ) {
-        let nextTopConstraint = self.topAnchor.constraint(equalTo: topAnchor)
-        let nextBottomConstraint = self.bottomAnchor.constraint(equalTo: bottomAnchor)
-        guard canActivateConstraints([nextTopConstraint, nextBottomConstraint]) else {
-            return
+        let usesSameAnchors = topConstraint?.secondAnchor === topAnchor
+            && bottomConstraint?.secondAnchor === bottomAnchor
+        if !usesSameAnchors {
+            let nextTopConstraint = self.topAnchor.constraint(equalTo: topAnchor)
+            let nextBottomConstraint = self.bottomAnchor.constraint(equalTo: bottomAnchor)
+            guard canActivateConstraints([nextTopConstraint, nextBottomConstraint]) else {
+                return
+            }
+            
+            topConstraint?.isActive = false
+            bottomConstraint?.isActive = false
+            
+            NSLayoutConstraint.activate([nextTopConstraint, nextBottomConstraint])
+            topConstraint = nextTopConstraint
+            bottomConstraint = nextBottomConstraint
         }
         
-        topConstraint?.isActive = false
-        bottomConstraint?.isActive = false
-        
-        NSLayoutConstraint.activate([nextTopConstraint, nextBottomConstraint])
-        topConstraint = nextTopConstraint
-        bottomConstraint = nextBottomConstraint
         updateLayoutOffsets()
         transform = contentTransform
         updatePullToRefreshAvailability()

@@ -247,8 +247,8 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         addressBar.updateLayout(position: state.position, chromeMode: state.mode)
         if changesMode {
             attachAddressBar(for: state.mode)
+            attachActionBar(for: state.mode)
         }
-        attachActionBar(for: state.mode)
         configureOverlayPositioningIfNeeded()
         overlayContentView.setLayoutMode(overlayLayoutMode(for: state))
         updateOverlayWidth()

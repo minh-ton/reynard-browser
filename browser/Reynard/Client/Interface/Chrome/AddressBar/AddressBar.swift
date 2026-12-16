@@ -835,6 +835,30 @@ final class AddressBar: UIView {
         let showsTrailingButton = model.trailingButton != .hidden
         let showsSecondaryTrailingButton = model.secondaryTrailingButton != .hidden
         
+        let textTrailingConstraint: NSLayoutConstraint
+        let labelTrailingConstraint: NSLayoutConstraint
+        if showsSecondaryTrailingButton {
+            textTrailingConstraint = textTrailingToSecondaryButtonConstraint
+            labelTrailingConstraint = labelTrailingToSecondaryButtonConstraint
+        } else if showsTrailingButton {
+            textTrailingConstraint = textTrailingToButtonConstraint
+            labelTrailingConstraint = labelTrailingToButtonConstraint
+        } else {
+            textTrailingConstraint = textTrailingToBackgroundConstraint
+            labelTrailingConstraint = labelTrailingToBackgroundConstraint
+        }
+        
+        let contentConstraints: [NSLayoutConstraint] = [
+            showsTrailingButton ? secondaryTrailingButtonToButtonConstraint : secondaryTrailingButtonToBackgroundConstraint,
+            showsLeadingButton ? textLeadingToButtonConstraint : textLeadingToBackgroundConstraint,
+            textTrailingConstraint,
+            showsLeadingButton ? labelLeadingToButtonConstraint : labelLeadingToBackgroundConstraint,
+            labelTrailingConstraint,
+        ]
+        guard !contentConstraints.allSatisfy(\.isActive) else {
+            return
+        }
+        
         NSLayoutConstraint.deactivate([
             secondaryTrailingButtonToButtonConstraint,
             secondaryTrailingButtonToBackgroundConstraint,
@@ -849,27 +873,7 @@ final class AddressBar: UIView {
             labelTrailingToSecondaryButtonConstraint,
             labelTrailingToBackgroundConstraint,
         ])
-        
-        let textTrailingConstraint: NSLayoutConstraint
-        let labelTrailingConstraint: NSLayoutConstraint
-        if showsSecondaryTrailingButton {
-            textTrailingConstraint = textTrailingToSecondaryButtonConstraint
-            labelTrailingConstraint = labelTrailingToSecondaryButtonConstraint
-        } else if showsTrailingButton {
-            textTrailingConstraint = textTrailingToButtonConstraint
-            labelTrailingConstraint = labelTrailingToButtonConstraint
-        } else {
-            textTrailingConstraint = textTrailingToBackgroundConstraint
-            labelTrailingConstraint = labelTrailingToBackgroundConstraint
-        }
-        
-        NSLayoutConstraint.activate([
-            showsTrailingButton ? secondaryTrailingButtonToButtonConstraint : secondaryTrailingButtonToBackgroundConstraint,
-            showsLeadingButton ? textLeadingToButtonConstraint : textLeadingToBackgroundConstraint,
-            textTrailingConstraint,
-            showsLeadingButton ? labelLeadingToButtonConstraint : labelLeadingToBackgroundConstraint,
-            labelTrailingConstraint,
-        ])
+        NSLayoutConstraint.activate(contentConstraints)
     }
     
     private func applyContentState(_ state: ContentState) {

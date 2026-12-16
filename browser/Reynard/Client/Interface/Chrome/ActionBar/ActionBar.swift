@@ -99,6 +99,7 @@ final class ActionBar: UIView {
     private var hasDismissedModernContent = false
     private var heightConstraint: NSLayoutConstraint!
     private var findInPageBottomConstraint: NSLayoutConstraint!
+    private var findInPageConstraints: [NSLayoutConstraint] = []
     
     private let closeShadowView: UIView = {
         let view = UIView()
@@ -203,14 +204,17 @@ final class ActionBar: UIView {
             hasDismissedModernContent = false
         }
         if case let .findInPage(query)? = item {
+            if findInPageActionBar.superview == nil {
+                insertSubview(findInPageActionBar, at: 0)
+                NSLayoutConstraint.activate(findInPageConstraints)
+            }
             if !isShowingFindInPage || query != nil {
                 hasPreparedFindInPageDismissal = false
                 findInPageActionBar.prepareForPresentation(query: query)
             }
-            findInPageActionBar.isHidden = false
         } else {
             prepareForDismissal()
-            findInPageActionBar.isHidden = true
+            findInPageActionBar.removeFromSuperview()
         }
         self.item = item
         updateHeight()
@@ -292,7 +296,6 @@ final class ActionBar: UIView {
     }
     
     private func configureHierarchy() {
-        addSubview(findInPageActionBar)
         addSubview(pageZoomActionBar)
         addSubview(keyboardDismissalActionBar)
         addSubview(closeShadowView)
@@ -312,6 +315,12 @@ final class ActionBar: UIView {
     
     private func configureConstraints() {
         findInPageBottomConstraint = findInPageActionBar.bottomAnchor.constraint(equalTo: bottomAnchor)
+        findInPageConstraints = [
+            findInPageActionBar.topAnchor.constraint(equalTo: topAnchor),
+            findInPageActionBar.leadingAnchor.constraint(equalTo: leadingAnchor),
+            findInPageActionBar.trailingAnchor.constraint(equalTo: trailingAnchor),
+            findInPageBottomConstraint,
+        ]
         heightConstraint = heightAnchor.constraint(equalToConstant: ActionBarStyle.standard.height)
         NSLayoutConstraint.activate([
             heightConstraint,
@@ -320,11 +329,6 @@ final class ActionBar: UIView {
             pageZoomActionBar.leadingAnchor.constraint(equalTo: leadingAnchor),
             pageZoomActionBar.trailingAnchor.constraint(equalTo: trailingAnchor),
             pageZoomActionBar.bottomAnchor.constraint(equalTo: bottomAnchor),
-            
-            findInPageActionBar.topAnchor.constraint(equalTo: topAnchor),
-            findInPageActionBar.leadingAnchor.constraint(equalTo: leadingAnchor),
-            findInPageActionBar.trailingAnchor.constraint(equalTo: trailingAnchor),
-            findInPageBottomConstraint,
             
             keyboardDismissalActionBar.topAnchor.constraint(equalTo: topAnchor),
             keyboardDismissalActionBar.leadingAnchor.constraint(equalTo: leadingAnchor),
