@@ -30,21 +30,6 @@ extension TabOverview: UIContextMenuInteractionDelegate {
     
     func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction,
-        willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration,
-        animator: UIContextMenuInteractionCommitAnimating
-    ) {
-        guard let item = item(for: configuration) else {
-            return
-        }
-        
-        animator.preferredCommitStyle = .dismiss
-        animator.addCompletion { [weak self] in
-            self?.dismiss(with: item)
-        }
-    }
-    
-    func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction,
         willEndFor configuration: UIContextMenuConfiguration,
         animator: UIContextMenuInteractionAnimating?
     ) {

@@ -25,21 +25,6 @@ extension TabBar: UIContextMenuInteractionDelegate {
         }
     }
     
-    func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction,
-        willPerformPreviewActionForMenuWith configuration: UIContextMenuConfiguration,
-        animator: UIContextMenuInteractionCommitAnimating
-    ) {
-        guard let item = item(for: configuration) else {
-            return
-        }
-        
-        animator.preferredCommitStyle = .dismiss
-        animator.addCompletion { [weak self] in
-            self?.activateItem(item)
-        }
-    }
-    
     // MARK: - Previews
     
     func contextMenuInteraction(
