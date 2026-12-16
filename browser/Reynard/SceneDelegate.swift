@@ -68,28 +68,28 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     
     private func handleIncomingURLContexts(_ urlContexts: Set<UIOpenURLContext>) {
         guard let incomingURL = urlContexts.first?.url,
-              let resolvedURL = resolvedBrowserURL(from: incomingURL) else {
+              let browserInput = browserInput(from: incomingURL) else {
             return
         }
         
-        browserWindow?.openExternalURL(resolvedURL)
+        browserWindow?.openExternalInput(browserInput)
     }
     
-    private func resolvedBrowserURL(from incomingURL: URL) -> URL? {
+    private func browserInput(from incomingURL: URL) -> String? {
         guard let scheme = incomingURL.scheme?.lowercased() else {
             return nil
         }
         
         if scheme == "http" || scheme == "https" {
-            return incomingURL
+            return incomingURL.absoluteString
         }
         
         guard scheme == "reynard",
               let components = URLComponents(url: incomingURL, resolvingAgainstBaseURL: false),
-              let encodedURL = components.queryItems?.first(where: { $0.name == "url" })?.value else {
+              let input = components.queryItems?.first(where: { $0.name == "url" })?.value else {
             return nil
         }
         
-        return URL(string: encodedURL)
+        return input
     }
 }

@@ -15,7 +15,7 @@ protocol SidebarContentController: AnyObject {
     
     func updateBrowserLayout(animated: Bool, duration: TimeInterval)
     func updateBrowserLayoutIfNeeded(animated: Bool, duration: TimeInterval)
-    func openExternalURL(_ url: URL)
+    func openExternalInput(_ input: String)
     func notifyScreenOrientationChanged(to interfaceOrientation: UIInterfaceOrientation)
     func sidebarDidEndEditing()
 }
@@ -192,8 +192,8 @@ final class SidebarCoordinator {
         contentBrowser?.updateBrowserLayout(animated: animated, duration: duration)
     }
     
-    func openExternalURL(_ url: URL) {
-        contentBrowser?.openExternalURL(url)
+    func openExternalInput(_ input: String) {
+        contentBrowser?.openExternalInput(input)
     }
     
     func notifyScreenOrientationChanged(to interfaceOrientation: UIInterfaceOrientation) {

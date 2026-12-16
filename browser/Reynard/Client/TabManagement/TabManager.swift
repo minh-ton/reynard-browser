@@ -1199,7 +1199,7 @@ final class TabManager: NSObject {
     }
     
     @discardableResult
-    func openExternalURL(_ url: URL) -> Tab? {
+    func openExternalInput(_ input: String) -> Tab? {
         let selectedURL = selectedTab?.url?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
         let isSelectedTabBlank = selectedURL.isEmpty || selectedURL.hasPrefix("about:blank")
         
@@ -1211,7 +1211,7 @@ final class TabManager: NSObject {
             tab = createTab(selecting: true)
         }
         
-        browse(to: url.absoluteString, in: tab)
+        browse(to: input, in: tab)
         return tab
     }
     
