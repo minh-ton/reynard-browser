@@ -80,6 +80,7 @@ final class TabOverviewItemView: UIView {
             
             snapshotClipperView.layer.cornerRadius = cornerRadius
             shadowView.layer.cornerRadius = cornerRadius
+            updateShadowPath()
         }
     }
     
@@ -146,6 +147,7 @@ final class TabOverviewItemView: UIView {
         let clipperFrame = CGRect(x: 0, y: -topInset, width: bounds.width, height: topInset + contentHeight)
         snapshotClipperView.frame = clipperFrame
         shadowView.frame = clipperFrame
+        updateShadowPath()
         
         let contentFrame = CGRect(x: 0, y: topInset, width: clipperFrame.width, height: contentHeight)
         snapshotView.frame = contentFrame
@@ -204,6 +206,10 @@ final class TabOverviewItemView: UIView {
     }
     
     // MARK: - Layout
+    
+    private func updateShadowPath() {
+        shadowView.layer.shadowPath = UIBezierPath(roundedRect: shadowView.bounds, cornerRadius: cornerRadius).cgPath
+    }
     
     private func layoutSnapshotImage(topBackdropHeight: CGFloat) {
         let bounds = snapshotView.bounds

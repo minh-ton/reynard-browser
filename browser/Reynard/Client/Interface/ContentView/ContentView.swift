@@ -74,6 +74,7 @@ final class ContentView: UIView {
     private var compositionPausedSession: GeckoSession?
     private var webContentSize: CGSize?
     
+    private let transitionClipView = TransitionClipView()
     private let webContentView = WebContentView()
     private let overlayContentView = OverlayContentView()
     private lazy var navigationGestureController = NavigationGestureController(
@@ -132,14 +133,18 @@ final class ContentView: UIView {
     
     private func configureAppearance() {
         translatesAutoresizingMaskIntoConstraints = false
-        backgroundColor = .systemBackground
+        transitionClipView.backgroundColor = .systemBackground
+        transitionClipView.layer.cornerCurve = .continuous
     }
     
     private func configureHierarchy() {
         webContentView.translatesAutoresizingMaskIntoConstraints = false
         overlayContentView.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(webContentView)
-        addSubview(overlayContentView)
+        transitionClipView.frame = bounds
+        transitionClipView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(transitionClipView)
+        transitionClipView.addSubview(webContentView)
+        transitionClipView.addSubview(overlayContentView)
     }
     
     private func configureConstraints() {
@@ -618,6 +623,20 @@ final class ContentView: UIView {
         isHidden = hidden
     }
     
+    func setTransitionClip(_ clipRect: CGRect?, cornerRadius: CGFloat) {
+        let isClipping = clipRect != nil
+        let frame = clipRect ?? bounds
+        transitionClipView.layer.cornerRadius = isClipping ? cornerRadius : 0
+        guard transitionClipView.frame != frame || transitionClipView.clipsToBounds != isClipping else {
+            return
+        }
+        
+        transitionClipView.frame = frame
+        transitionClipView.clipsToBounds = isClipping
+        transitionClipView.setNeedsLayout()
+        transitionClipView.layoutIfNeeded()
+    }
+    
     func setTransitionInteractionEnabled(_ enabled: Bool) {
         guard isUserInteractionEnabled != enabled else {
             return
@@ -766,5 +785,11 @@ extension ContentView: NavigationGestureControllerDelegate {
         session.resumeComposition { [weak self] in
             self?.navigationGestureController.didRepaintAfterNavigation()
         }
+    }
+}
+
+private final class TransitionClipView: UIView {
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        return true
     }
 }

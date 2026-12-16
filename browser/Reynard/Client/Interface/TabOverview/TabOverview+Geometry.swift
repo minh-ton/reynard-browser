@@ -345,7 +345,8 @@ extension TabOverview {
                 cardProgress = progress > 0 ? 1 : 0
             }
         }
-        return cardProgress * UX.gridCornerRadius + displayCornerRadius / scale * (1 - cardProgress)
+        let displayCornerScale = isPresentingInteractively ? exp(location?.logScale ?? 0) : scale
+        return cardProgress * UX.gridCornerRadius + displayCornerRadius / displayCornerScale * (1 - cardProgress)
     }
 }
 

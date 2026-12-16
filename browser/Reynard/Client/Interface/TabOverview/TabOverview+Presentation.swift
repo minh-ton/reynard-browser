@@ -626,7 +626,7 @@ extension TabOverview {
         guard let itemView = activeItem?.itemView, let slotView = itemView.borrowedContentView, !slotView.isHidden,
               let superview = contentView.superview else {
             contentView.setTransitionTransform(.identity)
-            contentView.mask = nil
+            contentView.setTransitionClip(nil, cornerRadius: 0)
             contentView.setTransitionInteractionEnabled(true)
             contentView.setTransitionHidden(presentationState != .hidden)
             return
@@ -655,19 +655,13 @@ extension TabOverview {
             ty: slotFrame.minY - center.y - scale * (contentFrame.minY - center.y)
         ))
         
-        let maskView = contentView.mask ?? UIView()
-        maskView.backgroundColor = .black
-        maskView.layer.cornerCurve = .continuous
-        
         let clipFrame = itemView.previewView.convert(itemView.previewView.bounds, to: superview)
-        maskView.frame = CGRect(
+        contentView.setTransitionClip(CGRect(
             x: (clipFrame.minX - slotFrame.minX) / scale,
             y: (clipFrame.minY - slotFrame.minY) / scale,
             width: clipFrame.width / scale,
             height: clipFrame.height / scale
-        )
-        maskView.layer.cornerRadius = itemView.renderedCornerRadius(in: superview) / scale
-        contentView.mask = maskView
+        ), cornerRadius: itemView.renderedCornerRadius(in: superview) / scale)
         contentView.setTransitionInteractionEnabled(slotView.isUserInteractionEnabled)
         contentView.setTransitionHidden(false)
     }
