@@ -93,7 +93,7 @@
         if (result != 0 && result != EACCES && result != ENOENT && result != ENOEXEC && result != 126 && result != 127) {
             // keep existing behavior for non-permission failures
         } else if (result == EACCES || result == ENOENT || result == ENOEXEC || result == 126 || result == 127) {
-            NSString *tempPath = [NSTemporaryDirectory() stringByAppendingPathComponent:helperName];
+            NSString *tempPath = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"%@-%d", helperName, pid]];
             NSError *copyError = nil;
             [fileManager removeItemAtPath:tempPath error:nil];
             if ([fileManager copyItemAtPath:jitHelper toPath:tempPath error:&copyError]) {
@@ -101,6 +101,7 @@
                 if ([fileManager isExecutableFileAtPath:tempPath]) {
                     logger([NSString stringWithFormat:@"Retrying %@ from temp path %@", helperName, tempPath]);
                     result = spawnRoot(tempPath, @[[NSString stringWithFormat:@"%d", pid]]);
+                    [fileManager removeItemAtPath:tempPath error:nil];
                 }
             } else {
                 logger([NSString stringWithFormat:@"Failed to copy %@ to temp path: %@", helperName, copyError.localizedDescription ?: @"unknown"]);
@@ -194,6 +195,10 @@
     }
     
     return NO;
+}
+
+- (void)prewarm {
+    [self getProvider:NULL];
 }
 
 - (void)detachAllJITSessions {

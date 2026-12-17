@@ -13,6 +13,7 @@ final class JITController {
     static let shared = JITController()
     
     private let attachQueue = DispatchQueue(label: "com.minh-ton.Reynard.JITController.AttachQueue", qos: .userInitiated)
+    private let attachWorkQueue = DispatchQueue(label: "com.minh-ton.Reynard.JITController.AttachWorkQueue", qos: .userInitiated, attributes: .concurrent)
     private let watchdogQueue = DispatchQueue(label: "com.minh-ton.Reynard.JITController.WatchdogQueue", qos: .userInitiated)
     private var attachedPIDs: Set<Int32> = []
     private var preflightWatchdogs: [Int32: DispatchWorkItem] = [:]
@@ -54,6 +55,10 @@ final class JITController {
             hasHandledFailure = true
             presentMissingDDIFailureScreen()
             return
+        }
+        
+        if #available(iOS 17.4, *), !usePtraceJIT(), Prefs.JITSettings.isJITEnabled {
+            attachWorkQueue.async { JITEnabler.shared.prewarm() }
         }
     }
     
@@ -156,20 +161,24 @@ final class JITController {
             }
             self.attachedPIDs.insert(pid)
             self.schedulePreflightWatchdog(for: pid)
-            self.attachToProcess(pid: pid)
+            self.attachWorkQueue.async { self.attachToProcess(pid: pid) }
         }
     }
     
     private func attachToProcess(pid: Int32) {
         do {
             try JITEnabler.shared.enableJIT(forPID: pid, hasTXMSupport: hasTXMSupport())
-            cancelPreflightWatchdog(for: pid)
-            ReportJITStatusForChild(pid, true, newJITRuntimeInfo())
+            attachQueue.sync {
+                cancelPreflightWatchdog(for: pid)
+                ReportJITStatusForChild(pid, !isJITLessModeActive, newJITRuntimeInfo())
+            }
         } catch {
             let nsError = error as NSError
-            cancelPreflightWatchdog(for: pid)
-            ReportJITStatusForChild(pid, false, newJITRuntimeInfo())
-            handleJITFailure(error: nsError)
+            attachQueue.sync {
+                cancelPreflightWatchdog(for: pid)
+                ReportJITStatusForChild(pid, false, newJITRuntimeInfo())
+                handleJITFailure(error: nsError)
+            }
         }
     }
     
