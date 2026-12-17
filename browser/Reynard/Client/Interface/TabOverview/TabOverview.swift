@@ -17,7 +17,8 @@ protocol TabOverviewDataSource: TabContextMenuDataSource {
 
 protocol TabOverviewDelegate: AnyObject {
     func tabOverviewDidRequestClearTabs(_ tabOverview: TabOverview)
-    func tabOverviewDidRequestClearTabsOlderThan(_ tabOverview: TabOverview, age: TabOverviewClearTabsMenu.Age)
+    func tabOverviewDidRequestClearTabsOlderThan(
+        _ tabOverview: TabOverview, age: TabOverviewClearTabsMenu.Age)
     func tabOverviewDidRequestNewTab(_ tabOverview: TabOverview)
     func tabOverviewDidRequestDone(_ tabOverview: TabOverview)
     func tabOverviewDidRequestDismiss(_ tabOverview: TabOverview, animated: Bool)
@@ -29,7 +30,7 @@ protocol TabOverviewPresentationContext: AnyObject {
     var browserChrome: BrowserChrome { get }
     var tabBar: TabBar { get }
     var browserLayout: BrowserLayout { get }
-    
+
     func setSearchFocused(_ focused: Bool, animated: Bool)
     func endEditing()
     func updateLayout(animated: Bool, duration: TimeInterval)
@@ -102,25 +103,25 @@ final class TabOverview: UIView {
         static let privateModeIntroHorizontalInset: CGFloat = 48
         static let privateModeIntroItemSpacing: CGFloat = 10
     }
-    
+
     enum Mode: Int {
         case privateTabs = 0
         case regularTabs = 1
-        
+
         init(tabMode: TabMode) {
             self = tabMode == .private ? .privateTabs : .regularTabs
         }
-        
+
         var tabMode: TabMode {
             return self == .privateTabs ? .private : .regular
         }
     }
-    
+
     enum ToolbarAppearance {
         case hidden
         case pending
         case presented
-        
+
         var alpha: CGFloat {
             switch self {
             case .hidden:
@@ -132,37 +133,38 @@ final class TabOverview: UIView {
             }
         }
     }
-    
+
     enum ToolbarPosition {
         case top
         case bottom
     }
-    
+
     enum AlternateItemPosition {
         case behind
         case beside
     }
-    
+
     weak var dataSource: TabOverviewDataSource?
     weak var delegate: TabOverviewDelegate?
     weak var presentationContext: TabOverviewPresentationContext?
-    
+
     private(set) var toolbarPosition: ToolbarPosition = .bottom
     private(set) var mode: Mode = .regularTabs
     var cameraOffsets: [Mode: CGPoint] = [:]
-    
+
     var isPresented: Bool {
         return presentationState == .presenting || presentationState == .presented
     }
-    
+
     var coversBrowserChrome: Bool {
         return isPresented && !isSwipePresenting
     }
-    
+
     var isTransitionRunning: Bool {
-        return presentationState == .presenting || presentationState == .dismissing || isPresentingInteractively
+        return presentationState == .presenting || presentationState == .dismissing
+            || isPresentingInteractively
     }
-    
+
     let topToolbar = TabOverviewTopToolbar()
     let bottomToolbar = TabOverviewBottomToolbar()
     let scrollingContainerView = UIView()
@@ -175,9 +177,11 @@ final class TabOverview: UIView {
         return view
     }()
     lazy var privateModeIntroView = makePrivateModeIntroView()
-    let privateModeIntroDepth = TabOverviewInterpolatedValue(value: UX.alternateZOffset, decelerationFactor: UX.alternateItemDeceleration)
-    
-    let interpolatedLocation = TabOverviewInterpolatedLocation(location: .zero, decelerationFactor: UX.cameraDeceleration)
+    let privateModeIntroDepth = TabOverviewInterpolatedValue(
+        value: UX.alternateZOffset, decelerationFactor: UX.alternateItemDeceleration)
+
+    let interpolatedLocation = TabOverviewInterpolatedLocation(
+        location: .zero, decelerationFactor: UX.cameraDeceleration)
     var presentationState = PresentationState.hidden
     var presentedTabLayout = TabLayout.grid
     var lastUsedTabLayout = TabLayout.grid
@@ -227,18 +231,21 @@ final class TabOverview: UIView {
     var pendingDragSession: UIDragSession?
     var liftedItems: [UUID: TabOverviewItem] = [:]
     let reorderingAutoscroller = TabOverviewReorderingAutoscroller()
-    
-    lazy var scrollPanGestureRecognizer = UIPanGestureRecognizer(target: self, action: #selector(handleScrollPan(_:)))
-    lazy var closePanGestureRecognizer = UIPanGestureRecognizer(target: self, action: #selector(handleClosePan(_:)))
-    lazy var tapGestureRecognizer = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
-    
+
+    lazy var scrollPanGestureRecognizer = UIPanGestureRecognizer(
+        target: self, action: #selector(handleScrollPan(_:)))
+    lazy var closePanGestureRecognizer = UIPanGestureRecognizer(
+        target: self, action: #selector(handleClosePan(_:)))
+    lazy var tapGestureRecognizer = UITapGestureRecognizer(
+        target: self, action: #selector(handleTap(_:)))
+
     private var appliesNextTabChangesWithoutAnimation = false
     private var topToolbarConstraints: [NSLayoutConstraint] = []
     private var bottomToolbarConstraints: [NSLayoutConstraint] = []
     private var holdsTabChanges = false
-    
+
     // MARK: - Lifecycle
-    
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         interpolatedLocation.minimumTranslationSpeed = UX.minimumTranslationSpeed
@@ -249,37 +256,38 @@ final class TabOverview: UIView {
         configureGestures()
         applyLayout(toolbarPosition: .bottom, animated: false)
     }
-    
+
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
-    
+
     override func willMove(toWindow newWindow: UIWindow?) {
         super.willMove(toWindow: newWindow)
         window?._unregisterScroll(toTopView: self)
     }
-    
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         window?._registerScroll(toTopView: self)
     }
-    
+
     override func layoutSubviews() {
         super.layoutSubviews()
-        statusBarBlurView.frame = CGRect(origin: .zero, size: CGSize(width: bounds.width, height: safeAreaInsets.top))
+        statusBarBlurView.frame = CGRect(
+            origin: .zero, size: CGSize(width: bounds.width, height: safeAreaInsets.top))
         scrollingContainerView.frame = bounds
         reorderingAutoscroller.scrollableRect = bounds
         layOutPrivateModeIntro()
-        
+
         guard !isPreparingPresentation else {
             return
         }
-        
+
         UIView.performWithoutAnimation {
             withCachedCurrentItem(layOutItems)
         }
     }
-    
+
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         lastDecelerationWasInterrupted = isDecelerating
         if lastDecelerationWasInterrupted {
@@ -287,33 +295,36 @@ final class TabOverview: UIView {
         }
         super.touchesBegan(touches, with: event)
     }
-    
+
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         if headerView.frame.contains(point) {
             return super.hitTest(point, with: event)
         }
-        
+
         if isDecelerating {
             return self
         }
-        
+
         for item in items {
             guard let itemView = item.itemView, itemView.alpha != 0 else {
                 continue
             }
-            
+
             let closeButton = itemView.closeButton
-            let center = closeButton.convert(CGPoint(x: closeButton.bounds.midX, y: closeButton.bounds.midY), to: self)
-            if abs(center.x - point.x) <= UX.closeButtonHitDistance, abs(center.y - point.y) <= UX.closeButtonHitDistance {
+            let center = closeButton.convert(
+                CGPoint(x: closeButton.bounds.midX, y: closeButton.bounds.midY), to: self)
+            if abs(center.x - point.x) <= UX.closeButtonHitDistance,
+                abs(center.y - point.y) <= UX.closeButtonHitDistance
+            {
                 return closeButton
             }
         }
-        
+
         return super.hitTest(point, with: event)
     }
-    
+
     // MARK: - Configuration
-    
+
     func configure(
         dataSource: TabOverviewDataSource,
         delegate: TabOverviewDelegate,
@@ -323,9 +334,9 @@ final class TabOverview: UIView {
         self.delegate = delegate
         self.presentationContext = presentationContext
     }
-    
+
     // MARK: - Updates
-    
+
     func applyLayout(toolbarPosition: ToolbarPosition, animated: Bool) {
         self.toolbarPosition = toolbarPosition
         let usesBottomToolbar = toolbarPosition == .bottom
@@ -334,31 +345,34 @@ final class TabOverview: UIView {
         inactiveToolbar.removeFromSuperview()
         if activeToolbar.superview == nil {
             addSubview(activeToolbar)
-            NSLayoutConstraint.activate(usesBottomToolbar ? bottomToolbarConstraints : topToolbarConstraints)
+            NSLayoutConstraint.activate(
+                usesBottomToolbar ? bottomToolbarConstraints : topToolbarConstraints)
         }
         updateToolbarState()
-        
+
         let changes = {
             self.layoutIfNeeded()
         }
-        animated ? UIView.animate(withDuration: UX.layoutAnimationDuration, animations: changes) : changes()
+        animated
+            ? UIView.animate(withDuration: UX.layoutAnimationDuration, animations: changes)
+            : changes()
     }
-    
+
     func setPresented(_ presented: Bool, animated: Bool) {
         guard presented else {
             dismiss(animated: animated)
             return
         }
-        
+
         syncItems()
         present(animated: animated)
     }
-    
+
     func setBrowserToolbarsHidden(_ hidden: Bool) {
         guard let context = presentationContext else {
             return
         }
-        
+
         let alpha: CGFloat = hidden ? 0 : 1
         UIView._animateUsingSpring(
             withDuration: UX.browserToolbarSpringDuration,
@@ -375,14 +389,15 @@ final class TabOverview: UIView {
             completion: nil
         )
     }
-    
+
     func setToolbarAppearance(_ appearance: ToolbarAppearance, animated: Bool = true) {
         guard appearance != toolbarAppearance || !animated else {
             return
         }
-        
+
         toolbarAppearance = appearance
-        let response = appearance == .presented ? UX.toolbarShowSpringResponse : UX.toolbarHideSpringResponse
+        let response =
+            appearance == .presented ? UX.toolbarShowSpringResponse : UX.toolbarHideSpringResponse
         for toolbar in [topToolbar, bottomToolbar] as [UIView] {
             let fromOpacity = toolbar.layer.presentation()?.opacity ?? toolbar.layer.opacity
             toolbar.layer.removeAnimation(forKey: UX.toolbarAppearanceAnimationKey)
@@ -390,7 +405,7 @@ final class TabOverview: UIView {
             guard animated else {
                 continue
             }
-            
+
             let animation = CASpringAnimation(keyPath: "opacity")
             animation.mass = 1
             animation.stiffness = pow(2 * .pi / response, 2)
@@ -401,46 +416,47 @@ final class TabOverview: UIView {
             toolbar.layer.add(animation, forKey: UX.toolbarAppearanceAnimationKey)
         }
     }
-    
+
     func setMode(_ mode: Mode, animated: Bool) {
         let previousMode = self.mode
         self.mode = mode
         topToolbar.setMode(mode)
         bottomToolbar.setMode(mode)
         syncItems()
-        
+
         let movesCamera = mode != previousMode && isPresented && !isPresentingInteractively
         if movesCamera {
             moveCamera(from: previousMode)
         }
-        
+
         if !animated {
             resetToSteadyState()
         }
         updateToolbarState()
     }
-    
+
     private func moveCamera(from previousMode: Mode) {
         let target = interpolatedLocation.targetLocation
         cameraOffsets[previousMode] = target.offset
-        
+
         let offset = cameraOffsets[mode] ?? .zero
         let delta = CGPoint(x: offset.x - target.offset.x, y: offset.y - target.offset.y)
-        interpolatedLocation.shiftTargetLocation(TabOverviewLocation(offset: offset, zOffset: target.zOffset, logScale: target.logScale))
+        interpolatedLocation.shiftTargetLocation(
+            TabOverviewLocation(offset: offset, zOffset: target.zOffset, logScale: target.logScale))
         for item in displayedItems {
             guard let itemLocation = item.interpolatedLocation else {
                 continue
             }
-            
+
             let scale = exp(itemLocation.location.logScale - target.logScale)
             itemLocation.moveInstantaneously(by: CGPoint(x: delta.x * scale, y: delta.y * scale))
         }
     }
-    
+
     func restoreMode(_ mode: Mode) {
         setMode(mode, animated: false)
     }
-    
+
     func reloadTabs() {
         syncItems()
         for item in items {
@@ -448,12 +464,12 @@ final class TabOverview: UIView {
         }
         updateToolbarState()
     }
-    
+
     func applyPendingTabChanges() {
         guard !holdsTabChanges else {
             return
         }
-        
+
         if appliesNextTabChangesWithoutAnimation {
             appliesNextTabChangesWithoutAnimation = false
             suppressesItemAnimation = true
@@ -463,47 +479,48 @@ final class TabOverview: UIView {
             reloadTabs()
         }
     }
-    
+
     func prepareNextTabChangesWithoutAnimation() {
         appliesNextTabChangesWithoutAnimation = true
     }
-    
+
     func holdTabChanges() {
         holdsTabChanges = true
     }
-    
+
     func releaseTabChanges() {
         holdsTabChanges = false
         reloadTabs()
     }
-    
+
     func refreshTab(withID tabID: UUID) {
         guard let item = (items + alternateItems).first(where: { $0.tabID == tabID }) else {
             return
         }
-        
+
         configureItemView(for: item)
     }
-    
+
     func invalidateItemLayout() {
         setNeedsLayout()
     }
-    
+
     func dismissWithAddTabAnimation() {
         guard presentationState != .hidden, let item = currentItem else {
             return
         }
-        
+
         isDismissingWithAddTabAnimation = true
         interpolatedLocation.setDecelerationFactor(UX.itemDeceleration)
-        
+
         let deceleration: CGFloat
         if presentedTabLayout != .grid {
             deceleration = UX.rowAddTabDeceleration
         } else {
-            deceleration = targetItemLiftsFromGrid ? UX.liftingAddTabDeceleration : UX.gridAddTabDeceleration
+            deceleration =
+                targetItemLiftsFromGrid ? UX.liftingAddTabDeceleration : UX.gridAddTabDeceleration
         }
-        
+
         for item in items {
             item.interpolatedLocation?.setDecelerationFactor(deceleration)
             item.topBackdropHeight.decelerationFactor = 0
@@ -511,61 +528,72 @@ final class TabOverview: UIView {
         }
         dismissWithItemAtCurrentDecelerationFactor(item)
     }
-    
+
     // MARK: - Items
-    
+
     var currentItem: TabOverviewItem? {
         if let cachedCurrentItem {
             return cachedCurrentItem
         }
-        
-        guard let dataSource, dataSource.selectedTabMode == mode.tabMode, let selectedTabID = dataSource.selectedTab?.id else {
+
+        guard let dataSource, dataSource.selectedTabMode == mode.tabMode,
+            let selectedTabID = dataSource.selectedTab?.id
+        else {
             return nil
         }
-        
+
         return items.first { $0.tabID == selectedTabID }
     }
-    
+
     func withCachedCurrentItem(_ body: () -> Void) {
         guard cachedCurrentItem == nil else {
             body()
             return
         }
-        
+
         cachedCurrentItem = .some(currentItem)
         body()
         cachedCurrentItem = nil
     }
-    
+
     func syncItems() {
         guard let dataSource else {
             return
         }
-        
-        let tabs = (mode == .privateTabs ? dataSource.privateTabs : dataSource.regularTabs).filter { !hiddenTabIDs.contains($0.id) }
+
+        let tabs = (mode == .privateTabs ? dataSource.privateTabs : dataSource.regularTabs).filter {
+            !hiddenTabIDs.contains($0.id)
+        }
         let alternateTabs = mode == .privateTabs ? dataSource.regularTabs : dataSource.privateTabs
         let position: AlternateItemPosition = mode == .privateTabs ? .beside : .behind
-        let existingItems = Dictionary((items + alternateItems + displayedItems).map { ($0.tabID, $0) }, uniquingKeysWith: { first, _ in first })
+        let existingItems = Dictionary(
+            (items + alternateItems + displayedItems).map { ($0.tabID, $0) },
+            uniquingKeysWith: { first, _ in first })
         var newItems = tabs.map { existingItems[$0.id] ?? TabOverviewItem(tabID: $0.id) }
         if let placeholderItem, let placeholderIndex {
             newItems.insert(placeholderItem, at: min(placeholderIndex, newItems.count))
         }
-        let newAlternateItems = alternateTabs.map { existingItems[$0.id] ?? TabOverviewItem(tabID: $0.id) }
+        let newAlternateItems = alternateTabs.map {
+            existingItems[$0.id] ?? TabOverviewItem(tabID: $0.id)
+        }
         setItems(newItems, alternateItems: newAlternateItems, position: position)
     }
-    
-    func setItems(_ newItems: [TabOverviewItem], alternateItems newAlternateItems: [TabOverviewItem], position: AlternateItemPosition) {
+
+    func setItems(
+        _ newItems: [TabOverviewItem], alternateItems newAlternateItems: [TabOverviewItem],
+        position: AlternateItemPosition
+    ) {
         let itemsChanged = !newItems.elementsEqual(items, by: ===)
         let alternatesChanged = !newAlternateItems.elementsEqual(alternateItems, by: ===)
         guard itemsChanged || alternatesChanged || position != alternateItemPosition else {
             return
         }
-        
+
         updatingAlternateItemPosition = position != alternateItemPosition
         for item in items {
             startClosing(item)
         }
-        
+
         let previousItems = items
         let previousAlternateItems = alternateItems
         for item in newItems {
@@ -573,25 +601,30 @@ final class TabOverview: UIView {
             if swipeClosingItem !== item {
                 item.isClosing = false
             }
-            initializeIncomingItemIfNeeded(item, in: newItems, previousItems: previousItems, position: nil)
+            initializeIncomingItemIfNeeded(
+                item, in: newItems, previousItems: previousItems, position: nil)
         }
         for item in newAlternateItems {
             item.isAlternate = true
             item.isClosing = false
-            initializeIncomingItemIfNeeded(item, in: newAlternateItems, previousItems: previousAlternateItems, position: position)
+            initializeIncomingItemIfNeeded(
+                item, in: newAlternateItems, previousItems: previousAlternateItems,
+                position: position)
         }
-        
+
         shouldBounceToConstrainedLocation = false
         interpolatedLocation.setDecelerationFactor(UX.itemDeceleration)
         items = newItems
         alternateItems = newAlternateItems
         alternateItemPosition = position
         setNeedsLayout()
-        
+
         var displayed: [TabOverviewItem] = []
         for item in displayedItems {
-            let isKept = !item.isPlaceholder
-            && (newItems.contains { $0 === item } || newAlternateItems.contains { $0 === item } || item.isClosing)
+            let isKept =
+                !item.isPlaceholder
+                && (newItems.contains { $0 === item } || newAlternateItems.contains { $0 === item }
+                    || item.isClosing)
             if isKept {
                 if !displayed.contains(where: { $0 === item }) {
                     displayed.append(item)
@@ -603,7 +636,7 @@ final class TabOverview: UIView {
         displayedItems = displayed
         displayedItemsNeedUpdate = true
     }
-    
+
     private func initializeIncomingItemIfNeeded(
         _ item: TabOverviewItem,
         in items: [TabOverviewItem],
@@ -625,70 +658,81 @@ final class TabOverview: UIView {
                 style = item.dragState == .dropping || presentedTabLayout == .row ? .recede : .grow
             }
             item.isIncoming = !wasPresent
-            
+
             let location = targetLocation(forItemAt: index, itemCount: count, insertionStyle: style)
-            item.interpolatedLocation = TabOverviewInterpolatedLocation(location: location, decelerationFactor: deceleration)
+            item.interpolatedLocation = TabOverviewInterpolatedLocation(
+                location: location, decelerationFactor: deceleration)
             item.configureInitialValues(
                 usesRowLayout: presentedTabLayout == .row,
-                cornerRadius: cornerRadius(for: location, scale: exp(interpolatedLocation.location.logScale)),
+                cornerRadius: cornerRadius(
+                    for: location, scale: exp(interpolatedLocation.location.logScale)),
                 onePixel: 1 / (window?.screen.scale ?? UIScreen.main.scale)
             )
             item.topBackdropHeight.reset(to: TabOverviewItemView.titleHeight)
         }
-        
+
         if item.dragState == .dropped {
             item.interpolatedLocation?.reset(to: targetLocation(for: item, in: items))
         }
     }
-    
+
     func dequeueItemView(for item: TabOverviewItem) -> TabOverviewItemView {
         let itemView = reusableItemViews.popLast() ?? makeItemView()
+        itemView.isHidden = false
         configureItemView(itemView, for: item)
         return itemView
     }
-    
+
+    func relinquishItemView(_ itemView: TabOverviewItemView) {
+        itemView.isHidden = true
+        itemView.updateSnapshot(with: nil)
+        reusableItemViews.append(itemView)
+    }
+
     func removeViews(for item: TabOverviewItem) {
         item.isVisibleInTabOverview = false
         if let itemView = item.removeItemView() {
-            reusableItemViews.append(itemView)
+            relinquishItemView(itemView)
         }
     }
-    
+
     func makeItemView() -> TabOverviewItemView {
         let itemView = TabOverviewItemView()
-        itemView.closeButton.addTarget(self, action: #selector(closeButtonTapped(_:)), for: .touchUpInside)
+        itemView.closeButton.addTarget(
+            self, action: #selector(closeButtonTapped(_:)), for: .touchUpInside)
         return itemView
     }
-    
+
     private func configureItemView(for item: TabOverviewItem) {
         guard let itemView = item.itemView else {
             return
         }
-        
+
         configureItemView(itemView, for: item)
     }
-    
+
     func configureItemView(_ itemView: TabOverviewItemView, for item: TabOverviewItem) {
         guard let tab = tab(for: item) else {
             return
         }
-        
+
         itemView.configure(with: tab)
     }
-    
+
     func tab(for item: TabOverviewItem) -> Tab? {
         guard let dataSource else {
             return nil
         }
-        
-        return dataSource.regularTabs.first { $0.id == item.tabID } ?? dataSource.privateTabs.first { $0.id == item.tabID }
+
+        return dataSource.regularTabs.first { $0.id == item.tabID }
+            ?? dataSource.privateTabs.first { $0.id == item.tabID }
     }
-    
+
     private func tabIndex(for item: TabOverviewItem) -> (index: Int, mode: TabMode)? {
         guard let dataSource else {
             return nil
         }
-        
+
         if let index = dataSource.regularTabs.firstIndex(where: { $0.id == item.tabID }) {
             return (index, .regular)
         }
@@ -697,62 +741,65 @@ final class TabOverview: UIView {
         }
         return nil
     }
-    
+
     func hasValidSnapshot(for item: TabOverviewItem) -> Bool {
         return tab(for: item)?.thumbnail != nil
     }
-    
+
     func selectTab(for item: TabOverviewItem) {
         guard item !== currentItem, let position = tabIndex(for: item) else {
             return
         }
-        
+
         dataSource?.selectTab(at: position.index, mode: position.mode)
     }
-    
+
     func closeTab(for item: TabOverviewItem) {
         guard let position = tabIndex(for: item) else {
             return
         }
-        
+
         dataSource?.closeTab(at: position.index, mode: position.mode)
     }
-    
+
     // MARK: - Chrome Metrics
-    
+
     var targetItemLiftsFromGrid: Bool {
         return toolbarPosition == .bottom
     }
-    
+
     var itemHeaderHeight: CGFloat {
-        guard let contentView = presentationContext?.contentView, let superview = contentView.superview else {
+        guard let contentView = presentationContext?.contentView,
+            let superview = contentView.superview
+        else {
             return safeAreaInsets.top
         }
-        
-        let top = CGPoint(x: contentView.center.x, y: contentView.center.y - contentView.bounds.height / 2)
+
+        let top = CGPoint(
+            x: contentView.center.x, y: contentView.center.y - contentView.bounds.height / 2)
         return superview.convert(top, to: self).y
     }
-    
+
     var headerView: UIView {
         return toolbarPosition == .top ? topToolbar : bottomToolbar
     }
-    
+
     var headerHeight: CGFloat {
         return max(bottomToolbar.bounds.height - safeAreaInsets.bottom, 0)
     }
-    
+
     var barInsets: CGFloat {
         return toolbarPosition == .top ? topToolbar.frame.maxY : 0
     }
-    
+
     var isAccessibilityContentSize: Bool {
         return traitCollection.preferredContentSizeCategory.isAccessibilityCategory
     }
-    
+
     var displayCornerRadius: CGFloat {
         return window?.screen.value(forKey: "_displayCornerRadius") as? CGFloat ?? 0
     }
-    
+
     func roundToPixels(_ rect: CGRect) -> CGRect {
         let scale = window?.screen.scale ?? UIScreen.main.scale
         return CGRect(
@@ -762,9 +809,9 @@ final class TabOverview: UIView {
             height: (rect.height * scale).rounded() / scale
         )
     }
-    
+
     // MARK: - View Setup
-    
+
     private func configureAppearance() {
         translatesAutoresizingMaskIntoConstraints = false
         backgroundColor = .clear
@@ -775,13 +822,13 @@ final class TabOverview: UIView {
         scrollingContainerView.clipsToBounds = false
         activeItemContainerView.isUserInteractionEnabled = false
     }
-    
+
     private func configureHierarchy() {
         addSubview(privateModeIntroView)
         addSubview(scrollingContainerView)
         addSubview(statusBarBlurView)
     }
-    
+
     private func configureConstraints() {
         topToolbarConstraints = [
             topToolbar.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -796,12 +843,13 @@ final class TabOverview: UIView {
             bottomToolbar.heightAnchor.constraint(equalToConstant: UX.bottomToolbarContainerHeight),
         ]
     }
-    
+
     private func makePrivateModeIntroView() -> UIView {
         let container = UIView()
         container.isUserInteractionEnabled = false
         container.layer.anchorPoint = .zero
-        let imageView = UIImageView(image: UIImage(named: "private.mode.icon")?.withRenderingMode(.alwaysTemplate))
+        let imageView = UIImageView(
+            image: UIImage(named: "private.mode.icon")?.withRenderingMode(.alwaysTemplate))
         imageView.translatesAutoresizingMaskIntoConstraints = false
         imageView.contentMode = .scaleAspectFit
         imageView.tintColor = .secondaryLabel
@@ -812,7 +860,9 @@ final class TabOverview: UIView {
         titleLabel.font = .preferredFont(forTextStyle: .title2)
         titleLabel.adjustsFontForContentSizeCategory = true
         let subtitleLabel = UILabel()
-        subtitleLabel.text = NSLocalizedString("Reynard won’t remember any of your browsing history or cookies. However, downloads and new bookmarks will be saved.", comment: "")
+        subtitleLabel.text = NSLocalizedString(
+            "Reynard won’t remember any of your browsing history or cookies. However, downloads and new bookmarks will be saved.",
+            comment: "")
         subtitleLabel.textAlignment = .center
         subtitleLabel.textColor = .secondaryLabel
         subtitleLabel.font = .preferredFont(forTextStyle: .subheadline)
@@ -831,25 +881,31 @@ final class TabOverview: UIView {
             subtitleLabel.widthAnchor.constraint(equalTo: stackView.widthAnchor),
             stackView.centerXAnchor.constraint(equalTo: container.centerXAnchor),
             stackView.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-            stackView.widthAnchor.constraint(lessThanOrEqualTo: container.widthAnchor, constant: -UX.privateModeIntroHorizontalInset),
-            stackView.widthAnchor.constraint(lessThanOrEqualToConstant: UX.privateModeIntroMaximumWidth),
+            stackView.widthAnchor.constraint(
+                lessThanOrEqualTo: container.widthAnchor,
+                constant: -UX.privateModeIntroHorizontalInset),
+            stackView.widthAnchor.constraint(
+                lessThanOrEqualToConstant: UX.privateModeIntroMaximumWidth),
         ])
         return container
     }
-    
+
     private func configureActions() {
         topToolbar.onTabModeChange = { [weak self] mode in self?.handleTabModeChange(mode) }
         bottomToolbar.onTabModeChange = { [weak self] mode in self?.handleTabModeChange(mode) }
         topToolbar.onClearTabs = { [weak self] in self?.requestClearTabs() }
         bottomToolbar.onClearTabs = { [weak self] in self?.requestClearTabs() }
-        topToolbar.onClearTabsOlderThan = { [weak self] age in self?.requestClearTabsOlderThan(age) }
-        bottomToolbar.onClearTabsOlderThan = { [weak self] age in self?.requestClearTabsOlderThan(age) }
+        topToolbar.onClearTabsOlderThan = { [weak self] age in self?.requestClearTabsOlderThan(age)
+        }
+        bottomToolbar.onClearTabsOlderThan = { [weak self] age in
+            self?.requestClearTabsOlderThan(age)
+        }
         topToolbar.onAddTab = { [weak self] in self?.requestNewTab() }
         bottomToolbar.onAddTab = { [weak self] in self?.requestNewTab() }
         topToolbar.onDone = { [weak self] in self?.requestDone() }
         bottomToolbar.onDone = { [weak self] in self?.requestDone() }
     }
-    
+
     private func configureGestures() {
         if #available(iOS 13.4, *) {
             scrollPanGestureRecognizer.allowedScrollTypesMask = .all
@@ -867,38 +923,40 @@ final class TabOverview: UIView {
         updatePanGesture()
         updateTabCloseRecognizer()
     }
-    
+
     // MARK: - Actions
-    
+
     @objc private func closeButtonTapped(_ sender: UIButton) {
         closeItem(withCloseButton: sender)
     }
-    
+
     private func requestClearTabs() {
         delegate?.tabOverviewDidRequestClearTabs(self)
     }
-    
+
     private func requestClearTabsOlderThan(_ age: TabOverviewClearTabsMenu.Age) {
         delegate?.tabOverviewDidRequestClearTabsOlderThan(self, age: age)
     }
-    
+
     private func handleTabModeChange(_ mode: Mode) {
         setMode(mode, animated: true)
         TabManagementStore.shared.persistLastOverview(mode == .privateTabs ? .private : .regular)
     }
-    
+
     private func requestNewTab() {
         delegate?.tabOverviewDidRequestNewTab(self)
     }
-    
+
     private func requestDone() {
         delegate?.tabOverviewDidRequestDone(self)
     }
-    
+
     private func updateToolbarState() {
         let regularCount = dataSource?.regularTabs.count ?? 0
         let visibleCount = mode == .privateTabs ? dataSource?.privateTabs.count ?? 0 : regularCount
-        topToolbar.apply(tabCount: regularCount, visibleTabCount: visibleCount, hasVisibleTab: visibleCount > 0)
-        bottomToolbar.apply(tabCount: regularCount, visibleTabCount: visibleCount, hasVisibleTab: visibleCount > 0)
+        topToolbar.apply(
+            tabCount: regularCount, visibleTabCount: visibleCount, hasVisibleTab: visibleCount > 0)
+        bottomToolbar.apply(
+            tabCount: regularCount, visibleTabCount: visibleCount, hasVisibleTab: visibleCount > 0)
     }
 }
