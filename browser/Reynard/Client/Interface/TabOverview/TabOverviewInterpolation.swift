@@ -134,6 +134,8 @@ final class TabOverviewInterpolatedLocation {
     var minimumTranslationSpeed: CGFloat = 0
     private(set) var decelerationFactor: CGFloat
     
+    private var scrollAxisDeceleration: (isHorizontal: Bool, factor: CGFloat)?
+    
     private var instantaneousTargetLocation: TabOverviewLocation
     private var lastRenderedLocation = TabOverviewLocation.zero
     private var interactionLocation = TabOverviewLocation.zero
@@ -165,16 +167,39 @@ final class TabOverviewInterpolatedLocation {
     }
     
     func setDecelerationFactor(_ factor: CGFloat) {
-        guard factor != decelerationFactor else {
-            return
-        }
-        
-        if factor <= 0.99999 {
-            let fraction = (1 - decelerationFactor) * factor / ((1 - factor) * decelerationFactor)
-            instantaneousTargetLocation = location.interpolated(to: instantaneousTargetLocation, fraction: fraction)
+        let previousScrollAxisDeceleration = scrollAxisDeceleration
+        let scrollAxisTarget = previousScrollAxisDeceleration.map { instantaneousTarget(from: $0.factor, to: factor) }
+        instantaneousTargetLocation = instantaneousTarget(from: decelerationFactor, to: factor)
+        if let previousScrollAxisDeceleration, let scrollAxisTarget {
+            copyScrollAxis(of: scrollAxisTarget, to: &instantaneousTargetLocation, isHorizontal: previousScrollAxisDeceleration.isHorizontal)
         }
         
         decelerationFactor = factor
+        scrollAxisDeceleration = nil
+    }
+    
+    func setScrollAxisDecelerationFactor(_ factor: CGFloat, isHorizontal: Bool) {
+        let scrollAxisTarget = instantaneousTarget(from: scrollAxisDeceleration?.factor ?? decelerationFactor, to: factor)
+        copyScrollAxis(of: scrollAxisTarget, to: &instantaneousTargetLocation, isHorizontal: isHorizontal)
+        scrollAxisDeceleration = (isHorizontal, factor)
+    }
+    
+    private func instantaneousTarget(from previousFactor: CGFloat, to factor: CGFloat) -> TabOverviewLocation {
+        guard factor != previousFactor, factor <= 0.99999 else {
+            return instantaneousTargetLocation
+        }
+        
+        let fraction = (1 - previousFactor) * factor / ((1 - factor) * previousFactor)
+        return location.interpolated(to: instantaneousTargetLocation, fraction: fraction)
+    }
+    
+    private func copyScrollAxis(of source: TabOverviewLocation, to location: inout TabOverviewLocation, isHorizontal: Bool) {
+        let scaledSource = source.scaled(to: location.logScale)
+        if isHorizontal {
+            location.offset.x = scaledSource.offset.x
+        } else {
+            location.offset.y = scaledSource.offset.y
+        }
     }
     
     func shiftTargetLocation(_ newTarget: TabOverviewLocation) {
@@ -284,7 +309,7 @@ final class TabOverviewInterpolatedLocation {
     
     func endInteraction() {
         interacting = false
-        let projection = decelerationFactor <= 0.99999 ? decelerationFactor / ((1 - decelerationFactor) * 1000) : 1
+        let projection = Self.projection(for: decelerationFactor)
         let targetScale = exp(targetLocation.logScale - location.logScale)
         
         if interactionIncludesScale {
@@ -300,13 +325,25 @@ final class TabOverviewInterpolatedLocation {
             instantaneousTargetLocation.offset.x += interactionFixedPoint.x * instantaneousChange
             instantaneousTargetLocation.offset.y += interactionFixedPoint.y * instantaneousChange
         } else {
-            let velocity = CGPoint(x: interactionVelocity.x * projection, y: interactionVelocity.y * projection)
+            var velocity = CGPoint(x: interactionVelocity.x * projection, y: interactionVelocity.y * projection)
+            if let scrollAxisDeceleration {
+                let scrollAxisProjection = Self.projection(for: scrollAxisDeceleration.factor)
+                if scrollAxisDeceleration.isHorizontal {
+                    velocity.x = interactionVelocity.x * scrollAxisProjection
+                } else {
+                    velocity.y = interactionVelocity.y * scrollAxisProjection
+                }
+            }
             targetLocation.offset.x += velocity.x * targetScale
             targetLocation.offset.y += velocity.y * targetScale
             let instantaneousScale = exp(instantaneousTargetLocation.logScale - location.logScale)
             instantaneousTargetLocation.offset.x += velocity.x * instantaneousScale
             instantaneousTargetLocation.offset.y += velocity.y * instantaneousScale
         }
+    }
+    
+    private static func projection(for decelerationFactor: CGFloat) -> CGFloat {
+        return decelerationFactor <= 0.99999 ? decelerationFactor / ((1 - decelerationFactor) * 1000) : 1
     }
     
     // MARK: - Interpolation
@@ -323,8 +360,17 @@ final class TabOverviewInterpolatedLocation {
         let milliseconds = interval * 1000
         let decay = pow(decelerationFactor, milliseconds)
         let fraction = CGFloat.maximum(CGFloat.minimum(minimumInterpolationFactor(for: interval), decay), 0)
-        instantaneousTargetLocation = targetLocation.interpolated(to: instantaneousTargetLocation, fraction: fraction)
-        location = instantaneousTargetLocation.interpolated(to: location, fraction: fraction)
+        let previousInstantaneousTargetLocation = instantaneousTargetLocation
+        let previousLocation = location
+        instantaneousTargetLocation = targetLocation.interpolated(to: previousInstantaneousTargetLocation, fraction: fraction)
+        location = instantaneousTargetLocation.interpolated(to: previousLocation, fraction: fraction)
+        if let scrollAxisDeceleration {
+            let scrollAxisFraction = pow(scrollAxisDeceleration.factor, milliseconds)
+            let scrollAxisInstantaneousTarget = targetLocation.interpolated(to: previousInstantaneousTargetLocation, fraction: scrollAxisFraction)
+            let scrollAxisLocation = scrollAxisInstantaneousTarget.interpolated(to: previousLocation, fraction: scrollAxisFraction)
+            copyScrollAxis(of: scrollAxisInstantaneousTarget, to: &instantaneousTargetLocation, isHorizontal: scrollAxisDeceleration.isHorizontal)
+            copyScrollAxis(of: scrollAxisLocation, to: &location, isHorizontal: scrollAxisDeceleration.isHorizontal)
+        }
         
         if let constraints {
             let constrained = constraints(location)

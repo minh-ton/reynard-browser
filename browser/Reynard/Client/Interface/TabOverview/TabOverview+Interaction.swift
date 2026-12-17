@@ -9,26 +9,28 @@ import UIKit
 
 extension TabOverview {
     // MARK: - Gesture State
-    
+
     func updatePanGesture() {
-        scrollPanGestureRecognizer.isEnabled = presentationState != .dismissing && !isPresentingInteractively
+        scrollPanGestureRecognizer.isEnabled =
+            presentationState != .dismissing && !isPresentingInteractively
     }
-    
+
     func updateTabCloseRecognizer() {
         let canSwipeToClose = presentationState != .dismissing && presentedTabLayout != .row
         closePanGestureRecognizer.isEnabled = canSwipeToClose
         scrollPanGestureRecognizer._setCanPanHorizontally(!canSwipeToClose)
     }
-    
+
     var isDecelerating: Bool {
         let activeLocation = (activeItem ?? currentItem)?.interpolatedLocation?.location
         return !isCameraSteady
-        && presentationState == .presented
-        && TabOverviewMath.isEqual(currentScalePercentage(for: activeLocation), 1, epsilon: 0.00001)
+            && presentationState == .presented
+            && TabOverviewMath.isEqual(
+                currentScalePercentage(for: activeLocation), 1, epsilon: 0.00001)
     }
-    
+
     // MARK: - Scrolling
-    
+
     @objc func handleScrollPan(_ recognizer: UIPanGestureRecognizer) {
         switch recognizer.state {
         case .began:
@@ -51,7 +53,8 @@ extension TabOverview {
             }
             let rubberBandedOffset = rubberBandedOffset(offset)
             interpolatedLocation.move(
-                by: CGPoint(x: rubberBandedOffset.x - location.x, y: rubberBandedOffset.y - location.y),
+                by: CGPoint(
+                    x: rubberBandedOffset.x - location.x, y: rubberBandedOffset.y - location.y),
                 at: CACurrentMediaTime()
             )
             lastPanTranslation = translation
@@ -60,10 +63,18 @@ extension TabOverview {
         case .ended, .cancelled:
             shouldBounceToConstrainedLocation = true
             let location = interpolatedLocation.location
-            if location != constrainedLocation(location) {
+            let constrained = constrainedLocation(location)
+            let isOverscrolled =
+                presentedTabLayout == .grid
+                ? location.offset.y != constrained.offset.y
+                : location.offset.x != constrained.offset.x
+            if isOverscrolled {
                 interpolatedLocation.setDecelerationFactor(UX.itemDeceleration)
             } else if presentationState == .presented {
                 interpolatedLocation.setDecelerationFactor(UX.scrollDeceleration)
+            } else if presentationState == .presenting {
+                interpolatedLocation.setScrollAxisDecelerationFactor(
+                    UX.scrollDeceleration, isHorizontal: presentedTabLayout == .row)
             }
             interpolatedLocation.endInteraction()
             isScrollDragging = false
@@ -72,21 +83,21 @@ extension TabOverview {
             break
         }
     }
-    
+
     @discardableResult
     func scrollToTop() -> Bool {
         guard presentationState != .dismissing, interpolatedLocation.targetLocation != .zero else {
             return false
         }
-        
+
         interpolatedLocation.targetLocation = .zero
         interpolatedLocation.setDecelerationFactor(UX.cameraDeceleration)
         updateDisplayLink()
         return true
     }
-    
+
     // MARK: - Selection
-    
+
     @objc func handleTap(_ recognizer: UITapGestureRecognizer) {
         let point = recognizer.location(in: self)
         if headerView.frame.contains(point) {
@@ -95,68 +106,74 @@ extension TabOverview {
             }
             return
         }
-        
-        guard !lastDecelerationWasInterrupted, !isShowingContextMenu else {
+
+        guard !isShowingContextMenu else {
             return
         }
-        
+
         if let item = item(at: point) {
             dismiss(with: item)
-        } else if toolbarPosition == .bottom, hitPointIsInEmptySpace(point), let item = currentItem {
+        } else if !lastDecelerationWasInterrupted, toolbarPosition == .bottom,
+            hitPointIsInEmptySpace(point), let item = currentItem
+        {
             dismiss(with: item)
         }
     }
-    
+
     func item(at point: CGPoint) -> TabOverviewItem? {
         guard !headerView.frame.contains(point) else {
             return nil
         }
-        
+
         return items.reversed().first { item in
             guard let itemView = item.itemView else {
                 return false
             }
-            
+
             return itemView.bounds.contains(convert(point, to: itemView))
         }
     }
-    
+
     private func hitPointIsInEmptySpace(_ point: CGPoint) -> Bool {
         guard !items.isEmpty else {
             return false
         }
-        
+
         let containerPoint = convert(point, to: scrollingContainerView)
         let count = items.count
-        let lastRect = rect(for: targetLocation(forItemAt: count - 1, itemCount: count, insertionStyle: .none))
+        let lastRect = rect(
+            for: targetLocation(forItemAt: count - 1, itemCount: count, insertionStyle: .none))
         if containerPoint.y > lastRect.maxY {
             return true
         }
-        
+
         let itemsInLastRow = count % tabsPerRow
         guard itemsInLastRow != 0 else {
             return false
         }
-        
-        let rowAboveRect = rect(for: targetLocation(forItemAt: count - 1 - itemsInLastRow, itemCount: count, insertionStyle: .none))
+
+        let rowAboveRect = rect(
+            for: targetLocation(
+                forItemAt: count - 1 - itemsInLastRow, itemCount: count, insertionStyle: .none))
         return containerPoint.y > rowAboveRect.maxY && containerPoint.x > lastRect.maxX
     }
-    
+
     // MARK: - Closing
-    
+
     func canClose(_ item: TabOverviewItem) -> Bool {
-        return presentedTabLayout != .row && item !== interactivelyLiftingItem && !item.isPlaceholder
+        return presentedTabLayout != .row && item !== interactivelyLiftingItem
+            && !item.isPlaceholder
     }
-    
+
     private var closingLastItemOpensNewTab: Bool {
         return items.count == 1 && mode == .regularTabs
     }
-    
+
     func startClosing(_ item: TabOverviewItem) {
         guard !item.isClosing else {
             return
         }
-        
+
         item.isClosing = true
         if let location = item.interpolatedLocation {
             item.closeLastLayoutLocation = location.location
@@ -167,7 +184,7 @@ extension TabOverview {
             item.interpolatedLocation?.setDecelerationFactor(UX.closingDeceleration)
         }
     }
-    
+
     @objc func handleClosePan(_ recognizer: UIPanGestureRecognizer) {
         let isLeftToRight = effectiveUserInterfaceLayoutDirection == .leftToRight
         let now = CACurrentMediaTime()
@@ -177,7 +194,7 @@ extension TabOverview {
             guard let item = swipeClosingItem else {
                 return
             }
-            
+
             item.interpolatedLocation?.beginInteraction(at: now)
             startClosing(item)
             swipeCloseTranslation = 0
@@ -185,7 +202,7 @@ extension TabOverview {
             guard let item = swipeClosingItem, let location = item.interpolatedLocation else {
                 return
             }
-            
+
             let translation = recognizer.translation(in: self).x
             let range = bounds.width / (thumbnailScale(itemCount: items.count) * 2)
             var distance: CGFloat
@@ -203,7 +220,7 @@ extension TabOverview {
             guard let item = swipeClosingItem, let location = item.interpolatedLocation else {
                 return
             }
-            
+
             location.endInteraction()
             item.isClosing = false
             swipeClosingItem = nil
@@ -211,7 +228,9 @@ extension TabOverview {
             let projectedDistance = isLeftToRight ? -projection : projection
             let translation = recognizer.translation(in: self).x
             let distance = isLeftToRight ? -translation : translation
-            let passesThreshold = projectedDistance > UX.swipeCloseVelocityThreshold || distance > UX.swipeCloseDistanceThreshold
+            let passesThreshold =
+                projectedDistance > UX.swipeCloseVelocityThreshold
+                || distance > UX.swipeCloseDistanceThreshold
             let closesItem = canClose(item) && recognizer.state == .ended && passesThreshold
             if closesItem, closingLastItemOpensNewTab {
                 closeTab(for: item)
@@ -220,23 +239,24 @@ extension TabOverview {
                 deferredClosingItems.append(item)
                 hideInteractivelyClosedItem(item)
             }
-            
+
             if !item.isClosing {
                 location.setDecelerationFactor(UX.itemDeceleration)
             }
         default:
             break
         }
-        
+
         setNeedsLayout()
     }
-    
+
     func closeItem(withCloseButton closeButton: UIButton) {
         guard presentationState != .dismissing,
-              let item = items.first(where: { $0.itemView?.closeButton === closeButton }) else {
+            let item = items.first(where: { $0.itemView?.closeButton === closeButton })
+        else {
             return
         }
-        
+
         if items.count == 1, !closingLastItemOpensNewTab {
             startClosing(item)
             swipeCloseTranslation = 0
@@ -246,22 +266,22 @@ extension TabOverview {
         } else {
             closeTab(for: item)
         }
-        
+
         setNeedsLayout()
         updateDisplayedItems()
         crossDissolveToSteadyStateIfNeeded(completion: nil)
     }
-    
+
     private func hideInteractivelyClosedItem(_ item: TabOverviewItem) {
         hiddenTabIDs.insert(item.tabID)
         syncItems()
     }
-    
+
     func flushDeferredClosingItems() {
         guard !deferredClosingItems.isEmpty else {
             return
         }
-        
+
         let closingItems = deferredClosingItems
         deferredClosingItems.removeAll()
         for item in closingItems {
@@ -277,8 +297,9 @@ extension TabOverview: _UIScrollToTopView {
     func isScrollEnabled() -> Bool {
         return true
     }
-    
-    func _scrollToTopFromTouch(atScreenLocation location: CGPoint, resultHandler: ((Bool) -> Void)?) {
+
+    func _scrollToTopFromTouch(atScreenLocation location: CGPoint, resultHandler: ((Bool) -> Void)?)
+    {
         resultHandler?(scrollToTop())
     }
 }
