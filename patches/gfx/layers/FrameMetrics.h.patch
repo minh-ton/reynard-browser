@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/FrameMetrics.h b/gfx/layers/FrameMetrics.h
-index e141d9b9e7f8..39ff203bf298 100644
+index e141d9b9e7f8..b52866c2007f 100644
 --- a/gfx/layers/FrameMetrics.h
 +++ b/gfx/layers/FrameMetrics.h
 @@ -115,6 +115,9 @@ struct FrameMetrics {
@@ -43,7 +43,7 @@ index e141d9b9e7f8..39ff203bf298 100644
    }
  
    void ScrollBy(const CSSPoint& aPoint) {
-@@ -411,6 +416,70 @@ struct FrameMetrics {
+@@ -411,6 +416,76 @@ struct FrameMetrics {
      mScrollableRect = aScrollableRect;
    }
  
@@ -103,10 +103,16 @@ index e141d9b9e7f8..39ff203bf298 100644
 +    return rect;
 +  }
 +
++  // The scroll offset that puts the top of the page right below
++  // |mObscuredTopInset|.
++  CSSCoord GetTopEdgeScrollOffset() const {
++    return std::max(CalculateScrollRange().Y(),
++                    mScrollableRect.Y() - GetObscuredTopOffset().y);
++  }
++
 +  CSSPoint AdjustScrollDestinationForTopInset(CSSPoint aDestination) const {
-+    if (mContentTopInset > 0 &&
-+        aDestination.y + GetObscuredTopOffset().y <= mScrollableRect.Y()) {
-+      aDestination.y = CalculateScrollRange().Y();
++    if (mContentTopInset > 0 && aDestination.y <= GetTopEdgeScrollOffset()) {
++      aDestination.y = GetTopEdgeScrollOffset();
 +    }
 +    return aDestination;
 +  }
@@ -114,7 +120,7 @@ index e141d9b9e7f8..39ff203bf298 100644
    // If the frame is in vertical-RTL writing mode(E.g. "writing-mode:
    // vertical-rl" in CSS), or if it's in horizontal-RTL writing-mode(E.g.
    // "writing-mode: horizontal-tb; direction: rtl;" in CSS), then this function
-@@ -502,6 +571,13 @@ struct FrameMetrics {
+@@ -502,6 +577,13 @@ struct FrameMetrics {
        const CSSRect& aVisualViewport, const CSSRect& aScrollableRect,
        CSSRect& aLayoutViewport);
  
@@ -128,7 +134,7 @@ index e141d9b9e7f8..39ff203bf298 100644
    // Helper functions exposed so we can perform operations on copies outside of
    // frame metrics object.
    static CSSRect CalculateScrollRange(const CSSRect& aScrollableRect,
-@@ -577,6 +653,14 @@ struct FrameMetrics {
+@@ -577,6 +659,14 @@ struct FrameMetrics {
    // system is understood by window.scrollTo().
    CSSRect mScrollableRect;
  

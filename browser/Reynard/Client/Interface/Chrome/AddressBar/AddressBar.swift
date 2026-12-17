@@ -107,6 +107,9 @@ final class AddressBar: UIView {
     }
     
     static let placeholderText = NSLocalizedString("Search or enter address", comment: "")
+    private static let addressBarFillColor = UIColor { traitCollection in
+        traitCollection.userInterfaceStyle == .dark ? .tertiarySystemBackground : .systemBackground
+    }
     
     private weak var delegate: AddressBarDelegate?
     private weak var searchDelegate: AddressBarSearchDelegate?
@@ -136,6 +139,8 @@ final class AddressBar: UIView {
     
     private var lastEditingText = ""
     private var lastEditWasDelete = false
+    private var minimizationButtonAlpha: CGFloat = 1
+    private var minimizationBackgroundAlpha: CGFloat = 1
     
     private var textLeadingToButtonConstraint: NSLayoutConstraint!
     private var textLeadingToBackgroundConstraint: NSLayoutConstraint!
@@ -163,9 +168,7 @@ final class AddressBar: UIView {
     private let addressBarContent: UIView = {
         let view = UIView()
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.backgroundColor = UIColor { traitCollection in
-            traitCollection.userInterfaceStyle == .dark ? .tertiarySystemBackground : .systemBackground
-        }
+        view.backgroundColor = AddressBar.addressBarFillColor
         view.layer.cornerCurve = .continuous
         view.layer.cornerRadius = UX.addressBarBackgroundCornerRadius
         view.clipsToBounds = true
@@ -629,7 +632,7 @@ final class AddressBar: UIView {
         backgroundColor = .clear
         clipsToBounds = false
         addressBarBackground.layer.shadowColor = UIColor.black.cgColor
-        addressBarBackground.layer.shadowOpacity = UX.addressBarBackgroundShadowOpacity
+        addressBarBackground.layer.shadowOpacity = backgroundShadowOpacity
         addressBarBackground.layer.shadowRadius = UX.addressBarBackgroundShadowRadius
         addressBarBackground.layer.shadowOffset = UX.addressBarBackgroundShadowOffset
         addressBarBackground.layer.masksToBounds = false
@@ -762,7 +765,7 @@ final class AddressBar: UIView {
     private func applyState() {
         applyRenderModel(resolveRenderModel())
         applyLoadingState()
-        addressBarBackground.layer.shadowOpacity = UX.addressBarBackgroundShadowOpacity
+        addressBarBackground.layer.shadowOpacity = backgroundShadowOpacity
         setNeedsLayout()
     }
     
@@ -948,7 +951,7 @@ final class AddressBar: UIView {
         let visible = state != .hidden
         secondaryTrailingButton.isUserInteractionEnabled = visible
         
-        let alpha: CGFloat = visible ? 1 : 0
+        let alpha: CGFloat = visible ? minimizationButtonAlpha : 0
         if secondaryTrailingButton.alpha != alpha {
             UIView.animate(
                 withDuration: UX.addressBarAudioButtonAnimationDuration,
@@ -998,8 +1001,38 @@ final class AddressBar: UIView {
         return (displayText, font, addressLabel.convert(frame, to: view))
     }
     
-    func setDisplayTextHidden(_ hidden: Bool) {
-        addressLabel.alpha = hidden ? 0 : 1
+    func backgroundFrame(in view: UIView) -> CGRect {
+        let transform = addressBarBackground.transform
+        addressBarBackground.transform = .identity
+        defer { addressBarBackground.transform = transform }
+        return addressBarBackground.convert(addressBarBackground.bounds, to: view)
+    }
+    
+    func setSquish(scale: CGFloat, centerY: CGFloat, in view: UIView) {
+        let translationY = centerY - backgroundFrame(in: view).midY
+        addressBarBackground.transform = CGAffineTransform(translationX: 0, y: translationY).scaledBy(x: scale, y: scale)
+    }
+    
+    func setDisplayTextAlpha(_ alpha: CGFloat) {
+        addressLabel.alpha = alpha
+    }
+    
+    func setMinimizationAppearance(buttonAlpha: CGFloat, backgroundAlpha: CGFloat) {
+        minimizationButtonAlpha = buttonAlpha
+        minimizationBackgroundAlpha = backgroundAlpha
+        
+        leadingButton.alpha = buttonAlpha
+        trailingButton.alpha = buttonAlpha
+        secondaryTrailingButton.alpha = secondaryTrailingButton.isUserInteractionEnabled ? buttonAlpha : 0
+        progressView.alpha = buttonAlpha
+        
+        addressBarContent.backgroundColor = AddressBar.addressBarFillColor.withAlphaComponent(backgroundAlpha)
+        addressBarBorder.alpha = backgroundAlpha
+        addressBarBackground.layer.shadowOpacity = backgroundShadowOpacity
+    }
+    
+    private var backgroundShadowOpacity: Float {
+        return UX.addressBarBackgroundShadowOpacity * Float(minimizationBackgroundAlpha)
     }
     
     func showKeyCommandHint(_ command: UIKeyCommand) {

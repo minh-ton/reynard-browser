@@ -1,0 +1,13 @@
+diff --git a/gfx/layers/ipc/RemoteContentController.h b/gfx/layers/ipc/RemoteContentController.h
+index 58bc0d8902ce..1818a267fb28 100644
+--- a/gfx/layers/ipc/RemoteContentController.h
++++ b/gfx/layers/ipc/RemoteContentController.h
+@@ -68,6 +68,8 @@ class RemoteContentController final : public GeckoContentController,
+ 
+   void HideDynamicToolbar(const ScrollableLayerGuid& aGuid) override;
+ 
++  void NotifyRootContentTransformEnd(const ScrollableLayerGuid& aGuid) override;
++
+   void NotifyTouchSwipableDirections(uint64_t aInputBlockId,
+                                      SideBits aSwipableDirections) override;
+ 

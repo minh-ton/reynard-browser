@@ -19,8 +19,7 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         }
         static let minimizedToolbarContentHeight: CGFloat = 24
         static let minimizedTextFontSize: CGFloat = 13
-        static let textShrinkTravelFraction: CGFloat = 0.75
-        static let toolbarContentFadeDuration: TimeInterval = 0.12
+        static let minimizedToolbarTouchMargin: CGFloat = 5
     }
     
     enum PresentationState {
@@ -43,6 +42,12 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
                 return true
             }
         }
+    }
+    
+    struct MinimizationAppearance {
+        let buttonAlpha: CGFloat
+        let backgroundAlpha: CGFloat
+        let textMinimizationProgress: CGFloat
     }
     
     struct State {
@@ -137,9 +142,9 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     
     private var state: State?
     private var toolbarCollapseProgress: CGFloat = 0
-    private var toolbarTextCenterProgress: CGFloat = 0
-    private var isToolbarContentHidden = false
-    private var toolbarContentAlphas: (top: CGFloat, bottom: CGFloat) = (1, 1)
+    private var isToolbarMinimized = false
+    private var toolbarTextMinimizationProgress: CGFloat = 0
+    private var toolbarSquishFactor: CGFloat = 1
     
     // MARK: - Lifecycle
     
@@ -161,6 +166,9 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         if !pageZoomDismissView.isHidden {
             return super.hitTest(point, with: event)
+        }
+        if let minimizedToolbar = minimizedToolbar(near: point, with: event) {
+            return minimizedToolbar
         }
         if let hitView = bottomToolbar.hitTestAddressBar(
             at: bottomToolbar.convert(point, from: self),
@@ -199,6 +207,14 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     func minimizedToolbarHeight(for mode: BrowserChromeMode) -> CGFloat {
         let inset = mode == .phone ? safeAreaInsets.bottom : (state?.topInset ?? safeAreaInsets.top)
         return inset + UX.minimizedToolbarContentHeight
+    }
+    
+    var minimizedToolbarContentHeight: CGFloat {
+        return UX.minimizedToolbarContentHeight
+    }
+    
+    var squishesTopToolbar: Bool {
+        return state?.mode == .pad && traitCollection.verticalSizeClass != .compact
     }
     
     func addressBarFrame(in view: UIView) -> CGRect {
@@ -240,7 +256,8 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         let changesMode = self.state?.mode != state.mode
         if changesMode {
             toolbarCollapseProgress = 0
-            toolbarTextCenterProgress = 0
+            toolbarTextMinimizationProgress = 0
+            toolbarSquishFactor = 1
         }
         
         self.state = state
@@ -533,7 +550,7 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
             showsBarMenu: showsBarMenu,
             isErrorPage: isErrorPage
         )
-        _ = updateToolbarTextTransition(textCenterProgress: toolbarTextCenterProgress)
+        updateToolbarText()
     }
     
     func resetAddressBarEditing() {
@@ -633,7 +650,35 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     // MARK: - Action Wiring
     
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        return toolbarCollapseProgress == 1 && state?.presentation == .browsing && state?.search == .inactive
+        return acceptsMinimizedToolbarTap
+    }
+    
+    private var acceptsMinimizedToolbarTap: Bool {
+        return isToolbarMinimized && state?.presentation == .browsing && state?.search == .inactive
+    }
+    
+    private func minimizedToolbar(near point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard acceptsMinimizedToolbarTap, let mode = state?.mode else {
+            return nil
+        }
+        
+        let isOnActionBar = !actionBar.isHidden
+        && actionBar.point(inside: actionBar.convert(point, from: self), with: event)
+        guard !isOnActionBar else {
+            return nil
+        }
+        
+        let toolbar = mode == .phone ? bottomToolbar as UIView : topToolbar
+        let isNearToolbar: Bool
+        switch mode {
+        case .phone:
+            isNearToolbar = point.y >= toolbar.frame.minY - UX.minimizedToolbarTouchMargin
+        case .compact:
+            isNearToolbar = point.y <= toolbar.frame.maxY + UX.minimizedToolbarTouchMargin
+        case .pad:
+            isNearToolbar = toolbar.point(inside: toolbar.convert(point, from: self), with: event)
+        }
+        return isNearToolbar && !toolbar.isHidden ? toolbar : nil
     }
     
     private func configureToolbarActions() {
@@ -703,48 +748,62 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     func setToolbarTransition(
         topOffset: CGFloat,
         bottomOffset: CGFloat,
+        topBackdropOffset: CGFloat,
+        bottomBackdropOffset: CGFloat,
         tabBarCollapseOffset: CGFloat,
         collapseProgress: CGFloat,
-        textCenterProgress: CGFloat,
-        isBottomToolbarCollapsed: Bool,
-        animatesContent: Bool
+        appearance: MinimizationAppearance,
+        isMinimized: Bool,
+        isBottomToolbarCollapsed: Bool
     ) {
-        topToolbar.transform = CGAffineTransform(translationX: 0, y: topOffset)
-        topToolbar.setBackgroundCollapseOffset(tabBarCollapseOffset)
+        let topTranslation = squishesTopToolbar ? 0 : topOffset
+        let topBackgroundOffset = squishesTopToolbar ? -topOffset : topOffset - topBackdropOffset
+        topToolbar.transform = CGAffineTransform(translationX: 0, y: topTranslation)
+        topToolbar.setBackgroundCollapseOffset(tabBarCollapseOffset + topBackgroundOffset)
+        bottomToolbar.setBackgroundOffset(bottomBackdropOffset - bottomOffset)
+        tabBar.transform = CGAffineTransform(translationX: 0, y: state?.mode == .pad ? topTranslation : 0)
         bottomToolbar.transform = CGAffineTransform(translationX: 0, y: bottomOffset)
         actionBar.transform = actionBarKeyboardBottomConstraint == nil
         ? CGAffineTransform(translationX: 0, y: bottomOffset)
         : .identity
         let previousProgress = toolbarCollapseProgress
         toolbarCollapseProgress = collapseProgress
-        toolbarTextCenterProgress = textCenterProgress
+        isToolbarMinimized = isMinimized
+        toolbarTextMinimizationProgress = appearance.textMinimizationProgress
         let didChangeCollapsedState = (previousProgress == 1) != (collapseProgress == 1)
         if didChangeCollapsedState {
             onDragExclusionAreaChange?()
         }
         
-        let isTextFullSize = updateToolbarTextTransition(textCenterProgress: textCenterProgress)
-        if collapseProgress == 0 || (collapseProgress < previousProgress && isTextFullSize) {
-            isToolbarContentHidden = false
-        } else if collapseProgress > previousProgress {
-            isToolbarContentHidden = true
-        }
-        
-        let contentAlpha: CGFloat = isToolbarContentHidden ? 0 : 1
-        let topAlpha: CGFloat = state?.mode == .phone ? 1 : contentAlpha
-        let bottomAlpha: CGFloat = isBottomToolbarCollapsed ? 0 : (state?.mode == .pad ? 1 : contentAlpha)
-        guard !animatesContent || toolbarContentAlphas != (topAlpha, bottomAlpha) else {
+        bottomToolbar.setContentAlpha(isBottomToolbarCollapsed ? 0 : 1)
+        guard squishesTopToolbar else {
+            let tabBarAlpha = 1 - tabBarCollapseOffset / max(tabBar.bounds.height, 1)
+            let addressBarSquishProgress = state?.mode == .compact ? appearance.textMinimizationProgress : 0
+            tabBar.setCollapseOffset(tabBarCollapseOffset, alpha: tabBarAlpha)
+            topToolbar.setSquish(factor: 1, anchorY: 0, buttonsAlpha: appearance.buttonAlpha)
+            addressBar.setMinimizationAppearance(
+                buttonAlpha: appearance.buttonAlpha,
+                backgroundAlpha: appearance.backgroundAlpha
+            )
+            updateAddressBarSquish(progress: addressBarSquishProgress)
+            updateToolbarTextTransition(textMinimizationProgress: appearance.textMinimizationProgress)
             return
         }
-        toolbarContentAlphas = (topAlpha, bottomAlpha)
-        UIView.animate(
-            withDuration: animatesContent ? UX.toolbarContentFadeDuration : 0,
-            delay: 0,
-            options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseInOut]
-        ) {
-            self.topToolbar.setContentAlpha(topAlpha)
-            self.bottomToolbar.setContentAlpha(bottomAlpha)
-        }
+        
+        let squishFactor = 1 - collapseProgress
+        let contentAlpha = squishedContentAlpha(for: squishFactor)
+        toolbarSquishFactor = squishFactor
+        tabBar.setCollapseOffset(tabBarCollapseOffset, alpha: contentAlpha)
+        topToolbar.setSquish(
+            factor: squishFactor,
+            anchorY: UX.minimizedToolbarContentHeight / 2,
+            buttonsAlpha: contentAlpha
+        )
+        addressBar.setMinimizationAppearance(
+            buttonAlpha: contentAlpha,
+            backgroundAlpha: min(max(2 * (squishFactor - 0.5), 0), 1)
+        )
+        updateSquishedTitle(squishFactor: squishFactor)
     }
     
     func setChromeTransition(topAlpha: CGFloat, bottomAlpha: CGFloat, bottomTranslationY: CGFloat = 0) {
@@ -768,46 +827,101 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         topToolbar.setSidebarButtonTransition(alpha: alpha, hidden: hidden)
     }
     
-    private func updateToolbarTextTransition(textCenterProgress: CGFloat) -> Bool {
+    private func updateToolbarText() {
+        guard squishesTopToolbar else {
+            updateToolbarTextTransition(textMinimizationProgress: toolbarTextMinimizationProgress)
+            return
+        }
+        updateSquishedTitle(squishFactor: toolbarSquishFactor)
+    }
+    
+    private func updateAddressBarSquish(progress: CGFloat) {
+        let backgroundFrame = addressBar.backgroundFrame(in: self)
+        guard progress > 0, let font = addressBar.toolbarTextPresentation(in: self)?.font else {
+            addressBar.setSquish(scale: 1, centerY: backgroundFrame.midY, in: self)
+            return
+        }
+        let center = minimizedPosition(of: CGPoint(x: backgroundFrame.midX, y: backgroundFrame.midY), progress: progress)
+        let scale = 1 + (minimizedTextScale(for: font) - 1) * progress
+        addressBar.setSquish(scale: scale, centerY: center.y, in: self)
+    }
+    
+    private func updateToolbarTextTransition(textMinimizationProgress: CGFloat) {
         guard toolbarCollapseProgress > 0,
               let state,
               state.presentation == .browsing,
               state.search == .inactive,
               let presentation = addressBar.toolbarTextPresentation(in: self) else {
             toolbarTextLabel.isHidden = true
-            addressBar.setDisplayTextHidden(false)
-            return true
+            addressBar.setDisplayTextAlpha(1)
+            return
         }
-        addressBar.setDisplayTextHidden(true)
-        let isBottom = state.mode == .phone
-        let toolbar = isBottom ? bottomToolbar as UIView : topToolbar
-        let offset = toolbar.transform.ty
-        let totalTravel = abs(offset) / toolbarCollapseProgress
-        let expandedFrame = presentation.frame.offsetBy(dx: 0, dy: -offset)
-        let minimizedTextCenterY = isBottom
-        ? bounds.maxY - safeAreaInsets.bottom - UX.minimizedToolbarContentHeight / 2
-        : state.topInset + UX.minimizedToolbarContentHeight / 2
-        let minimizedScale = UX.minimizedTextFontSize / presentation.font.pointSize
-        let minimizedTextHeight = presentation.font.lineHeight * minimizedScale
-        let targetEdge = minimizedTextCenterY + (isBottom ? minimizedTextHeight : -minimizedTextHeight) / 2
-        let edgeTravel = max(0, isBottom ? targetEdge - expandedFrame.maxY : expandedFrame.minY - targetEdge)
-        // Pin the outer text edge before scaling, leaving the last part of the travel for the toolbar.
-        let shrinkTravel = max(1, (totalTravel - edgeTravel) * UX.textShrinkTravelFraction)
-        let shrinkProgress = min(max((abs(offset) - edgeTravel) / shrinkTravel, 0), 1)
-        let scale = 1 + (minimizedScale - 1) * shrinkProgress
-        let textHeight = presentation.font.lineHeight * scale
-        let textEdge = isBottom ? min(presentation.frame.maxY, targetEdge) : max(presentation.frame.minY, targetEdge)
+        addressBar.setDisplayTextAlpha(0)
+        let toolbar = state.mode == .phone ? bottomToolbar as UIView : topToolbar
+        let scale = 1 + (minimizedTextScale(for: presentation.font) - 1) * textMinimizationProgress
+        let center = CGPoint(x: presentation.frame.midX, y: presentation.frame.midY)
         toolbarTextLabel.font = presentation.font
         toolbarTextLabel.attributedText = presentation.text
-        toolbarTextLabel.bounds = CGRect(x: 0, y: 0, width: expandedFrame.width, height: presentation.font.lineHeight)
-        toolbarTextLabel.center = CGPoint(
-            x: expandedFrame.midX + (bounds.midX - expandedFrame.midX) * textCenterProgress,
-            y: textEdge + (isBottom ? -textHeight : textHeight) / 2
-        )
+        toolbarTextLabel.bounds = CGRect(x: 0, y: 0, width: presentation.frame.width, height: presentation.font.lineHeight)
+        toolbarTextLabel.center = minimizedPosition(of: center, progress: textMinimizationProgress)
         toolbarTextLabel.transform = CGAffineTransform(scaleX: scale, y: scale)
         toolbarTextLabel.alpha = toolbar.alpha
         toolbarTextLabel.isHidden = toolbar.isHidden
-        return shrinkProgress == 0
+    }
+    
+    private func minimizedTextScale(for font: UIFont) -> CGFloat {
+        return UIFont.preferredFont(forTextStyle: .caption1).pointSize / font.pointSize
+    }
+    
+    private func minimizedPosition(of center: CGPoint, progress: CGFloat) -> CGPoint {
+        guard let state, toolbarCollapseProgress > 0 else {
+            return center
+        }
+        let isBottom = state.mode == .phone
+        let toolbarOffset = (isBottom ? bottomToolbar : topToolbar as UIView).transform.ty
+        let minimizedOffset = toolbarOffset / toolbarCollapseProgress
+        let minimizedCenter = CGPoint(
+            x: bounds.midX,
+            y: isBottom
+            ? bounds.maxY - safeAreaInsets.bottom - UX.minimizedToolbarContentHeight / 2
+            : state.topInset + UX.minimizedToolbarContentHeight / 2
+        )
+        return CGPoint(
+            x: center.x + (minimizedCenter.x - center.x) * progress,
+            y: center.y + (minimizedCenter.y - minimizedOffset - center.y + toolbarOffset) * progress
+        )
+    }
+    
+    private func updateSquishedTitle(squishFactor: CGFloat) {
+        guard squishFactor < 1,
+              let state,
+              state.presentation == .browsing,
+              state.search == .inactive,
+              let presentation = addressBar.toolbarTextPresentation(in: self) else {
+            toolbarTextLabel.isHidden = true
+            addressBar.setDisplayTextAlpha(1)
+            return
+        }
+        addressBar.setDisplayTextAlpha(squishedContentAlpha(for: squishFactor))
+        let squishedScale = UX.minimizedTextFontSize / presentation.font.pointSize
+        let scale = squishedScale * topToolbar.squishScale(factor: squishFactor) / topToolbar.squishScale(factor: 0)
+        let anchorY = UX.minimizedToolbarContentHeight / 2
+        toolbarTextLabel.font = presentation.font
+        toolbarTextLabel.attributedText = presentation.text
+        toolbarTextLabel.bounds = CGRect(x: 0, y: 0, width: presentation.frame.width, height: presentation.font.lineHeight)
+        toolbarTextLabel.center = topToolbar.pointMovingWithSquish(
+            CGPoint(x: bounds.midX, y: state.topInset + anchorY),
+            factor: squishFactor,
+            anchorY: anchorY,
+            in: self
+        )
+        toolbarTextLabel.transform = CGAffineTransform(scaleX: scale, y: scale)
+        toolbarTextLabel.alpha = min(max(1.5 - 2 * squishFactor, 0), 1)
+        toolbarTextLabel.isHidden = topToolbar.isHidden
+    }
+    
+    private func squishedContentAlpha(for squishFactor: CGFloat) -> CGFloat {
+        return min(max(3 * squishFactor - 2, 0), 1)
     }
     
     // MARK: - View Setup

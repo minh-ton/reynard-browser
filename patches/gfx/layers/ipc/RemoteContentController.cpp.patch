@@ -1,0 +1,31 @@
+diff --git a/gfx/layers/ipc/RemoteContentController.cpp b/gfx/layers/ipc/RemoteContentController.cpp
+index b6eca283a01c..5b79f43c7170 100644
+--- a/gfx/layers/ipc/RemoteContentController.cpp
++++ b/gfx/layers/ipc/RemoteContentController.cpp
+@@ -364,6 +364,26 @@ void RemoteContentController::HideDynamicToolbar(
+   }
+ }
+ 
++void RemoteContentController::NotifyRootContentTransformEnd(
++    const ScrollableLayerGuid& aGuid) {
++  if (!XRE_IsParentProcess()) {
++    return;
++  }
++
++  if (!NS_IsMainThread()) {
++    NS_DispatchToMainThread(NewRunnableMethod<ScrollableLayerGuid>(
++        "layers::RemoteContentController::NotifyRootContentTransformEnd", this,
++        &RemoteContentController::NotifyRootContentTransformEnd, aGuid));
++    return;
++  }
++
++  RefPtr<GeckoContentController> rootController =
++      CompositorBridgeParent::GetGeckoContentControllerForRoot(aGuid.mLayersId);
++  if (rootController) {
++    rootController->NotifyRootContentTransformEnd(aGuid);
++  }
++}
++
+ void RemoteContentController::NotifyTouchSwipableDirections(
+     uint64_t aInputBlockId, SideBits aSwipableDirections) {
+   // This is only called on the controller for the root layers id, which is a

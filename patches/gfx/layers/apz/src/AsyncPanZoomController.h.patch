@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/apz/src/AsyncPanZoomController.h b/gfx/layers/apz/src/AsyncPanZoomController.h
-index 8eb9f84fd818..a739a7c4e1ee 100644
+index 8eb9f84fd818..2e223512af4f 100644
 --- a/gfx/layers/apz/src/AsyncPanZoomController.h
 +++ b/gfx/layers/apz/src/AsyncPanZoomController.h
 @@ -40,6 +40,8 @@
@@ -98,11 +98,11 @@ index 8eb9f84fd818..a739a7c4e1ee 100644
    }
  
 -  void SetFixedLayerMargins(const ScreenMargin& aMargins);
-+  void SetFixedLayerMargins(const ScreenMargin& aMargins,
-+                            ScreenCoord aTopInset = 0,
-+                            ScreenCoord aBottomInset = 0,
-+                            ScreenCoord aObscuredTopInset = 0,
-+                            ScreenCoord aObscuredBottomInset = 0);
++  void SetFixedLayerMargins(
++      const ScreenMargin& aMargins, ScreenCoord aTopInset = 0,
++      ScreenCoord aBottomInset = 0, ScreenCoord aObscuredTopInset = 0,
++      ScreenCoord aObscuredBottomInset = 0,
++      DynamicToolbarAnchor aAnchor = DynamicToolbarAnchor::eTopWhenAtTop);
  
   private:
    // The timestamp of the latest touch start event.

@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/UIKitContentController.h b/widget/uikit/UIKitContentController.h
 new file mode 100644
-index 000000000000..5df55f79beac
+index 000000000000..87b920ad8676
 --- /dev/null
 +++ b/widget/uikit/UIKitContentController.h
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,40 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -35,6 +35,7 @@ index 000000000000..5df55f79beac
 +  void UpdateOverscrollOffset(const ScrollableLayerGuid& aGuid, const float aX,
 +                              const float aY,
 +                              const bool aIsRootContent) override;
++  void NotifyRootContentTransformEnd(const ScrollableLayerGuid& aGuid) override;
 +
 + private:
 +  nsWindow* mUIKitWindow;

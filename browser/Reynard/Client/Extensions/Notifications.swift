@@ -19,6 +19,7 @@ extension Notification.Name {
     static let bookmarkStoreDidChange = Notification.Name("BookmarkStore.DidChange")
     static let downloadStoreDidChange = Notification.Name("DownloadStore.DidChange")
     static let downloadStoreDidStartDownload = Notification.Name("DownloadStore.DidStartDownload")
+    static let downloadStoreDidFinishLastDownload = Notification.Name("DownloadStore.DidFinishLastDownload")
     static let historyStoreDidChange = Notification.Name("HistoryStore.DidChange")
     static let recentlyClosedTabsDidChange = Notification.Name("TabManagementStore.RecentlyClosedTabsDidChange")
     static let sceneSessionsDidDiscard = Notification.Name("GeckoView.DidDiscardSceneSessions")

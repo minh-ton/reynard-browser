@@ -1,8 +1,8 @@
 diff --git a/gfx/layers/ipc/CompositorBridgeParent.cpp b/gfx/layers/ipc/CompositorBridgeParent.cpp
-index a403ee536af7..4fa0deacef7a 100644
+index a403ee536af7..e0834f6ba212 100644
 --- a/gfx/layers/ipc/CompositorBridgeParent.cpp
 +++ b/gfx/layers/ipc/CompositorBridgeParent.cpp
-@@ -844,10 +844,12 @@ void CompositorBridgeParent::SetConfirmedTargetAPZC(
+@@ -844,10 +844,13 @@ void CompositorBridgeParent::SetConfirmedTargetAPZC(
    mApzUpdater->RunOnUpdaterThread(aLayersId, task.forget());
  }
  
@@ -10,15 +10,16 @@ index a403ee536af7..4fa0deacef7a 100644
 -                                                  ScreenIntCoord aBottom) {
 +void CompositorBridgeParent::SetFixedLayerMargins(
 +    ScreenIntCoord aTop, ScreenIntCoord aBottom, ScreenIntCoord aTopInset,
-+    ScreenIntCoord aBottomInset, ScreenIntCoord aObscuredBottomInset) {
++    ScreenIntCoord aBottomInset, ScreenIntCoord aObscuredBottomInset,
++    DynamicToolbarAnchor aAnchor) {
    if (mApzcTreeManager) {
 -    mApzcTreeManager->SetFixedLayerMargins(aTop, aBottom);
-+    mApzcTreeManager->SetFixedLayerMargins(aTop, aBottom, aTopInset,
-+                                           aBottomInset, aObscuredBottomInset);
++    mApzcTreeManager->SetFixedLayerMargins(
++        aTop, aBottom, aTopInset, aBottomInset, aObscuredBottomInset, aAnchor);
    }
  
    ScheduleComposition(wr::RenderReasons::RESIZE);
-@@ -1643,7 +1645,7 @@ CompositorBridgeParent::AllocPCompositorWidgetParent(
+@@ -1643,7 +1646,7 @@ CompositorBridgeParent::AllocPCompositorWidgetParent(
  #endif
  }
  
@@ -27,7 +28,7 @@ index a403ee536af7..4fa0deacef7a 100644
  mozilla::ipc::IPCResult
  CompositorBridgeParent::RecvPCompositorWidgetConstructor(
      PCompositorWidgetParent* actor, CompositorWidgetInitData&& aInitData) {
-@@ -1651,7 +1653,7 @@ CompositorBridgeParent::RecvPCompositorWidgetConstructor(
+@@ -1651,7 +1654,7 @@ CompositorBridgeParent::RecvPCompositorWidgetConstructor(
        CompositorWidgetInitData::THeadlessCompositorWidgetInitData) {
      return IPC_OK();
    }

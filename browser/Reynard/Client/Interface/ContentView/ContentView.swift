@@ -57,17 +57,19 @@ final class ContentView: UIView {
     private var contentBottomOffset: CGFloat = 0
     private var toolbarTopOffset: CGFloat = 0
     private var contentTopInset: CGFloat = 0
+    private var scrollTopInset: CGFloat = 0
     private var contentBottomInset: CGFloat = 0
     private var webContentBottomOffset: CGFloat = 0
     private var focusedInputOffset: CGFloat = 0
     private var transitionTransform: CGAffineTransform = .identity
     private var keyboardLayoutTask: Task<Void, Never>?
-    private var resizesPageWithToolbar = false
     
     private var canGoBack = false
     private var canGoForward = false
     private var backPreviewImage: UIImage?
     private var forwardPreviewImage: UIImage?
+    private var backRequiresToolbar = false
+    private var forwardRequiresToolbar = false
     private var isNavigationGestureEnabled = false
     private var returnsToOpenerOnBack = false
     private var returnsToOpenerWhenSwipeEnds = false
@@ -85,8 +87,11 @@ final class ContentView: UIView {
     var onBack: (() -> Void)?
     var onForward: (() -> Void)?
     var onNavigationGestureBegan: (() -> Void)?
+    var onNavigationGestureWillEnd: ((_ cancelled: Bool, _ destinationRequiresToolbar: Bool) -> Void)?
     var onNavigationGestureEnded: (() -> Void)?
-    var onVerticalScroll: ((CGFloat, CGFloat) -> Void)?
+    var onScrollMetricsChange: ((WebContentView.ScrollMetrics) -> Void)?
+    var onScrollEnd: (() -> Void)?
+    var shouldScrollToTop: (() -> Bool)?
     var onAppearanceChanged: (() -> Void)?
     
     private var topConstraint: NSLayoutConstraint?
@@ -162,8 +167,14 @@ final class ContentView: UIView {
     private func configureNavigationGestures() {
         navigationGestureController.delegate = self
         
-        webContentView.onVerticalScroll = { [weak self] delta, position in
-            self?.onVerticalScroll?(delta, position)
+        webContentView.onScrollMetricsChange = { [weak self] metrics in
+            self?.onScrollMetricsChange?(metrics)
+        }
+        webContentView.onScrollEnd = { [weak self] in
+            self?.onScrollEnd?()
+        }
+        webContentView.shouldScrollToTop = { [weak self] in
+            return self?.shouldScrollToTop?() ?? true
         }
     }
     
@@ -206,13 +217,16 @@ final class ContentView: UIView {
         maxHeight: CGFloat,
         minHeight: CGFloat,
         contentTopInset: CGFloat,
+        scrollTopInset: CGFloat,
         contentBottomInset: CGFloat,
-        webContentBottomOffset: CGFloat
+        webContentBottomOffset: CGFloat,
+        anchor: GeckoDynamicToolbarAnchor
     ) {
-        defer { updateToolbarLayout() }
+        defer { updateToolbarLayout(anchor: anchor) }
         
         dynamicToolbarMaxHeight = maxHeight
         dynamicToolbarMinHeight = minHeight
+        self.scrollTopInset = scrollTopInset
         self.contentBottomInset = contentBottomInset
         guard abs(contentTopInset - self.contentTopInset) > 0.5
                 || abs(webContentBottomOffset - self.webContentBottomOffset) > 0.5 else {
@@ -225,16 +239,27 @@ final class ContentView: UIView {
         superview?.layoutIfNeeded()
     }
     
-    func applyToolbarOffsets(top: CGFloat, bottom: CGFloat, resizesPage: Bool, refresh: Bool = false) {
+    func applyToolbarOffsets(
+        top: CGFloat,
+        bottom: CGFloat,
+        scrollBottomInset: CGFloat,
+        anchor: GeckoDynamicToolbarAnchor,
+        refresh: Bool = false
+    ) {
         let contentBottomOffset = -bottom
-        guard refresh || top != toolbarTopOffset || contentBottomOffset != self.contentBottomOffset
-                || resizesPage != resizesPageWithToolbar else {
+        let offsetsChanged = top != toolbarTopOffset
+        || contentBottomOffset != self.contentBottomOffset
+        || scrollBottomInset != contentBottomInset
+        guard refresh || offsetsChanged else {
             return
         }
+        let bottomInsetGrowth = scrollBottomInset - contentBottomInset
+        let anchorsBottom = anchor == .bottom
+        || bottomInsetGrowth > 0 && webContentView.reduceBottomBounce(by: bottomInsetGrowth)
         toolbarTopOffset = top
-        resizesPageWithToolbar = resizesPage
         self.contentBottomOffset = contentBottomOffset
-        updateToolbarLayout()
+        contentBottomInset = scrollBottomInset
+        updateToolbarLayout(anchor: anchorsBottom ? .bottom : anchor)
     }
     
     func configureLayout(
@@ -255,22 +280,18 @@ final class ContentView: UIView {
         )
     }
     
-    private func updateToolbarLayout() {
-        let toolbarHeight = resizesPageWithToolbar
-        ? dynamicToolbarMaxHeight - toolbarTopOffset + contentBottomOffset
-        : dynamicToolbarMaxHeight
-        session?.setDynamicToolbarMaxHeight(toolbarHeight, minHeight: dynamicToolbarMinHeight)
+    private func updateToolbarLayout(anchor: GeckoDynamicToolbarAnchor = .topWhenAtTop) {
+        webContentView.setHiddenTopBarHeight(toolbarTopOffset)
+        session?.setDynamicToolbarMaxHeight(dynamicToolbarMaxHeight, minHeight: dynamicToolbarMinHeight)
         session?.setContentOffsets(
-            top: resizesPageWithToolbar ? 0 : -toolbarTopOffset,
-            bottom: resizesPageWithToolbar ? 0 : contentBottomOffset,
-            topInset: layoutTopInset,
+            top: -toolbarTopOffset,
+            bottom: contentBottomOffset,
+            topInset: contentTopInset,
+            scrollTopInset: scrollTopInset,
             bottomInset: contentBottomInset,
-            contentTranslationY: transform.ty
+            contentTranslationY: transform.ty,
+            anchor: anchor
         )
-    }
-    
-    private var layoutTopInset: CGFloat {
-        return contentTopInset - (resizesPageWithToolbar ? toolbarTopOffset : 0)
     }
     
     private func applyLayoutState(
@@ -508,10 +529,6 @@ final class ContentView: UIView {
         webContentView.updateRestorationThumbnail(for: tab, animated: true)
     }
     
-    func resetScrollTracking() {
-        webContentView.resetScrollTracking()
-    }
-    
     func isDisplaying(session: GeckoSession) -> Bool {
         webContentView.isDisplaying(session: session)
     }
@@ -543,6 +560,30 @@ final class ContentView: UIView {
         webContentView.addWebViewInteraction(interaction)
     }
     
+    func addWebViewGestureRecognizer(_ recognizer: UIGestureRecognizer) {
+        webContentView.addWebViewGestureRecognizer(recognizer)
+    }
+    
+    var isTouchingPage: Bool {
+        return webContentView.isTouchingPage
+    }
+    
+    var touchHandling: GeckoInputHandling? {
+        return webContentView.touchHandling
+    }
+    
+    var isTouchHeldByPage: Bool {
+        return webContentView.isTouchHeldByPage
+    }
+    
+    var isPageFirstResponder: Bool {
+        return session?.engineView?.isFirstResponder == true
+    }
+    
+    func resignPageFirstResponder() {
+        _ = session?.engineView?.resignFirstResponder()
+    }
+    
     // MARK: - History Navigation
     
     func setHistoryNavigation(
@@ -551,6 +592,8 @@ final class ContentView: UIView {
         returnsToOpenerOnBack: Bool,
         backPreviewImage: UIImage?,
         forwardPreviewImage: UIImage?,
+        backRequiresToolbar: Bool,
+        forwardRequiresToolbar: Bool,
         isNavigationGestureEnabled: Bool
     ) {
         self.canGoBack = canGoBack
@@ -558,6 +601,8 @@ final class ContentView: UIView {
         self.returnsToOpenerOnBack = returnsToOpenerOnBack
         self.backPreviewImage = backPreviewImage
         self.forwardPreviewImage = forwardPreviewImage
+        self.backRequiresToolbar = backRequiresToolbar
+        self.forwardRequiresToolbar = forwardRequiresToolbar
         self.isNavigationGestureEnabled = isNavigationGestureEnabled
     }
     
@@ -736,6 +781,15 @@ extension ContentView: NavigationGestureControllerDelegate {
     func navigationGestureControllerDidBeginNavigationGesture(_ controller: NavigationGestureController) {
         onNavigationGestureBegan?()
         updatePullToRefreshAvailability()
+    }
+    
+    func navigationGestureController(
+        _ controller: NavigationGestureController,
+        willEndNavigationGestureIn direction: NavigationGestureController.Direction,
+        cancelled: Bool
+    ) {
+        let destinationRequiresToolbar = direction == .back ? backRequiresToolbar : forwardRequiresToolbar
+        onNavigationGestureWillEnd?(cancelled, !cancelled && destinationRequiresToolbar)
     }
     
     func navigationGestureController(

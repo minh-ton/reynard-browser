@@ -21,6 +21,10 @@ final class TopToolbar: UIView {
         static let topToolbarAddressBarWidthLimit: CGFloat = 650
         static let backgroundViewHorizontalExtension: CGFloat = 16
         static let borderWidth: CGFloat = 0.5
+        static let minimumSquishScale: CGFloat = 0.7
+        static let standardStatusBarHeight: CGFloat = 20
+        static let squishVerticalOffsetBelowStatusBar: CGFloat = 5
+        static let squishVerticalOffsetBelowShortStatusBar: CGFloat = 2.5
     }
     
     enum LayoutState {
@@ -145,6 +149,10 @@ final class TopToolbar: UIView {
         updateStandardAddressBarLayout()
     }
     
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        return super.point(inside: point, with: event) && point.y < backgroundView.frame.maxY
+    }
+    
     // MARK: - Layout
     
     func attachAddressBar(_ addressBar: AddressBar) {
@@ -253,8 +261,50 @@ final class TopToolbar: UIView {
         }
     }
     
-    func setContentAlpha(_ alpha: CGFloat) {
-        contentView.alpha = alpha
+    func setSquish(factor: CGFloat, anchorY: CGFloat, buttonsAlpha: CGFloat) {
+        leadingButtons.alpha = buttonsAlpha
+        trailingButtons.alpha = buttonsAlpha
+        contentView.transform = squishTransform(factor: factor, anchorY: anchorY)
+    }
+    
+    func pointMovingWithSquish(_ point: CGPoint, factor: CGFloat, anchorY: CGFloat, in view: UIView) -> CGPoint {
+        let center = contentView.center
+        let squishedPoint = convert(point, from: view)
+        let squishedTransform = squishTransform(factor: 0, anchorY: anchorY)
+        let currentTransform = squishTransform(factor: factor, anchorY: anchorY)
+        let unsquishedOffset = CGPoint(
+            x: (squishedPoint.x - center.x - squishedTransform.tx) / squishedTransform.a,
+            y: (squishedPoint.y - center.y - squishedTransform.ty) / squishedTransform.d
+        )
+        let currentPoint = CGPoint(
+            x: center.x + unsquishedOffset.x * currentTransform.a + currentTransform.tx,
+            y: center.y + unsquishedOffset.y * currentTransform.d + currentTransform.ty
+        )
+        return convert(currentPoint, to: view)
+    }
+    
+    func squishScale(factor: CGFloat) -> CGFloat {
+        return UX.minimumSquishScale + (1 - UX.minimumSquishScale) * factor
+    }
+    
+    private func squishTransform(factor: CGFloat, anchorY: CGFloat) -> CGAffineTransform {
+        guard factor < 1 else {
+            return .identity
+        }
+        
+        let statusBarHeight = contentTopConstraint.constant
+        let verticalOffset: CGFloat
+        if statusBarHeight > UX.standardStatusBarHeight {
+            verticalOffset = UX.squishVerticalOffsetBelowStatusBar
+        } else if statusBarHeight > 0 {
+            verticalOffset = UX.squishVerticalOffsetBelowShortStatusBar
+        } else {
+            verticalOffset = 0
+        }
+        
+        let scale = squishScale(factor: factor)
+        let translationY = (anchorY - UX.topToolbarContentHeight / 2 - verticalOffset) * (1 - factor)
+        return CGAffineTransform(translationX: 0, y: translationY).scaledBy(x: scale, y: scale)
     }
     
     // MARK: - Updates

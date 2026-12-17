@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoPencilSupport.h b/widget/uikit/GeckoPencilSupport.h
 new file mode 100644
-index 000000000000..a81944e53a70
+index 000000000000..06327120ed0c
 --- /dev/null
 +++ b/widget/uikit/GeckoPencilSupport.h
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,39 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -33,9 +33,11 @@ index 000000000000..a81944e53a70
 +- (void)touchesEnded:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event;
 +- (void)touchesMoved:(NSSet<UITouch*>*)touches withEvent:(UIEvent*)event;
 +- (BOOL)resolveTouchSequence:(uint64_t)sequenceId
-+                    handling:(GeckoInputHandling)handling
-+             scrollableEdges:(GeckoScrollableEdges)scrollableEdges
-+              overscrollAxes:(GeckoOverscrollAxes)overscrollAxes;
++                            handling:(GeckoInputHandling)handling
++                     scrollableEdges:(GeckoScrollableEdges)scrollableEdges
++                      overscrollAxes:(GeckoOverscrollAxes)overscrollAxes
++                  isDefaultPrevented:(BOOL)isDefaultPrevented
++    hitsVerticallyScrollableSubframe:(BOOL)hitsVerticallyScrollableSubframe;
 +- (void)widgetDestroyed;
 +
 +@end

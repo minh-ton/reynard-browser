@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/ipc/CompositorBridgeParent.h b/gfx/layers/ipc/CompositorBridgeParent.h
-index 234e270d53f0..e0128776fa94 100644
+index 234e270d53f0..218439033774 100644
 --- a/gfx/layers/ipc/CompositorBridgeParent.h
 +++ b/gfx/layers/ipc/CompositorBridgeParent.h
 @@ -254,8 +254,8 @@ class CompositorBridgeParent final : public CompositorBridgeParentBase {
@@ -18,10 +18,10 @@ index 234e270d53f0..e0128776fa94 100644
        const LayersId& aLayersId, const uint64_t& aInputBlockId,
        nsTArray<ScrollableLayerGuid>&& aTargets) override;
 -  void SetFixedLayerMargins(ScreenIntCoord aTop, ScreenIntCoord aBottom);
-+  void SetFixedLayerMargins(ScreenIntCoord aTop, ScreenIntCoord aBottom,
-+                            ScreenIntCoord aTopInset = 0,
-+                            ScreenIntCoord aBottomInset = 0,
-+                            ScreenIntCoord aObscuredBottomInset = 0);
++  void SetFixedLayerMargins(
++      ScreenIntCoord aTop, ScreenIntCoord aBottom, ScreenIntCoord aTopInset = 0,
++      ScreenIntCoord aBottomInset = 0, ScreenIntCoord aObscuredBottomInset = 0,
++      DynamicToolbarAnchor aAnchor = DynamicToolbarAnchor::eTopWhenAtTop);
    void EndWheelTransaction(
        const LayersId& aLayersId,
        PWebRenderBridgeParent::EndWheelTransactionResolver&& aResolve) override;

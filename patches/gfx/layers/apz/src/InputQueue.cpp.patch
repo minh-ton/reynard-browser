@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/apz/src/InputQueue.cpp b/gfx/layers/apz/src/InputQueue.cpp
-index 1a561ad28344..a53f333c0556 100644
+index 1a561ad28344..0071dcd7082c 100644
 --- a/gfx/layers/apz/src/InputQueue.cpp
 +++ b/gfx/layers/apz/src/InputQueue.cpp
 @@ -597,6 +597,7 @@ APZEventResult InputQueue::ReceivePanGestureInput(
@@ -10,3 +10,15 @@ index 1a561ad28344..a53f333c0556 100644
  
      const bool waitingForContentResponse =
          MaybeRequestContentResponse(aTarget, block);
+@@ -1130,7 +1131,10 @@ static APZHandledResult GetHandledResultFor(
+     const AsyncPanZoomController* aApzc,
+     const InputBlockState* aCurrentInputBlock, const InputData& aEvent) {
+   if (aCurrentInputBlock->ShouldDropEvents()) {
+-    return APZHandledResult{APZHandledPlace::HandledByContent, aApzc};
++    APZHandledResult result{APZHandledPlace::HandledByContent, aApzc};
++    const TouchBlockState* touchBlock = aCurrentInputBlock->AsTouchBlock();
++    result.mIsDefaultPrevented = touchBlock && touchBlock->IsDefaultPrevented();
++    return result;
+   }
+ 
+   // For the remainder of the function, we know the event was *not*

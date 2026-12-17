@@ -161,6 +161,10 @@ extension BrowserViewController: TabBarDataSource, TabOverviewDataSource, TabOve
         _setNeedsUpdateOfMultitaskingDragExclusionRects()
     }
     
+    func tabOverviewDidFinishPresentation() {
+        toolbarController.tabOverviewDidFinishPresentation()
+    }
+    
     func tabOverviewDidFinishDismissal() {
         toolbarController.unlock(for: .tabOverview)
         _setNeedsUpdateOfMultitaskingDragExclusionRects()

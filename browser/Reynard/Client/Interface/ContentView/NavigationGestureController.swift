@@ -19,6 +19,11 @@ protocol NavigationGestureControllerDelegate: AnyObject {
     func navigationGestureControllerDidBeginNavigationGesture(_ controller: NavigationGestureController)
     func navigationGestureController(
         _ controller: NavigationGestureController,
+        willEndNavigationGestureIn direction: NavigationGestureController.Direction,
+        cancelled: Bool
+    )
+    func navigationGestureController(
+        _ controller: NavigationGestureController,
         willEndNavigationGestureNavigatingIn direction: NavigationGestureController.Direction
     )
     func navigationGestureController(
@@ -271,6 +276,7 @@ final class NavigationGestureController: NSObject, _UINavigationInteractiveTrans
     
     private func willEndSwipe(_ direction: Direction, cancelled: Bool) {
         didCallWillEndSwipeGesture = true
+        delegate?.navigationGestureController(self, willEndNavigationGestureIn: direction, cancelled: cancelled)
         guard !cancelled else {
             return
         }

@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/nsWindow.h b/widget/uikit/nsWindow.h
-index 027dbf683744..fc6cfe9e2399 100644
+index 027dbf683744..4c7bfd7923b0 100644
 --- a/widget/uikit/nsWindow.h
 +++ b/widget/uikit/nsWindow.h
 @@ -6,25 +6,46 @@
@@ -68,7 +68,7 @@ index 027dbf683744..fc6cfe9e2399 100644
    void Resize(const DesktopSize&, bool aRepaint) override;
    void Resize(const DesktopRect&, bool aRepaint) override;
    void DoResize(double aX, double aY, double aWidth, double aHeight,
-@@ -76,14 +101,39 @@ class nsWindow final : public nsIWidget {
+@@ -76,14 +101,44 @@ class nsWindow final : public nsIWidget {
      // XXX: terrible
      return 326.0f;
    }
@@ -79,11 +79,16 @@ index 027dbf683744..fc6cfe9e2399 100644
 +      const nsTArray<mozilla::layers::CompositorScrollUpdate>& aUpdates)
 +      override;
 +
-+  void UpdateDynamicToolbarOffset(mozilla::ScreenIntCoord aTopOffset,
-+                                  mozilla::ScreenIntCoord aBottomOffset,
-+                                  mozilla::ScreenIntCoord aTopInset,
-+                                  mozilla::ScreenIntCoord aBottomInset,
-+                                  mozilla::ScreenIntCoord aContentTranslationY);
++  void UpdateDynamicToolbarOffset(
++      mozilla::ScreenIntCoord aTopOffset, mozilla::ScreenIntCoord aBottomOffset,
++      mozilla::ScreenIntCoord aTopInset,
++      mozilla::ScreenIntCoord aScrollTopInset,
++      mozilla::ScreenIntCoord aBottomInset,
++      mozilla::ScreenIntCoord aContentTranslationY,
++      mozilla::layers::DynamicToolbarAnchor aAnchor);
++  void UpdateFixedLayerMargins(
++      mozilla::layers::DynamicToolbarAnchor aAnchor =
++          mozilla::layers::DynamicToolbarAnchor::eTopWhenAtTop);
 +  void UpdateDynamicToolbarHeights(mozilla::ScreenIntCoord aMaxHeight,
 +                                   mozilla::ScreenIntCoord aMinHeight);
 +  mozilla::ScreenIntCoord GetDynamicToolbarMaxHeight() const override {
@@ -108,7 +113,7 @@ index 027dbf683744..fc6cfe9e2399 100644
  
    bool HasModalDescendents() { return false; }
  
-@@ -92,23 +142,52 @@ class nsWindow final : public nsIWidget {
+@@ -92,23 +147,52 @@ class nsWindow final : public nsIWidget {
    void SetInputContext(const InputContext& aContext,
                         const InputContextAction& aAction) override;
    InputContext GetInputContext() override;
@@ -169,7 +174,7 @@ index 027dbf683744..fc6cfe9e2399 100644
    void HandleMainThreadCATransaction();
  
    // Called when the main thread enters a phase during which visual changes
-@@ -128,24 +207,50 @@ class nsWindow final : public nsIWidget {
+@@ -128,24 +212,51 @@ class nsWindow final : public nsIWidget {
    // and we can start modifying CALayers from the compositor thread again.
    void UnsuspendAsyncCATransactions();
  
@@ -205,6 +210,7 @@ index 027dbf683744..fc6cfe9e2399 100644
 +      const mozilla::layers::APZHandledResult& aHandledResult);
 +  void UpdateOverscrollOffset(float aX, float aY);
 +  void UpdateOverscrollVelocity(float aX, float aY);
++  void NotifyRootContentTransformEnd();
  
   protected:
    virtual ~nsWindow();
@@ -223,7 +229,7 @@ index 027dbf683744..fc6cfe9e2399 100644
    void TearDownView();
  
    ChildView* mNativeView;
-@@ -155,13 +260,35 @@ class nsWindow final : public nsIWidget {
+@@ -155,13 +266,43 @@ class nsWindow final : public nsIWidget {
    nsWindow* mParent;
  
    mozilla::widget::InputContext mInputContext;
@@ -255,7 +261,15 @@ index 027dbf683744..fc6cfe9e2399 100644
 +  mozilla::ScreenIntCoord mDynamicToolbarMaxHeight{0};
 +  mozilla::ScreenIntCoord mDynamicToolbarMinHeight{0};
 +  mozilla::ScreenIntCoord mContentTopInset{0};
++  // The part of the web view above the page's top while scrolled to the top.
++  mozilla::ScreenIntCoord mScrollTopInset{0};
++  mozilla::ScreenIntCoord mContentBottomInset{0};
++  mozilla::ScreenIntCoord mToolbarTopOffset{0};
++  mozilla::ScreenIntCoord mToolbarBottomOffset{0};
++  mozilla::ScreenIntCoord mContentTranslationY{0};
 +  mozilla::LayoutDeviceIntMargin mSafeAreaInsets;
++
++  mozilla::ScreenIntCoord DynamicToolbarOffset() const;
  
    void OnSizeChanged(const mozilla::gfx::IntSize& aSize);
  

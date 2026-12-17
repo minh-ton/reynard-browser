@@ -1,0 +1,18 @@
+diff --git a/gfx/layers/apz/public/GeckoContentController.h b/gfx/layers/apz/public/GeckoContentController.h
+index be41991aaeb7..113df3abd073 100644
+--- a/gfx/layers/apz/public/GeckoContentController.h
++++ b/gfx/layers/apz/public/GeckoContentController.h
+@@ -169,6 +169,13 @@ class GeckoContentController {
+   }
+   virtual void HideDynamicToolbar(const ScrollableLayerGuid& aGuid) {}
+ 
++  /**
++   * Notify the parent process that the root content stopped panning,
++   * zooming or flinging.
++   */
++  virtual void NotifyRootContentTransformEnd(const ScrollableLayerGuid& aGuid) {
++  }
++
+   /**
+    * Notify the widget of the directions in which a touch swipe-to-navigate
+    * gesture is allowed for the input block |aInputBlockId|, once the

@@ -21,15 +21,18 @@ protocol PermissionPromptPresenting {
 final class PermissionCoordinator: NSObject, PermissionEmbedderDelegate {
     private let permissionStore: SitePermissionStore
     private let promptPresenter: PermissionPromptPresenting
+    private let onPromptWillPresent: ((GeckoSession) -> Void)?
     private let onPromptFinished: ((GeckoSession) -> Void)?
     
     init(
         permissionStore: SitePermissionStore = .shared,
         promptPresenter: PermissionPromptPresenting,
+        onPromptWillPresent: ((GeckoSession) -> Void)? = nil,
         onPromptFinished: ((GeckoSession) -> Void)? = nil
     ) {
         self.permissionStore = permissionStore
         self.promptPresenter = promptPresenter
+        self.onPromptWillPresent = onPromptWillPresent
         self.onPromptFinished = onPromptFinished
     }
     
@@ -97,6 +100,7 @@ final class PermissionCoordinator: NSObject, PermissionEmbedderDelegate {
             applyPermission(action, to: sitePermission, permission: permission)
             return action.contentPermissionValue
         case .askToAllow:
+            onPromptWillPresent?(session)
             let allowed = await promptPresenter.request(
                 title: title,
                 message: permission.alertMessage,
@@ -126,6 +130,7 @@ final class PermissionCoordinator: NSObject, PermissionEmbedderDelegate {
             return true
         }
         
+        onPromptWillPresent?(session)
         let allowed = await promptPresenter.request(
             title: ContentPermission.mediaAlertTitle(
                 uri: request.uri,

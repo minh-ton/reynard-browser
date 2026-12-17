@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/ipc/UiCompositorControllerParent.cpp b/gfx/layers/ipc/UiCompositorControllerParent.cpp
-index 783f3957e4f2..65bac3c31652 100644
+index 783f3957e4f2..ead6d9ff2077 100644
 --- a/gfx/layers/ipc/UiCompositorControllerParent.cpp
 +++ b/gfx/layers/ipc/UiCompositorControllerParent.cpp
 @@ -14,6 +14,7 @@
@@ -10,7 +10,7 @@ index 783f3957e4f2..65bac3c31652 100644
  #include "mozilla/layers/Compositor.h"
  #include "mozilla/layers/CompositorBridgeParent.h"
  #include "mozilla/layers/CompositorThread.h"
-@@ -113,16 +114,18 @@ UiCompositorControllerParent::RecvInvalidateAndRender() {
+@@ -113,16 +114,19 @@ UiCompositorControllerParent::RecvInvalidateAndRender() {
    return IPC_OK();
  }
  
@@ -19,7 +19,8 @@ index 783f3957e4f2..65bac3c31652 100644
 -#if defined(MOZ_WIDGET_ANDROID)
 +mozilla::ipc::IPCResult UiCompositorControllerParent::RecvFixedLayerMargins(
 +    const int32_t& aTop, const int32_t& aBottom, const int32_t& aTopInset,
-+    const int32_t& aBottomInset, const int32_t& aObscuredBottomInset) {
++    const int32_t& aBottomInset, const int32_t& aObscuredBottomInset,
++    const DynamicToolbarAnchor& aAnchor) {
 +#if defined(MOZ_WIDGET_ANDROID) || defined(MOZ_WIDGET_UIKIT)
    CompositorBridgeParent* parent =
        CompositorBridgeParent::GetCompositorBridgeParentFromLayersId(
@@ -27,14 +28,14 @@ index 783f3957e4f2..65bac3c31652 100644
    if (parent) {
 -    parent->SetFixedLayerMargins(0, aOffset);
 +    parent->SetFixedLayerMargins(aTop, aBottom, aTopInset, aBottomInset,
-+                                 aObscuredBottomInset);
++                                 aObscuredBottomInset, aAnchor);
    }
 -#endif  // defined(MOZ_WIDGET_ANDROID)
 +#endif
  
    return IPC_OK();
  }
-@@ -190,6 +193,25 @@ UiCompositorControllerParent::RecvEnableLayerUpdateNotifications(
+@@ -190,6 +194,25 @@ UiCompositorControllerParent::RecvEnableLayerUpdateNotifications(
    return IPC_OK();
  }
  

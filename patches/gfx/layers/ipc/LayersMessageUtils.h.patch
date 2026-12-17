@@ -1,8 +1,22 @@
 diff --git a/gfx/layers/ipc/LayersMessageUtils.h b/gfx/layers/ipc/LayersMessageUtils.h
-index 3b16390698a8..decddfafa5ff 100644
+index 3b16390698a8..4f7a31d2d1ea 100644
 --- a/gfx/layers/ipc/LayersMessageUtils.h
 +++ b/gfx/layers/ipc/LayersMessageUtils.h
-@@ -292,6 +292,8 @@ struct ParamTraits<mozilla::layers::RepaintRequest>
+@@ -127,6 +127,13 @@ struct ParamTraits<mozilla::layers::ScrollDirection>
+           mozilla::layers::ScrollDirection::eVertical,
+           mozilla::layers::kHighestScrollDirection> {};
+ 
++template <>
++struct ParamTraits<mozilla::layers::DynamicToolbarAnchor>
++    : public ContiguousEnumSerializerInclusive<
++          mozilla::layers::DynamicToolbarAnchor,
++          mozilla::layers::DynamicToolbarAnchor::eNone,
++          mozilla::layers::kHighestDynamicToolbarAnchor> {};
++
+ template <>
+ struct ParamTraits<mozilla::layers::ScrollOffsetUpdateType>
+     : public ContiguousEnumSerializerInclusive<
+@@ -292,6 +299,8 @@ struct ParamTraits<mozilla::layers::RepaintRequest>
      WriteParam(aWriter, aParam.mCumulativeResolution);
      WriteParam(aWriter, aParam.mDevPixelsPerCSSPixel);
      WriteParam(aWriter, aParam.mScrollOffset);
@@ -11,7 +25,7 @@ index 3b16390698a8..decddfafa5ff 100644
      WriteParam(aWriter, aParam.mZoom);
      WriteParam(aWriter, aParam.mScrollGeneration);
      WriteParam(aWriter, aParam.mScrollGenerationOnApz);
-@@ -316,6 +318,8 @@ struct ParamTraits<mozilla::layers::RepaintRequest>
+@@ -316,6 +325,8 @@ struct ParamTraits<mozilla::layers::RepaintRequest>
          ReadParam(aReader, &aResult->mCumulativeResolution) &&
          ReadParam(aReader, &aResult->mDevPixelsPerCSSPixel) &&
          ReadParam(aReader, &aResult->mScrollOffset) &&
@@ -20,3 +34,24 @@ index 3b16390698a8..decddfafa5ff 100644
          ReadParam(aReader, &aResult->mZoom) &&
          ReadParam(aReader, &aResult->mScrollGeneration) &&
          ReadParam(aReader, &aResult->mScrollGenerationOnApz) &&
+@@ -561,7 +572,9 @@ struct ParamTraits<mozilla::layers::ScrollDirections> {
+ };
+ 
+ DEFINE_IPC_SERIALIZER_WITH_FIELDS(mozilla::layers::APZHandledResult, mPlace,
+-                                  mScrollableDirections, mOverscrollDirections);
++                                  mScrollableDirections, mOverscrollDirections,
++                                  mIsDefaultPrevented,
++                                  mHitsVerticallyScrollableSubframe);
+ 
+ template <>
+ struct ParamTraits<mozilla::layers::APZEventResult> {
+@@ -754,7 +767,8 @@ struct ParamTraits<mozilla::layers::CompositorScrollUpdate::Source>
+ 
+ DEFINE_IPC_SERIALIZER_WITH_FIELDS(
+     mozilla::layers::CompositorScrollUpdate::Metrics, mVisualScrollOffset,
+-    mZoom);
++    mZoom, mScrollableSize, mCompositionHeight, mVelocity, mHasSnapPositions,
++    mIsSmoothScrolling);
+ 
+ DEFINE_IPC_SERIALIZER_WITH_FIELDS(mozilla::layers::CompositorScrollUpdate,
+                                   mMetrics, mSource);

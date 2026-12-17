@@ -65,6 +65,8 @@ enum TabManagerUpdateReason {
     case favicon
     case navigationState
     case loading
+    case userGestureLoad
+    case navigationRequest
     case loadError
     case thumbnail
     case restorationThumbnail
@@ -1185,6 +1187,7 @@ final class TabManager: NSObject {
         tab.state.suppressInitialNavigation = false
         tab.state.displayState = .pending(navigationInput)
         notifyUpdate(for: tab, reason: .location)
+        notifyUpdate(for: tab, reason: .navigationRequest)
         
         let navigationInputRange = NSRange(location: 0, length: (navigationInput as NSString).length)
         let shouldNavigateDirectly = lenientURLExpression.firstMatch(in: navigationInput, range: navigationInputRange) != nil

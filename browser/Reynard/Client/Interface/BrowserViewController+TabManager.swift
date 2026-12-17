@@ -59,11 +59,9 @@ extension BrowserViewController: TabManagerDelegate {
     
     func tabManager(_ tabManager: TabManager, didSelect tab: Tab, previous previousTab: Tab?) {
         browserChrome.addressBar.clearKeyCommandHint()
-        toolbarController.unlock(for: .pageNavigation)
-        toolbarController.reset()
         
-        if tab.state.loadingState.isLoading {
-            toolbarController.lock(for: .pageNavigation)
+        if previousTab !== tab && tabOverview.presentationState == .hidden {
+            toolbarController.reset()
         }
         
         browserChrome.addressBar.setLoadingProgress(
@@ -153,8 +151,6 @@ extension BrowserViewController: TabManagerDelegate {
             if isSelectedTab {
                 contentView.keyCommandDelegate = self
                 browserChrome.addressBar.clearKeyCommandHint()
-                contentView.resetScrollTracking()
-                toolbarController.reset(preserveManualCollapse: true)
                 contentView.noteHistoryLocationChange(isLoading: tab.state.loadingState.isLoading)
                 refreshAddressBar()
                 browserChrome.updatePageZoomLevel(tab.session.settings.pageZoom.level)
@@ -193,13 +189,7 @@ extension BrowserViewController: TabManagerDelegate {
                 
                 if tab.state.loadingState.isLoading {
                     contentView.updateLoadError(for: tab)
-                    contentView.resetScrollTracking()
-                    toolbarController.lock(for: .pageNavigation)
                 } else {
-                    toolbarController.unlock(for: .pageNavigation)
-                }
-                
-                if !tab.state.loadingState.isLoading {
                     contentView.finishHistoryLoad()
                 }
             }
@@ -234,6 +224,14 @@ extension BrowserViewController: TabManagerDelegate {
             
         case .audio:
             refreshAddressBarAudioButton()
+            
+        case .userGestureLoad:
+            if isSelectedTab {
+                toolbarController.reset(preserveManualCollapse: true)
+            }
+            
+        case .navigationRequest:
+            toolbarController.expand()
         }
     }
     
@@ -332,6 +330,10 @@ extension BrowserViewController: TabThumbnailControllerDelegate {
             displayScale: view.traitCollection.displayScale,
             backgroundColor: isHomepage ? .systemBackground : sessionManager.pageBackgroundColor(for: tab.session)
         )
+    }
+    
+    func tabThumbnailControllerCanCollapseToolbar(_ controller: TabThumbnailController) -> Bool {
+        return toolbarController.canCollapse
     }
     
     func tabThumbnailController(

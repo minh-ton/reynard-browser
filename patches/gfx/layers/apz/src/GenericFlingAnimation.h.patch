@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/apz/src/GenericFlingAnimation.h b/gfx/layers/apz/src/GenericFlingAnimation.h
-index cbebb154e6f3..9297a8975a65 100644
+index cbebb154e6f3..90c9d43845ba 100644
 --- a/gfx/layers/apz/src/GenericFlingAnimation.h
 +++ b/gfx/layers/apz/src/GenericFlingAnimation.h
 @@ -9,6 +9,7 @@
@@ -10,7 +10,24 @@ index cbebb154e6f3..9297a8975a65 100644
  #include "OverscrollHandoffState.h"
  #include "Units.h"
  #include "mozilla/Assertions.h"
-@@ -132,6 +133,7 @@ class GenericFlingAnimation : public AsyncPanZoomAnimation,
+@@ -84,6 +85,16 @@ class GenericFlingAnimation : public AsyncPanZoomAnimation,
+         mApzc.mFlingAccelerator.GetFlingStartingVelocity(
+             aApzc.GetFrameTime(), mApzc.GetVelocityVector(), aHandoffState);
+ 
++#ifdef MOZ_WIDGET_UIKIT
++    const ParentLayerPoint unacceleratedVelocity = mApzc.GetVelocityVector();
++    auto unacceleratedShare = [](float aUnaccelerated, float aAccelerated) {
++      return aAccelerated != 0 ? aUnaccelerated / aAccelerated : 1.0f;
++    };
++    mUnacceleratedShare =
++        gfx::Point(unacceleratedShare(unacceleratedVelocity.x, velocity.x),
++                   unacceleratedShare(unacceleratedVelocity.y, velocity.y));
++#endif
++
+     mApzc.SetVelocityVector(velocity);
+ 
+     FlingPhysics::Init(mApzc.GetVelocityVector(), aPLPPI);
+@@ -132,6 +143,7 @@ class GenericFlingAnimation : public AsyncPanZoomAnimation,
      // per frame of animation anyway.
      ParentLayerPoint overscroll;
      ParentLayerPoint adjustedOffset;
@@ -18,3 +35,24 @@ index cbebb154e6f3..9297a8975a65 100644
      mApzc.mX.AdjustDisplacement(offset.x, adjustedOffset.x, overscroll.x);
      mApzc.mY.AdjustDisplacement(offset.y, adjustedOffset.y, overscroll.y);
      if (aFrameMetrics.GetZoom() != CSSToParentLayerScale(0)) {
+@@ -150,6 +162,10 @@ class GenericFlingAnimation : public AsyncPanZoomAnimation,
+       } else if (mApzc.IsZero(overscroll.y)) {
+         velocity.y = 0;
+       }
++#ifdef MOZ_WIDGET_UIKIT
++      velocity.x *= mUnacceleratedShare.x;
++      velocity.y *= mUnacceleratedShare.y;
++#endif
+ 
+       // To hand off the fling, we attempt to find a target APZC and start a new
+       // fling with the same velocity on that APZC. For simplicity, the actual
+@@ -197,6 +213,9 @@ class GenericFlingAnimation : public AsyncPanZoomAnimation,
+   AsyncPanZoomController& mApzc;
+   RefPtr<const OverscrollHandoffChain> mOverscrollHandoffChain;
+   RefPtr<const AsyncPanZoomController> mScrolledApzc;
++#ifdef MOZ_WIDGET_UIKIT
++  gfx::Point mUnacceleratedShare{1.0f, 1.0f};
++#endif
+ };
+ 
+ }  // namespace layers

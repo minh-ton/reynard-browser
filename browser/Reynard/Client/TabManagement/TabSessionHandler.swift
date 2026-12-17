@@ -382,7 +382,21 @@ extension TabSessionHandler: NavigationDelegate {
     }
     
     func onLoadRequest(session: GeckoSession, request: LoadRequest) async -> AllowOrDeny {
-        return await sessionManager.universalLinkManager.decideHandoff(for: request, in: session)
+        let decision = await sessionManager.universalLinkManager.decideHandoff(for: request, in: session)
+        let isUserGestureLoad = decision == .allow
+        && request.target == .current
+        && request.hasUserGesture
+        && !request.isRedirect
+        if isUserGestureLoad {
+            await MainActor.run {
+                guard let tab = self.currentTab(for: session) else {
+                    return
+                }
+                self.tabManager.notifyUpdate(for: tab, reason: .userGestureLoad)
+            }
+        }
+        
+        return decision
     }
     
     func onPreNavigation(session: GeckoSession, request: LoadRequest) async -> AllowOrDeny {

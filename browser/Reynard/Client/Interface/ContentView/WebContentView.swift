@@ -20,9 +20,17 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         case hidden
     }
     
+    struct ScrollMetrics {
+        let position: CGFloat
+        let contentHeight: CGFloat
+        let viewportHeight: CGFloat
+        let velocity: CGFloat // Points per millisecond.
+        let hasSnapPositions: Bool
+        let isSmoothScrolling: Bool
+    }
+    
     private(set) var visibility: VisibilityState = .visible
-    private var lastScrollState: (position: CGFloat, zoomScale: CGFloat)?
-    private var awaitsScrollInteraction = true
+    private var lastZoomScale: CGFloat?
     private var pageBackgroundTopConstraint: NSLayoutConstraint?
     private var pageBackgroundBottomConstraint: NSLayoutConstraint?
     
@@ -37,7 +45,12 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     private let refreshControl = UIRefreshControl()
     
     weak var navigationGestureController: NavigationGestureController?
-    var onVerticalScroll: ((CGFloat, CGFloat) -> Void)?
+    var onScrollMetricsChange: ((ScrollMetrics) -> Void)?
+    var onScrollEnd: (() -> Void)?
+    var shouldScrollToTop: (() -> Bool)?
+    private(set) var isTouchingPage = false
+    private(set) var touchHandling: GeckoInputHandling?
+    private(set) var isTouchHeldByPage = false
     
     var keyCommandDelegate: GeckoViewKeyCommandDelegate? {
         get { return webView.keyCommandDelegate }
@@ -149,6 +162,15 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         refreshScrollView.topAnchor.constraint(equalTo: topAnchor).isActive = true
     }
     
+    func setHiddenTopBarHeight(_ height: CGFloat) {
+        refreshScrollView.transform = CGAffineTransform(translationX: 0, y: -height)
+        updateContentTranslation()
+    }
+    
+    func reduceBottomBounce(by distance: CGFloat) -> Bool {
+        return refreshScrollView.reduceBottomBounce(by: distance)
+    }
+    
     func extendPageBackground(
         from topAnchor: NSLayoutYAxisAnchor,
         to bottomAnchor: NSLayoutYAxisAnchor
@@ -182,7 +204,9 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     }
     
     func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
-        webView.session?.scrollTo(.zero)
+        if shouldScrollToTop?() != false {
+            webView.session?.scrollTo(.zero)
+        }
         return false
     }
     
@@ -210,7 +234,7 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         guard webView.session !== tab?.session else {
             return
         }
-        resetScrollTracking()
+        lastZoomScale = nil
         refreshScrollView.reset()
         webView.session = tab?.session
     }
@@ -255,11 +279,6 @@ final class WebContentView: UIView, UIScrollViewDelegate {
         restorationThumbnailHeightConstraint?.isActive = true
     }
     
-    func resetScrollTracking() {
-        lastScrollState = nil
-        awaitsScrollInteraction = true
-    }
-    
     func setPullToRefreshEnabled(_ enabled: Bool) {
         let enabled = enabled && errorView.isHidden
         guard enabled != (refreshScrollView.refreshControl != nil) else {
@@ -281,6 +300,10 @@ final class WebContentView: UIView, UIScrollViewDelegate {
     
     func addWebViewInteraction(_ interaction: UIInteraction) {
         webView.addInteraction(interaction)
+    }
+    
+    func addWebViewGestureRecognizer(_ recognizer: UIGestureRecognizer) {
+        webView.addGestureRecognizer(recognizer)
     }
     
     func thumbnailFrame(in view: UIView) -> CGRect {
@@ -385,6 +408,9 @@ final class WebContentView: UIView, UIScrollViewDelegate {
 
 extension WebContentView: GeckoViewInteractionDelegate {
     func touchSequenceDidBegin(_ sequenceID: UInt64) {
+        isTouchingPage = true
+        touchHandling = nil
+        isTouchHeldByPage = false
         refreshScrollView.beginPan(deviceCategory: 0)
     }
     
@@ -392,17 +418,20 @@ extension WebContentView: GeckoViewInteractionDelegate {
         _ sequenceID: UInt64,
         didResolve inputHandling: GeckoInputHandling,
         scrollableEdges: GeckoScrollableEdges,
-        overscrollAxes: GeckoOverscrollAxes
+        overscrollAxes: GeckoOverscrollAxes,
+        isDefaultPrevented: Bool,
+        hitsVerticallyScrollableSubframe: Bool
     ) {
-        awaitsScrollInteraction = false
+        touchHandling = inputHandling
+        isTouchHeldByPage = isDefaultPrevented || hitsVerticallyScrollableSubframe
     }
     
     func touchSequenceDidEnd(_ sequenceID: UInt64) {
+        isTouchingPage = false
         refreshScrollView.endPan()
     }
     
     func trackpadScrollDidBegin(_ delta: CGPoint, deviceCategory: UInt) {
-        awaitsScrollInteraction = false
         refreshScrollView.beginPan(deviceCategory: deviceCategory)
     }
     
@@ -424,20 +453,34 @@ extension WebContentView: GeckoViewInteractionDelegate {
         refreshScrollView.endOverscroll(velocity: velocity)
     }
     
-    func compositorScrollPositionDidChange(_ scrollY: Double, zoom: Double) {
-        let currentState = (position: CGFloat(scrollY), zoomScale: CGFloat(zoom))
+    func compositorScrollPositionDidChange(
+        _ scrollY: Double,
+        zoom: Double,
+        contentHeight: Double,
+        viewportHeight: Double,
+        velocity: Double,
+        hasSnapPositions: Bool,
+        isSmoothScrolling: Bool
+    ) {
+        let zoomScale = CGFloat(zoom)
         defer {
-            lastScrollState = currentState
+            lastZoomScale = zoomScale
         }
-        guard !awaitsScrollInteraction,
-              let previousState = lastScrollState,
-              currentState.zoomScale == previousState.zoomScale || currentState.zoomScale == 1 else {
+        guard zoomScale == lastZoomScale || zoomScale == 1 else {
             return
         }
-        let scrollDelta = currentState.position - previousState.position
-        if scrollDelta != 0 {
-            onVerticalScroll?(scrollDelta, currentState.position)
-        }
+        onScrollMetricsChange?(ScrollMetrics(
+            position: CGFloat(scrollY),
+            contentHeight: CGFloat(contentHeight),
+            viewportHeight: CGFloat(viewportHeight),
+            velocity: CGFloat(velocity),
+            hasSnapPositions: hasSnapPositions,
+            isSmoothScrolling: isSmoothScrolling
+        ))
+    }
+    
+    func compositorScrollDidEnd() {
+        onScrollEnd?()
     }
     
     func allowedEdgeSwipeDirections() -> GeckoEdgeSwipeDirections {
@@ -470,7 +513,9 @@ private final class RefreshScrollView: UIScrollView {
     private var isPanning = false
     private var rubberBandCoefficient: CGFloat = 0
     private var overscrollOrigin: CGPoint?
+    private var overscroll = CGPoint.zero
     private var velocity = CGPoint.zero
+    private var bounceOffset = CGPoint.zero
     private var bounceDisplayLink: CADisplayLink?
     private var lastBounceTimestamp: CFTimeInterval = 0
     private var restingOffset: CGPoint {
@@ -516,9 +561,11 @@ private final class RefreshScrollView: UIScrollView {
             y: unbandedOffsetY(for: contentOffset.y)
         )
         overscrollOrigin = origin
+        self.overscroll = overscroll
+        let offsetY = rubberBandedOffsetY(for: origin.y + overscroll.y)
         contentOffset = CGPoint(
             x: rubberBandedOffset(for: origin.x + overscroll.x, bound: restingOffset.x, range: bounds.width),
-            y: rubberBandedOffsetY(for: origin.y + overscroll.y)
+            y: overscroll.y > 0 ? max(offsetY, restingOffset.y) : offsetY
         )
         
         if overscroll == .zero {
@@ -530,6 +577,24 @@ private final class RefreshScrollView: UIScrollView {
         overscrollOrigin = nil
         self.velocity = velocity
         startBounce()
+    }
+    
+    // Moves up to `distance` of the bounce past the bottom edge into the page as its scroll range grows,
+    // and returns whether there was any bounce to move.
+    func reduceBottomBounce(by distance: CGFloat) -> Bool {
+        let bounce = contentOffset.y - restingOffset.y
+        guard bounce > 0 else {
+            return false
+        }
+        
+        let offset = CGPoint(x: contentOffset.x, y: contentOffset.y - min(distance, bounce))
+        if let origin = overscrollOrigin {
+            overscrollOrigin = CGPoint(x: origin.x, y: unbandedOffsetY(for: offset.y) - overscroll.y)
+        } else {
+            bounceOffset = offset
+        }
+        contentOffset = offset
+        return true
     }
     
     func reset() {
@@ -623,6 +688,7 @@ private final class RefreshScrollView: UIScrollView {
         }
         displayLink.add(to: .main, forMode: .common)
         bounceDisplayLink = displayLink
+        bounceOffset = contentOffset
         lastBounceTimestamp = CACurrentMediaTime()
     }
     
@@ -640,12 +706,13 @@ private final class RefreshScrollView: UIScrollView {
         
         let restingOffset = self.restingOffset
         let offset = CGPoint(
-            x: bounceStep(from: contentOffset.x, to: restingOffset.x, velocity: &velocity.x, interval: interval),
-            y: bounceStep(from: contentOffset.y, to: restingOffset.y, velocity: &velocity.y, interval: interval)
+            x: bounceStep(from: bounceOffset.x, to: restingOffset.x, velocity: &velocity.x, interval: interval),
+            y: bounceStep(from: bounceOffset.y, to: restingOffset.y, velocity: &velocity.y, interval: interval)
         )
         if offset == restingOffset {
             stopBounce()
         }
+        bounceOffset = offset
         contentOffset = offset
     }
     

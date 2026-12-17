@@ -56,7 +56,9 @@ extension TabOverview {
                 }
             }
         case .presented:
-            break
+            if previousState != .presented {
+                presentationContext?.tabOverviewDidFinishPresentation()
+            }
         case .dismissing:
             if previousState != .hidden {
                 willDismiss()

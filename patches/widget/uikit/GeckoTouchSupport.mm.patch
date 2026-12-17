@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoTouchSupport.mm b/widget/uikit/GeckoTouchSupport.mm
 new file mode 100644
-index 000000000000..80e002c72fd7
+index 000000000000..502288cbc04b
 --- /dev/null
 +++ b/widget/uikit/GeckoTouchSupport.mm
-@@ -0,0 +1,490 @@
+@@ -0,0 +1,512 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -377,13 +377,17 @@ index 000000000000..80e002c72fd7
 +}
 +
 +- (void)resolveTouchSequence:(uint64_t)sequenceId
-+                    handling:(GeckoInputHandling)handling
-+             scrollableEdges:(GeckoScrollableEdges)scrollableEdges
-+              overscrollAxes:(GeckoOverscrollAxes)overscrollAxes {
++                            handling:(GeckoInputHandling)handling
++                     scrollableEdges:(GeckoScrollableEdges)scrollableEdges
++                      overscrollAxes:(GeckoOverscrollAxes)overscrollAxes
++                  isDefaultPrevented:(BOOL)isDefaultPrevented
++    hitsVerticallyScrollableSubframe:(BOOL)hitsVerticallyScrollableSubframe {
 +  if ([mPencilSupport resolveTouchSequence:sequenceId
 +                                  handling:handling
 +                           scrollableEdges:scrollableEdges
-+                            overscrollAxes:overscrollAxes]) {
++                            overscrollAxes:overscrollAxes
++                        isDefaultPrevented:isDefaultPrevented
++          hitsVerticallyScrollableSubframe:hitsVerticallyScrollableSubframe]) {
 +    return;
 +  }
 +  if (sequenceId != mTouchSequenceID || mTouches.count == 0) {
@@ -391,13 +395,31 @@ index 000000000000..80e002c72fd7
 +  }
 +
 +  [mInteractionDelegate touchSequence:sequenceId
-+                   didResolveHandling:handling
-+                      scrollableEdges:scrollableEdges
-+                       overscrollAxes:overscrollAxes];
++                    didResolveHandling:handling
++                       scrollableEdges:scrollableEdges
++                        overscrollAxes:overscrollAxes
++                    isDefaultPrevented:isDefaultPrevented
++      hitsVerticallyScrollableSubframe:hitsVerticallyScrollableSubframe];
 +}
 +
-+- (void)compositorScrollPositionDidChange:(double)scrollY zoom:(double)zoom {
-+  [mInteractionDelegate compositorScrollPositionDidChange:scrollY zoom:zoom];
++- (void)compositorScrollPositionDidChange:(double)scrollY
++                                     zoom:(double)zoom
++                            contentHeight:(double)contentHeight
++                           viewportHeight:(double)viewportHeight
++                                 velocity:(double)velocity
++                         hasSnapPositions:(BOOL)hasSnapPositions
++                        isSmoothScrolling:(BOOL)isSmoothScrolling {
++  [mInteractionDelegate compositorScrollPositionDidChange:scrollY
++                                                     zoom:zoom
++                                            contentHeight:contentHeight
++                                           viewportHeight:viewportHeight
++                                                 velocity:velocity
++                                         hasSnapPositions:hasSnapPositions
++                                        isSmoothScrolling:isSmoothScrolling];
++}
++
++- (void)compositorScrollDidEnd {
++  [mInteractionDelegate compositorScrollDidEnd];
 +}
 +
 +- (void)rootOverscrollDidChange:(CGPoint)overscroll {

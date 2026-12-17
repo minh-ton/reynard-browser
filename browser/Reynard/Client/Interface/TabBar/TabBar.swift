@@ -143,8 +143,8 @@ final class TabBar: UIView {
         contentView.alpha = isHidden ? 0 : 1
     }
     
-    func setCollapseOffset(_ offset: CGFloat) {
-        collapseAlpha = 1 - offset / max(bounds.height, 1)
+    func setCollapseOffset(_ offset: CGFloat, alpha collapseAlpha: CGFloat) {
+        self.collapseAlpha = collapseAlpha
         alpha = collapseAlpha * presentationAlpha
         contentView.transform = CGAffineTransform(translationX: 0, y: -offset)
     }

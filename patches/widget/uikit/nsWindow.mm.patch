@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/nsWindow.mm b/widget/uikit/nsWindow.mm
-index c1c4c3deb341..5845a8b84a9f 100644
+index c1c4c3deb341..ebe412f244e8 100644
 --- a/widget/uikit/nsWindow.mm
 +++ b/widget/uikit/nsWindow.mm
 @@ -11,12 +11,16 @@
@@ -303,7 +303,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
      return;
    }
  
-@@ -223,142 +293,185 @@ - (void)activateWindow:(NSNotification*)notification {
+@@ -223,142 +293,188 @@ - (void)activateWindow:(NSNotification*)notification {
  }
  
  - (void)deactivateWindow:(NSNotification*)notification {
@@ -537,6 +537,9 @@ index c1c4c3deb341..5845a8b84a9f 100644
 +- (void)safeAreaInsetsDidChange {
 +  [super safeAreaInsetsDidChange];
 +  [self updateSafeAreaInsets];
++  if (mGeckoChild) {
++    mGeckoChild->UpdateFixedLayerMargins();
++  }
  }
  
 +// MARK: - First responder
@@ -585,7 +588,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
  - (void)setNeedsDisplayInRect:(CGRect)aRect {
    if ([self isUsingMainThreadOpenGL]) {
      // Draw without calling drawRect. This prevent us from
-@@ -399,6 +512,36 @@ - (CALayer*)rootCALayer {
+@@ -399,6 +515,36 @@ - (CALayer*)rootCALayer {
    return mRootCALayer;
  }
  
@@ -622,7 +625,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
  - (BOOL)isUsingMainThreadOpenGL {
    if (!mGeckoChild || ![self window]) return NO;
  
-@@ -406,7 +549,6 @@ - (BOOL)isUsingMainThreadOpenGL {
+@@ -406,7 +552,6 @@ - (BOOL)isUsingMainThreadOpenGL {
  }
  
  - (void)drawUsingOpenGL {
@@ -630,7 +633,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
    AUTO_PROFILER_LABEL("ChildView::drawUsingOpenGL", OTHER);
  
    if (!mGeckoChild->IsVisible()) return;
-@@ -550,85 +692,7 @@ - (void)updateLayer {
+@@ -550,85 +695,7 @@ - (void)updateLayer {
    [(ChildView*)[self superview] updateRootCALayer];
  }
  
@@ -717,7 +720,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
  
  #ifdef ACCESSIBILITY
  // MUIRootAccessible
-@@ -739,47 +803,58 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -739,47 +806,58 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  
  NS_IMPL_ISUPPORTS_INHERITED(nsWindow, nsIWidget, nsWindow);
  
@@ -795,7 +798,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
    // Set defaults which can be overriden from aInitData in BaseCreate
    mWindowType = WindowType::TopLevel;
    mBorderStyle = BorderStyle::Default;
-@@ -803,11 +878,13 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -803,11 +881,13 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
      [parent->mNativeView addSubview:mNativeView];
    }
  
@@ -812,7 +815,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
  
    mTextInputHandler = new widget::TextInputHandler(this);
  
-@@ -827,6 +904,12 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -827,6 +907,12 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    }
    mTextInputHandler = nullptr;
  
@@ -825,7 +828,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
    [mNativeView widgetDestroyed];
  
    nsCOMPtr<nsIWidget> kungFuDeathGrip(this);
-@@ -835,24 +918,119 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -835,24 +921,119 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  
    // ReportDestroyEvent();
  
@@ -945,7 +948,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
  void nsWindow::Move(const DesktopPoint& aPoint) {
    if (!mNativeView || (mBounds.x == aPoint.x && mBounds.y == aPoint.y)) {
      return;
-@@ -941,22 +1119,38 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -941,22 +1122,38 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    ReportSizeModeEvent(aMode);
  }
  
@@ -996,7 +999,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
    }
  }
  
-@@ -983,6 +1177,10 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -983,6 +1180,10 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  void nsWindow::ReportSizeEvent() {
    LayoutDeviceIntRect innerBounds = GetClientBounds();
  
@@ -1007,7 +1010,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
    if (mWidgetListener) {
      mWidgetListener->WindowResized(this, innerBounds.Size());
    }
-@@ -993,49 +1191,172 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -993,48 +1194,171 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  }
  
  LayoutDeviceIntRect nsWindow::GetScreenBounds() {
@@ -1031,13 +1034,13 @@ index c1c4c3deb341..5845a8b84a9f 100644
 -  if (mParent) {
 -    offset = mParent->WidgetToScreenOffset();
 -  }
--
--  CGPoint temp = [mNativeView convertPoint:temp toView:nil];
 +  if (mNativeView && mNativeView.window) {
 +    UIScreen* screen = mNativeView.window.screen;
 +    CGPoint origin = [mNativeView convertPoint:CGPointZero
 +                             toCoordinateSpace:screen.coordinateSpace];
  
+-  CGPoint temp = [mNativeView convertPoint:temp toView:nil];
+-
 -  if (!mParent && mNativeView.window) {
 -    // convert to screen coords
 -    temp = [mNativeView.window convertPoint:temp toWindow:nil];
@@ -1062,46 +1065,43 @@ index c1c4c3deb341..5845a8b84a9f 100644
 -void nsWindow::SetInputContext(const InputContext& aContext,
 -                               const InputContextAction& aAction) {
 -  NS_OBJC_BEGIN_TRY_IGNORE_BLOCK;
--
--  const bool changingEnabledState =
--      aContext.IsInputAttributeChanged(mInputContext);
 +// Focus and input
  
--  mInputContext = aContext;
+-  const bool changingEnabledState =
+-      aContext.IsInputAttributeChanged(mInputContext);
 +void nsWindow::SetFocus(Raise, mozilla::dom::CallerType) {
 +  [[mNativeView window] makeKeyWindow];
 +}
  
--  if (IsVirtualKeyboardDisabled()) {
--    [mNativeView resignFirstResponder];
--    return;
+-  mInputContext = aContext;
 +bool nsWindow::FocusForHardwareKeyboard() {
 +  if (!mNativeView || ![mNativeView window]) {
 +    return false;
-   }
++  }
  
--  [mNativeView becomeFirstResponder];
--
--  if (aAction.UserMightRequestOpenVKB() || changingEnabledState) {
--    // TODO(m_kato):
--    // It is unnecessary to call reloadInputViews with changingEnabledState if
--    // virtual keyboard is disappeared.
--    [mNativeView reloadInputViews];
+-  if (IsVirtualKeyboardDisabled()) {
+-    [mNativeView resignFirstResponder];
+-    return;
 +  const bool wasSuppressed = mSoftwareKeyboardSuppressed;
 +  mSoftwareKeyboardSuppressed = true;
 +  if (![mNativeView becomeFirstResponder]) {
 +    mSoftwareKeyboardSuppressed = wasSuppressed;
 +    return false;
-+  }
+   }
 +  [mNativeView reloadInputViews];
 +  return true;
 +}
-+
+ 
+-  [mNativeView becomeFirstResponder];
 +void nsWindow::DismissSoftwareKeyboard() {
 +  mSoftwareKeyboardSuppressed = true;
 +  [mNativeView dismissSoftwareKeyboard];
 +}
-+
+ 
+-  if (aAction.UserMightRequestOpenVKB() || changingEnabledState) {
+-    // TODO(m_kato):
+-    // It is unnecessary to call reloadInputViews with changingEnabledState if
+-    // virtual keyboard is disappeared.
 +// Rendering
 +
 +void nsWindow::Invalidate(const LayoutDeviceIntRect& aRect) {
@@ -1204,11 +1204,10 @@ index c1c4c3deb341..5845a8b84a9f 100644
 +    // TODO(m_kato):
 +    // It is unnecessary to call reloadInputViews with changingEnabledState if
 +    // virtual keyboard is disappeared.
-+    [mNativeView reloadInputViews];
+     [mNativeView reloadInputViews];
    }
  
-   NS_OBJC_END_TRY_IGNORE_BLOCK;
-@@ -1051,16 +1372,65 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1051,16 +1375,65 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return mInputContext;
  }
  
@@ -1274,7 +1273,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
  void nsWindow::SetBackgroundColor(const nscolor& aColor) {
    mNativeView.backgroundColor = [UIColor colorWithRed:NS_GET_R(aColor)
                                                  green:NS_GET_G(aColor)
-@@ -1068,6 +1438,13 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1068,6 +1441,13 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
                                                  alpha:NS_GET_A(aColor)];
  }
  
@@ -1288,7 +1287,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
  void* nsWindow::GetNativeData(uint32_t aDataType) {
    void* retVal = nullptr;
  
-@@ -1111,6 +1488,36 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1111,6 +1491,36 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return [UIScreen mainScreen].scale;
  }
  
@@ -1325,7 +1324,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
  int32_t nsWindow::RoundsWidgetCoordinatesTo() {
    if (BackingScaleFactor() == 2.0) {
      return 2;
-@@ -1118,10 +1525,326 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1118,10 +1528,354 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return 1;
  }
  
@@ -1334,14 +1333,20 @@ index c1c4c3deb341..5845a8b84a9f 100644
 +void nsWindow::UpdateDynamicToolbarOffset(ScreenIntCoord aTopOffset,
 +                                          ScreenIntCoord aBottomOffset,
 +                                          ScreenIntCoord aTopInset,
++                                          ScreenIntCoord aScrollTopInset,
 +                                          ScreenIntCoord aBottomInset,
-+                                          ScreenIntCoord aContentTranslationY) {
++                                          ScreenIntCoord aContentTranslationY,
++                                          DynamicToolbarAnchor aAnchor) {
 +  if (mContentTopInset != aTopInset) {
 +    mContentTopInset = aTopInset;
 +    [mNativeView updateSafeAreaInsets];
 +  }
-+  const ScreenIntCoord offset = std::clamp(
-+      aTopOffset + aBottomOffset, -mDynamicToolbarMaxHeight, ScreenIntCoord(0));
++  mToolbarTopOffset = aTopOffset;
++  mToolbarBottomOffset = aBottomOffset;
++  mScrollTopInset = aScrollTopInset;
++  mContentBottomInset = aBottomInset;
++  mContentTranslationY = aContentTranslationY;
++  const ScreenIntCoord offset = DynamicToolbarOffset();
 +  if (mWidgetListener) {
 +    mWidgetListener->DynamicToolbarOffsetChanged(offset);
 +  }
@@ -1350,37 +1355,51 @@ index c1c4c3deb341..5845a8b84a9f 100644
 +    mAttachedWidgetListener->DynamicToolbarOffsetChanged(offset);
 +  }
 +
-+  if (mCompositorSession) {
-+    if (auto controller =
-+            mCompositorSession->GetUiCompositorControllerChild()) {
-+      if (mDynamicToolbarMaxHeight == 0) {
-+        controller->SetFixedLayerMargins(0, 0, aTopInset, aBottomInset, 0);
-+        return;
-+      }
++  UpdateFixedLayerMargins(aAnchor);
++}
 +
-+      ScreenIntCoord minimumTopMargin = 0;
-+      if (UIWindow* window = mNativeView.window) {
-+        const CGPoint safeAreaTop = [mNativeView
-+            convertPoint:window.safeAreaLayoutGuide.layoutFrame.origin
-+                fromView:window];
++ScreenIntCoord nsWindow::DynamicToolbarOffset() const {
++  return std::clamp(mToolbarTopOffset + mToolbarBottomOffset,
++                    -mDynamicToolbarMaxHeight, ScreenIntCoord(0));
++}
 +
-+        // Undo the keyboard's view translation when measuring the top margin.
-+        const CGFloat layoutSafeAreaTop =
-+            safeAreaTop.y +
-+            int32_t(aContentTranslationY) / BackingScaleFactor();
-+        const CGFloat topMargin = std::clamp(layoutSafeAreaTop, CGFloat(0),
-+                                             window.safeAreaInsets.top);
-+        minimumTopMargin =
-+            ScreenIntCoord(lround(topMargin * BackingScaleFactor()));
-+      }
-+
-+      // The top margin is the part of the web view covered at the top, which
-+      // the page's layout viewport starts below.
-+      controller->SetFixedLayerMargins(
-+          std::max(aTopInset + aTopOffset, minimumTopMargin), offset, aTopInset,
-+          aBottomInset, mDynamicToolbarMaxHeight - aTopInset + aBottomOffset);
-+    }
++void nsWindow::UpdateFixedLayerMargins(DynamicToolbarAnchor aAnchor) {
++  if (!mCompositorSession) {
++    return;
 +  }
++
++  auto controller = mCompositorSession->GetUiCompositorControllerChild();
++  if (!controller) {
++    return;
++  }
++
++  if (mDynamicToolbarMaxHeight == 0) {
++    controller->SetFixedLayerMargins(0, 0, mScrollTopInset, mContentBottomInset,
++                                     0, aAnchor);
++    return;
++  }
++
++  ScreenIntCoord minimumTopMargin = 0;
++  if (UIWindow* window = mNativeView.window) {
++    const CGPoint safeAreaTop =
++        [mNativeView convertPoint:window.safeAreaLayoutGuide.layoutFrame.origin
++                         fromView:window];
++
++    // Undo the keyboard's view translation when measuring the top margin.
++    const CGFloat layoutSafeAreaTop =
++        safeAreaTop.y + int32_t(mContentTranslationY) / BackingScaleFactor();
++    const CGFloat topMargin =
++        std::clamp(layoutSafeAreaTop, CGFloat(0), window.safeAreaInsets.top);
++    minimumTopMargin = ScreenIntCoord(lround(topMargin * BackingScaleFactor()));
++  }
++
++  // The top margin is the part of the web view covered at the top, which the
++  // page's layout viewport starts below.
++  controller->SetFixedLayerMargins(
++      std::max(mContentTopInset + mToolbarTopOffset, minimumTopMargin),
++      DynamicToolbarOffset(), mScrollTopInset, mContentBottomInset,
++      mDynamicToolbarMaxHeight - mContentTopInset + mToolbarBottomOffset,
++      aAnchor);
 +}
 +
 +void nsWindow::NotifyCompositorScrollUpdates(
@@ -1390,15 +1409,23 @@ index c1c4c3deb341..5845a8b84a9f 100644
 +  }
 +
 +  const ParentLayerCoord topInset = ViewAs<ParentLayerPixel>(
-+      ScreenCoord(mContentTopInset),
++      ScreenCoord(mScrollTopInset),
 +      PixelCastJustification::ScreenIsParentLayerForRoot);
++  const CGFloat scale = BackingScaleFactor();
 +  for (const auto& update : aUpdates) {
++    const CompositorScrollUpdate::Metrics& metrics = update.mMetrics;
 +    const ParentLayerPoint scrollOffset =
-+        update.mMetrics.mVisualScrollOffset * update.mMetrics.mZoom;
++        metrics.mVisualScrollOffset * metrics.mZoom;
++    const ParentLayerSize scrollableSize =
++        metrics.mScrollableSize * metrics.mZoom;
 +    [mNativeView->mTouchSupport
-+        compositorScrollPositionDidChange:(scrollOffset.y + topInset) /
-+                                          BackingScaleFactor()
-+                                     zoom:update.mMetrics.mZoom.scale];
++        compositorScrollPositionDidChange:(scrollOffset.y + topInset) / scale
++                                     zoom:metrics.mZoom.scale
++                            contentHeight:scrollableSize.height / scale
++                           viewportHeight:metrics.mCompositionHeight / scale
++                                 velocity:metrics.mVelocity.y / scale
++                         hasSnapPositions:metrics.mHasSnapPositions
++                        isSmoothScrolling:metrics.mIsSmoothScrolling];
 +  }
 +}
 +
@@ -1652,7 +1679,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
  void nsWindow::HandleMainThreadCATransaction() {
    // Trigger a synchronous OMTC composite. This will call NextSurface and
    // NotifySurfaceReady on the compositor thread to update mNativeLayerRoot's
-@@ -1132,11 +1855,8 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1132,11 +1886,8 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    {
      // Apply the changes inside mNativeLayerRoot to the underlying CALayers. Now
      // is a good time to call this because we know we're currently inside a main
@@ -1666,7 +1693,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
      mNativeLayerRoot->CommitToScreen();
    }
  
-@@ -1177,6 +1897,10 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1177,6 +1928,10 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  }
  
  void nsWindow::MaybeScheduleUnsuspendAsyncCATransactions() {
@@ -1677,7 +1704,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
    if (mNativeLayerRoot->AreOffMainThreadCommitsSuspended() &&
        !mUnsuspendAsyncCATransactionsRunnable) {
      mUnsuspendAsyncCATransactionsRunnable = NewCancelableRunnableMethod(
-@@ -1199,6 +1923,21 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1199,6 +1954,21 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    }
  }
  
@@ -1699,7 +1726,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
  EventDispatcher* nsWindow::GetEventDispatcher() const {
    if (mIOSView) {
      return mIOSView->mEventDispatcher;
-@@ -1206,28 +1945,214 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1206,28 +1976,231 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return nullptr;
  }
  
@@ -1807,8 +1834,8 @@ index c1c4c3deb341..5845a8b84a9f 100644
 +    mAPZC->Bridge()->SetBrowserGestureResponse(
 +        aInputBlockId, BrowserGestureResponse::Consumed);
 +  }
-+}
-+
+ }
+ 
 +void nsWindow::DispatchTouchStart(MultiTouchInput& aInput,
 +                                  uint64_t aSequenceId) {
 +  MOZ_ASSERT(NS_IsMainThread());
@@ -1880,12 +1907,16 @@ index c1c4c3deb341..5845a8b84a9f 100644
 +    overscrollAxes |= GeckoOverscrollAxisVertical;
 +  }
 +
-+  [mNativeView->mTouchSupport resolveTouchSequence:aSequenceId
-+                                          handling:handling
-+                                   scrollableEdges:scrollableEdges
-+                                    overscrollAxes:overscrollAxes];
- }
- 
++  [mNativeView->mTouchSupport
++                  resolveTouchSequence:aSequenceId
++                              handling:handling
++                       scrollableEdges:scrollableEdges
++                        overscrollAxes:overscrollAxes
++                    isDefaultPrevented:aHandledResult.mIsDefaultPrevented
++      hitsVerticallyScrollableSubframe:aHandledResult
++                                           .mHitsVerticallyScrollableSubframe];
++}
++
 +void nsWindow::UpdateOverscrollOffset(float aX, float aY) {
 +  if (!NS_IsMainThread()) {
 +    NS_DispatchToMainThread(NewRunnableMethod<float, float>(
@@ -1916,6 +1947,19 @@ index c1c4c3deb341..5845a8b84a9f 100644
 +  }
 +}
 +
++void nsWindow::NotifyRootContentTransformEnd() {
++  if (!NS_IsMainThread()) {
++    NS_DispatchToMainThread(
++        NewRunnableMethod("nsWindow::NotifyRootContentTransformEnd", this,
++                          &nsWindow::NotifyRootContentTransformEnd));
++    return;
++  }
++
++  if (mNativeView) {
++    [mNativeView->mTouchSupport compositorScrollDidEnd];
++  }
++}
++
 +already_AddRefed<GeckoContentController>
 +nsWindow::CreateRootContentController() {
 +  auto controller =
@@ -1928,7 +1972,28 @@ index c1c4c3deb341..5845a8b84a9f 100644
  NS_IMPL_ISUPPORTS(IOSView, nsIGeckoViewEventDispatcher, nsIGeckoViewView)
  
  nsresult IOSView::GetInitData(JSContext* aCx,
-@@ -1248,6 +2173,188 @@ - (UIView*)view {
+@@ -1243,11 +2216,213 @@ @interface GeckoViewWindowImpl : NSObject <GeckoViewWindow> {
+ 
+ @end
+ 
++static DynamicToolbarAnchor ToDynamicToolbarAnchor(
++    GeckoDynamicToolbarAnchor aAnchor) {
++  switch (aAnchor) {
++    case GeckoDynamicToolbarAnchorNone:
++      return DynamicToolbarAnchor::eNone;
++    case GeckoDynamicToolbarAnchorTop:
++      return DynamicToolbarAnchor::eTop;
++    case GeckoDynamicToolbarAnchorTopWhenAtTop:
++      return DynamicToolbarAnchor::eTopWhenAtTop;
++    case GeckoDynamicToolbarAnchorBottom:
++      return DynamicToolbarAnchor::eBottom;
++  }
++  MOZ_ASSERT_UNREACHABLE("Unexpected dynamic toolbar anchor");
++  return DynamicToolbarAnchor::eTopWhenAtTop;
++}
++
+ @implementation GeckoViewWindowImpl
+ - (UIView*)view {
    return mWindow ? (UIView*)mWindow->GetNativeData(NS_NATIVE_WIDGET) : nil;
  }
  
@@ -2002,16 +2067,20 @@ index c1c4c3deb341..5845a8b84a9f 100644
 +- (void)setContentOffsets:(CGFloat)top
 +                   bottom:(CGFloat)bottom
 +                 topInset:(CGFloat)topInset
++           scrollTopInset:(CGFloat)scrollTopInset
 +              bottomInset:(CGFloat)bottomInset
-+      contentTranslationY:(CGFloat)contentTranslationY {
++      contentTranslationY:(CGFloat)contentTranslationY
++                   anchor:(GeckoDynamicToolbarAnchor)anchor {
 +  if (mWindow) {
 +    const CGFloat scale = mWindow->BackingScaleFactor();
 +    mWindow->UpdateDynamicToolbarOffset(
 +        ScreenIntCoord(lround(top * scale)),
 +        ScreenIntCoord(lround(bottom * scale)),
 +        ScreenIntCoord(lround(topInset * scale)),
++        ScreenIntCoord(lround(scrollTopInset * scale)),
 +        ScreenIntCoord(lround(bottomInset * scale)),
-+        ScreenIntCoord(lround(contentTranslationY * scale)));
++        ScreenIntCoord(lround(contentTranslationY * scale)),
++        ToDynamicToolbarAnchor(anchor));
 +  }
 +}
 +
@@ -2117,7 +2186,7 @@ index c1c4c3deb341..5845a8b84a9f 100644
  - (void)close {
    if (mWindow) {
      if (IOSView* iosView = mWindow->GetIOSView()) {
-@@ -1261,6 +2368,7 @@ - (void)close {
+@@ -1261,6 +2436,7 @@ - (void)close {
      outerWin->ForceClose();
    }
  }

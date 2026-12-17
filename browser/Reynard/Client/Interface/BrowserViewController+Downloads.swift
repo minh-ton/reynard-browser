@@ -25,4 +25,8 @@ extension BrowserViewController: DownloadsCoordinatorDelegate {
     func downloadsCoordinatorDidRequestLayoutRefresh(_ coordinator: DownloadsCoordinator) {
         updateBrowserLayout(animated: false)
     }
+    
+    func downloadsCoordinatorDidFinishLastDownload(_ coordinator: DownloadsCoordinator) {
+        toolbarController.expandMinimizedToolbar()
+    }
 }

@@ -14,6 +14,7 @@ protocol DownloadsCoordinatorDelegate: AnyObject {
     
     func downloadsCoordinator(_ coordinator: DownloadsCoordinator, didUpdate summary: DownloadStoreSummary)
     func downloadsCoordinatorDidRequestLayoutRefresh(_ coordinator: DownloadsCoordinator)
+    func downloadsCoordinatorDidFinishLastDownload(_ coordinator: DownloadsCoordinator)
 }
 
 final class DownloadsCoordinator {
@@ -30,6 +31,7 @@ final class DownloadsCoordinator {
     private var confirmationQueue: [ConfirmationRequest] = []
     private var confirmationWindow: UIWindow?
     private var storeObserver: NSObjectProtocol?
+    private var lastDownloadObserver: NSObjectProtocol?
     
     init(delegate: DownloadsCoordinatorDelegate) {
         self.delegate = delegate
@@ -38,6 +40,9 @@ final class DownloadsCoordinator {
     deinit {
         if let storeObserver {
             NotificationCenter.default.removeObserver(storeObserver)
+        }
+        if let lastDownloadObserver {
+            NotificationCenter.default.removeObserver(lastDownloadObserver)
         }
     }
     
@@ -52,6 +57,17 @@ final class DownloadsCoordinator {
             queue: .main
         ) { [weak self] _ in
             self?.syncToolbarButtonState()
+        }
+        
+        lastDownloadObserver = NotificationCenter.default.addObserver(
+            forName: .downloadStoreDidFinishLastDownload,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else {
+                return
+            }
+            self.delegate?.downloadsCoordinatorDidFinishLastDownload(self)
         }
     }
     

@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoPencilSupport.mm b/widget/uikit/GeckoPencilSupport.mm
 new file mode 100644
-index 000000000000..32ffa4b64f0e
+index 000000000000..d18ba7f256c8
 --- /dev/null
 +++ b/widget/uikit/GeckoPencilSupport.mm
-@@ -0,0 +1,491 @@
+@@ -0,0 +1,495 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -342,16 +342,20 @@ index 000000000000..32ffa4b64f0e
 +}
 +
 +- (BOOL)resolveTouchSequence:(uint64_t)sequenceId
-+                    handling:(GeckoInputHandling)handling
-+             scrollableEdges:(GeckoScrollableEdges)scrollableEdges
-+              overscrollAxes:(GeckoOverscrollAxes)overscrollAxes {
++                            handling:(GeckoInputHandling)handling
++                     scrollableEdges:(GeckoScrollableEdges)scrollableEdges
++                      overscrollAxes:(GeckoOverscrollAxes)overscrollAxes
++                  isDefaultPrevented:(BOOL)isDefaultPrevented
++    hitsVerticallyScrollableSubframe:(BOOL)hitsVerticallyScrollableSubframe {
 +  if (!mPencilTouch || sequenceId != mTouchSequenceID) {
 +    return NO;
 +  }
 +  [mInteractionDelegate touchSequence:sequenceId
-+                   didResolveHandling:handling
-+                      scrollableEdges:scrollableEdges
-+                       overscrollAxes:overscrollAxes];
++                    didResolveHandling:handling
++                       scrollableEdges:scrollableEdges
++                        overscrollAxes:overscrollAxes
++                    isDefaultPrevented:isDefaultPrevented
++      hitsVerticallyScrollableSubframe:hitsVerticallyScrollableSubframe];
 +  return YES;
 +}
 +

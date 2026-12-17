@@ -1,22 +1,24 @@
 diff --git a/gfx/layers/ipc/PUiCompositorController.ipdl b/gfx/layers/ipc/PUiCompositorController.ipdl
-index 4b476e9c4651..0bc4be16e157 100644
+index 4b476e9c4651..2bb458ffc938 100644
 --- a/gfx/layers/ipc/PUiCompositorController.ipdl
 +++ b/gfx/layers/ipc/PUiCompositorController.ipdl
-@@ -4,6 +4,7 @@
+@@ -4,6 +4,8 @@
  
  using mozilla::gfx::IntRect from "mozilla/gfx/Rect.h";
  using mozilla::layers::CompositorScrollUpdate from "mozilla/layers/CompositorScrollUpdate.h";
++using mozilla::layers::DynamicToolbarAnchor from "mozilla/layers/LayersTypes.h";
 +using mozilla::layers::ScrollableLayerGuid from "mozilla/layers/ScrollableLayerGuid.h";
  
  include "mozilla/GfxMessageUtils.h";
  include "mozilla/layers/LayersMessageUtils.h";
-@@ -29,11 +30,13 @@ parent:
+@@ -29,11 +31,14 @@ parent:
      returns (bool aOutResumed);
  
    async InvalidateAndRender();
 -  async FixedBottomOffset(int32_t aOffset);
 +  async FixedLayerMargins(int32_t aTop, int32_t aBottom, int32_t aTopInset,
-+                         int32_t aBottomInset, int32_t aObscuredBottomInset);
++                         int32_t aBottomInset, int32_t aObscuredBottomInset,
++                         DynamicToolbarAnchor aAnchor);
    async DefaultClearColor(uint32_t aColor);
    async RequestScreenPixels(uint64_t aRequestId, IntRect aSourceRect,
                              FileDescriptor aHardwareBuffer);

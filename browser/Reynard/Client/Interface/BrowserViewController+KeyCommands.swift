@@ -111,6 +111,8 @@ extension BrowserViewController {
             return
         }
         
+        expandToolbarForNavigationCommand()
+        
         if session.isOpen() {
             exitFullscreenIfNeeded()
             session.reload()

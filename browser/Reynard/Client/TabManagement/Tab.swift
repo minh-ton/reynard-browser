@@ -106,4 +106,16 @@ extension Tab {
             forwardImage: navigationHistoryStore.thumbnail(for: sessionState.forwardHistory.first?.identifier, in: id)
         )
     }
+    
+    var navigationToolbarRequirements: (back: Bool, forward: Bool) {
+        guard let sessionState = displayedSessionState else {
+            return (false, false)
+        }
+        
+        let navigationHistoryStore = NavigationHistoryStore.shared
+        return (
+            navigationHistoryStore.requiresToolbar(for: sessionState.backHistory.first?.identifier, in: id),
+            navigationHistoryStore.requiresToolbar(for: sessionState.forwardHistory.first?.identifier, in: id)
+        )
+    }
 }

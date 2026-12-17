@@ -1,0 +1,36 @@
+diff --git a/gfx/layers/apz/src/APZBridge.cpp b/gfx/layers/apz/src/APZBridge.cpp
+index f51d2818ae53..b07d3f4b07a9 100644
+--- a/gfx/layers/apz/src/APZBridge.cpp
++++ b/gfx/layers/apz/src/APZBridge.cpp
+@@ -87,6 +87,10 @@ void APZHandledResult::UpdateForTouchEvent(
+     PointerEventsConsumableFlags aConsumableFlags,
+     const AsyncPanZoomController* aTarget,
+     DispatchToContent aDispatchToContent) {
++  const bool hitsVerticallyScrollableSubframe =
++      aTarget && !aTarget->IsRootContent() &&
++      aTarget->CanScroll(ScrollDirection::eVertical);
++
+   // If the touch event's effect is disallowed by touch-action, treat it as if
+   // a touch event listener had preventDefault()-ed it (i.e. return
+   // HandledByContent, except we can do it eagerly rather than having to wait
+@@ -95,6 +99,8 @@ void APZHandledResult::UpdateForTouchEvent(
+     aHandledResult =
+         Some(APZHandledResult{APZHandledPlace::HandledByContent, aTarget});
+     aHandledResult->mOverscrollDirections = ScrollDirections();
++    aHandledResult->mHitsVerticallyScrollableSubframe =
++        hitsVerticallyScrollableSubframe;
+     return;
+   }
+ 
+@@ -160,6 +166,11 @@ void APZHandledResult::UpdateForTouchEvent(
+       }
+     }
+   }
++
++  if (aHandledResult) {
++    aHandledResult->mHitsVerticallyScrollableSubframe =
++        hitsVerticallyScrollableSubframe;
++  }
+ }
+ 
+ APZEventResult::APZEventResult()

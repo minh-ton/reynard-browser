@@ -34,6 +34,7 @@ protocol TabOverviewPresentationContext: AnyObject {
     func endEditing()
     func updateLayout(animated: Bool, duration: TimeInterval)
     func prepareTabOverviewPresentation()
+    func tabOverviewDidFinishPresentation()
     func tabOverviewDidFinishDismissal()
 }
 

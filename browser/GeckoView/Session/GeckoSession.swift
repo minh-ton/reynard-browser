@@ -614,15 +614,19 @@ public class GeckoSession {
         top: CGFloat,
         bottom: CGFloat,
         topInset: CGFloat,
+        scrollTopInset: CGFloat,
         bottomInset: CGFloat,
-        contentTranslationY: CGFloat
+        contentTranslationY: CGFloat,
+        anchor: GeckoDynamicToolbarAnchor
     ) {
         window?.setContentOffsets(
             top,
             bottom: bottom,
             topInset: topInset,
+            scrollTopInset: scrollTopInset,
             bottomInset: bottomInset,
-            contentTranslationY: contentTranslationY
+            contentTranslationY: contentTranslationY,
+            anchor: anchor
         )
     }
 }

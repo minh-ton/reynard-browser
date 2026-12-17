@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/apz/src/AsyncPanZoomController.cpp b/gfx/layers/apz/src/AsyncPanZoomController.cpp
-index 1f48743cce4e..61e8b9bab0f2 100644
+index 1f48743cce4e..439d95a6ab1b 100644
 --- a/gfx/layers/apz/src/AsyncPanZoomController.cpp
 +++ b/gfx/layers/apz/src/AsyncPanZoomController.cpp
 @@ -41,9 +41,10 @@
@@ -400,7 +400,7 @@ index 1f48743cce4e..61e8b9bab0f2 100644
      // determined by Gecko and our copy in Metrics() may be stale.
 +    const bool wasAtTopInset = Metrics().GetContentTopInset() > 0 &&
 +                               Metrics().GetVisualScrollOffset().y <=
-+                                   Metrics().CalculateScrollRange().Y();
++                                   Metrics().GetTopEdgeScrollOffset();
  
      if (Metrics().GetLayoutViewport().Size() !=
          aLayerMetrics.GetLayoutViewport().Size()) {
@@ -413,7 +413,7 @@ index 1f48743cce4e..61e8b9bab0f2 100644
 +      // Keep the toolbar inset fixed in screen pixels when resizing changes
 +      // zoom.
 +      CSSPoint offset = Metrics().GetVisualScrollOffset();
-+      offset.y = Metrics().CalculateScrollRange().Y();
++      offset.y = Metrics().GetTopEdgeScrollOffset();
 +      Metrics().SetVisualScrollOffset(offset);
 +      Metrics().RecalculateLayoutViewportOffset();
 +      for (auto& sampledState : mSampledState) {
@@ -445,7 +445,52 @@ index 1f48743cce4e..61e8b9bab0f2 100644
  
      // If this is the first time we got metrics for this content (isDefault) and
      // the update type was none and the offset didn't change then we don't have
-@@ -7017,12 +7182,17 @@ Maybe<CSSSnapDestination> AsyncPanZoomController::FindSnapPointNear(
+@@ -6312,10 +6477,12 @@ bool CompositorScrollUpdate::Metrics::operator==(const Metrics& aOther) const {
+   // when rounded to the nearest screen pixel. This avoids spurious updates
+   // due to small rounding errors, which consumers do not care about because
+   // if the scroll offset does not change in screen pixels, what is composited
+-  // should not change either.
++  // should not change either. The root content's size is compared too, so
++  // that consumers learn about it without a scroll.
+   return RoundedToInt(mVisualScrollOffset * mZoom) ==
+              RoundedToInt(aOther.mVisualScrollOffset * aOther.mZoom) &&
+-         mZoom == aOther.mZoom;
++         mZoom == aOther.mZoom && mScrollableSize == aOther.mScrollableSize &&
++         mCompositionHeight == aOther.mCompositionHeight;
+ }
+ 
+ bool CompositorScrollUpdate::operator==(
+@@ -6333,7 +6500,18 @@ AsyncPanZoomController::GetCompositorScrollUpdates() {
+ CompositorScrollUpdate::Metrics
+ AsyncPanZoomController::GetCurrentMetricsForCompositorScrollUpdate(
+     const RecursiveMutexAutoLock& aProofOfApzcLock) const {
+-  return {Metrics().GetVisualScrollOffset(), Metrics().GetZoom()};
++  const RefPtr<SmoothScrollAnimation> smoothScroll =
++      mAnimation ? mAnimation->AsSmoothScrollAnimation() : nullptr;
++  const bool isSmoothScrolling =
++      smoothScroll && (smoothScroll->Kind() == ScrollAnimationKind::Smooth ||
++                       smoothScroll->Kind() == ScrollAnimationKind::SmoothMsd);
++  return {Metrics().GetVisualScrollOffset(),
++          Metrics().GetZoom(),
++          Metrics().GetScrollableRect().Size(),
++          Metrics().GetCompositionBounds().Height(),
++          GetVelocityVector(),
++          mScrollMetadata.GetSnapInfo().HasSnapPositions(),
++          isSmoothScrolling};
+ }
+ 
+ wr::MinimapData AsyncPanZoomController::GetMinimapData() const {
+@@ -6841,6 +7019,9 @@ void AsyncPanZoomController::DispatchStateChangeNotification(
+                !IsTransformingState(aNewState)) {
+       controller->NotifyAPZStateChange(GetGuid(),
+                                        APZStateChange::eTransformEnd);
++      if (IsRootContent()) {
++        controller->NotifyRootContentTransformEnd(GetGuid());
++      }
+     }
+   }
+ }
+@@ -7017,12 +7198,17 @@ Maybe<CSSSnapDestination> AsyncPanZoomController::FindSnapPointNear(
    APZC_LOG("%p scroll snapping near %s\n", this,
             ToString(aDestination).c_str());
    CSSRect scrollRange = Metrics().CalculateScrollRange();
@@ -467,7 +512,7 @@ index 1f48743cce4e..61e8b9bab0f2 100644
      // GetSnapPointForDestination() can produce a destination that's outside
      // of the scroll frame's scroll range. Clamp it here (this matches the
      // behaviour of the main-thread code path, which clamps it in
-@@ -7300,9 +7470,63 @@ ScreenMargin AsyncPanZoomController::GetFixedLayerMargins(
+@@ -7300,9 +7486,79 @@ ScreenMargin AsyncPanZoomController::GetFixedLayerMargins(
    return mCompositorFixedLayerMargins;
  }
  
@@ -475,7 +520,7 @@ index 1f48743cce4e..61e8b9bab0f2 100644
 +void AsyncPanZoomController::SetFixedLayerMargins(
 +    const ScreenMargin& aMargin, ScreenCoord aTopInset,
 +    ScreenCoord aBottomInset, ScreenCoord aObscuredTopInset,
-+    ScreenCoord aObscuredBottomInset) {
++    ScreenCoord aObscuredBottomInset, DynamicToolbarAnchor aAnchor) {
    RecursiveMutexAutoLock lock(mRecursiveMutex);
 +  const bool marginsChanged = mCompositorFixedLayerMargins != aMargin;
    mCompositorFixedLayerMargins = aMargin;
@@ -497,13 +542,29 @@ index 1f48743cce4e..61e8b9bab0f2 100644
 +  }
 +
 +  CSSPoint offset = Metrics().GetVisualScrollOffset();
-+  const bool atTop = offset.y <= Metrics().CalculateScrollRange().Y();
++  const bool atTop = offset.y <= Metrics().GetTopEdgeScrollOffset();
 +  const CSSPoint oldObscuredTopOffset = Metrics().GetObscuredTopOffset();
++  const ParentLayerCoord topInsetDelta =
++      topInset - Metrics().GetContentTopInset();
++  const ParentLayerCoord bottomInsetDelta =
++      bottomInset - Metrics().GetContentBottomInset();
 +  Metrics().SetContentTopInset(topInset);
 +  Metrics().SetContentBottomInset(bottomInset);
 +  Metrics().SetObscuredTopInset(obscuredTopInset);
-+  if (atTop) {
-+    offset.y = Metrics().CalculateScrollRange().Y();
++  switch (aAnchor) {
++    case DynamicToolbarAnchor::eNone:
++      break;
++    case DynamicToolbarAnchor::eTop:
++      offset.y -= topInsetDelta / Metrics().GetZoom();
++      break;
++    case DynamicToolbarAnchor::eTopWhenAtTop:
++      if (atTop) {
++        offset.y = Metrics().GetTopEdgeScrollOffset();
++      }
++      break;
++    case DynamicToolbarAnchor::eBottom:
++      offset.y += bottomInsetDelta / Metrics().GetZoom();
++      break;
 +  }
 +  Metrics().ClampAndSetVisualScrollOffset(offset);
 +  Metrics().RecalculateLayoutViewportOffset();

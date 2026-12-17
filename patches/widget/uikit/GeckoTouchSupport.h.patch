@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoTouchSupport.h b/widget/uikit/GeckoTouchSupport.h
 new file mode 100644
-index 000000000000..355adf0a7a6b
+index 000000000000..a180de55da43
 --- /dev/null
 +++ b/widget/uikit/GeckoTouchSupport.h
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,49 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -33,10 +33,19 @@ index 000000000000..355adf0a7a6b
 +- (void)setInteractionDelegate:
 +    (id<GeckoViewInteractionDelegate>)interactionDelegate;
 +- (void)resolveTouchSequence:(uint64_t)sequenceId
-+                    handling:(GeckoInputHandling)handling
-+             scrollableEdges:(GeckoScrollableEdges)scrollableEdges
-+              overscrollAxes:(GeckoOverscrollAxes)overscrollAxes;
-+- (void)compositorScrollPositionDidChange:(double)scrollY zoom:(double)zoom;
++                            handling:(GeckoInputHandling)handling
++                     scrollableEdges:(GeckoScrollableEdges)scrollableEdges
++                      overscrollAxes:(GeckoOverscrollAxes)overscrollAxes
++                  isDefaultPrevented:(BOOL)isDefaultPrevented
++    hitsVerticallyScrollableSubframe:(BOOL)hitsVerticallyScrollableSubframe;
++- (void)compositorScrollPositionDidChange:(double)scrollY
++                                     zoom:(double)zoom
++                            contentHeight:(double)contentHeight
++                           viewportHeight:(double)viewportHeight
++                                 velocity:(double)velocity
++                         hasSnapPositions:(BOOL)hasSnapPositions
++                        isSmoothScrolling:(BOOL)isSmoothScrolling;
++- (void)compositorScrollDidEnd;
 +- (void)rootOverscrollDidChange:(CGPoint)overscroll;
 +- (void)rootOverscrollDidEndWithVelocity:(CGPoint)velocity;
 +- (void)widgetDestroyed;

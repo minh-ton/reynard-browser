@@ -1,0 +1,28 @@
+diff --git a/gfx/layers/apz/public/APZBridge.h b/gfx/layers/apz/public/APZBridge.h
+index c7ca1e2240d6..264c76009572 100644
+--- a/gfx/layers/apz/public/APZBridge.h
++++ b/gfx/layers/apz/public/APZBridge.h
+@@ -53,6 +53,11 @@ struct APZHandledResult {
+   APZHandledPlace mPlace = APZHandledPlace::Invalid;
+   SideBits mScrollableDirections = SideBits::eNone;
+   ScrollDirections mOverscrollDirections = ScrollDirections();
++  // Whether content called preventDefault() on the touch block.
++  bool mIsDefaultPrevented = false;
++  // Whether the touch hits a scroll container other than the root content
++  // that can scroll vertically.
++  bool mHitsVerticallyScrollableSubframe = false;
+ 
+   APZHandledResult() = default;
+   // A constructor for cases where we have the target of the input block this
+@@ -81,7 +86,10 @@ struct APZHandledResult {
+   bool operator==(const APZHandledResult& aOther) const {
+     return mPlace == aOther.mPlace &&
+            mScrollableDirections == aOther.mScrollableDirections &&
+-           mOverscrollDirections == aOther.mOverscrollDirections;
++           mOverscrollDirections == aOther.mOverscrollDirections &&
++           mIsDefaultPrevented == aOther.mIsDefaultPrevented &&
++           mHitsVerticallyScrollableSubframe ==
++               aOther.mHitsVerticallyScrollableSubframe;
+   }
+ 
+   // Compute an initial (optional) APZHandledResult for an event.

@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/apz/src/APZCTreeManager.h b/gfx/layers/apz/src/APZCTreeManager.h
-index b908c093ed71..55eaf7b3766e 100644
+index b908c093ed71..86b41932bf69 100644
 --- a/gfx/layers/apz/src/APZCTreeManager.h
 +++ b/gfx/layers/apz/src/APZCTreeManager.h
 @@ -204,10 +204,16 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
@@ -25,14 +25,25 @@ index b908c093ed71..55eaf7b3766e 100644
     * Set fixed layer margins for dynamic toolbar.
     */
 -  void SetFixedLayerMargins(ScreenIntCoord aTop, ScreenIntCoord aBottom);
-+  void SetFixedLayerMargins(ScreenIntCoord aTop, ScreenIntCoord aBottom,
-+                            ScreenIntCoord aTopInset = 0,
-+                            ScreenIntCoord aBottomInset = 0,
-+                            ScreenIntCoord aObscuredBottomInset = 0);
++  void SetFixedLayerMargins(
++      ScreenIntCoord aTop, ScreenIntCoord aBottom, ScreenIntCoord aTopInset = 0,
++      ScreenIntCoord aBottomInset = 0, ScreenIntCoord aObscuredBottomInset = 0,
++      DynamicToolbarAnchor aAnchor = DynamicToolbarAnchor::eTopWhenAtTop);
  
    /**
     * Refer to apz::ComputeTransformForScrollThumb() for a description
-@@ -602,8 +611,8 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
+@@ -567,7 +576,9 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
+       LayersId aLayersId, GeckoContentController* aController);
+ 
+   void SetFixedLayerMarginsOnRootContentApzcs(
+-      const RecursiveMutexAutoLock& aProofOfTreeLock) MOZ_REQUIRES(mTreeLock);
++      const RecursiveMutexAutoLock& aProofOfTreeLock,
++      DynamicToolbarAnchor aAnchor = DynamicToolbarAnchor::eTopWhenAtTop)
++      MOZ_REQUIRES(mTreeLock);
+ 
+  public:
+   // Public hook for gtests subclass
+@@ -602,8 +613,8 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
        const MutexAutoLock& aProofOfMapLock) const;
    ScreenToParentLayerMatrix4x4 GetScreenToApzcTransform(
        const AsyncPanZoomController* aApzc) const;
@@ -43,7 +54,7 @@ index b908c093ed71..55eaf7b3766e 100644
    ParentLayerToScreenMatrix4x4 GetApzcToGeckoTransform(
        const AsyncPanZoomController* aApzc,
        const AsyncTransformComponents& aComponents) const;
-@@ -666,9 +675,6 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
+@@ -666,9 +677,6 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
  
    ScreenMargin GetCompositorFixedLayerMargins() const;
  
@@ -53,7 +64,7 @@ index b908c093ed71..55eaf7b3766e 100644
    APZScrollGeneration NewAPZScrollGeneration() {
      // In the production code this function gets only called from the sampler
      // thread but in tests using nsIDOMWindowUtils.setAsyncScrollOffset this
-@@ -725,22 +731,14 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
+@@ -725,22 +733,14 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
    struct FixedPositionInfo;
    struct StickyPositionInfo;
  
@@ -83,7 +94,7 @@ index b908c093ed71..55eaf7b3766e 100644
  
    /**
     * Perform hit testing for a touch-start event.
-@@ -977,6 +975,11 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
+@@ -977,6 +977,11 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
                       ScrollableLayerGuid::EqualIgnoringPresShellFn>
        mApzcMap MOZ_GUARDED_BY(mMapLock);
  
@@ -95,7 +106,7 @@ index b908c093ed71..55eaf7b3766e 100644
    /**
     * Set of ScrollableLayerGuids that have been notified by content as
     * having a non-passive APZ-aware event listener registered in their
-@@ -1083,11 +1086,15 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
+@@ -1083,11 +1088,15 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
     */
    struct StickyPositionInfo {
      Maybe<uint64_t> mStickyPositionAnimationId;
@@ -114,7 +125,7 @@ index b908c093ed71..55eaf7b3766e 100644
  
      explicit StickyPositionInfo(const HitTestingTreeNode* aNode);
    };
-@@ -1122,7 +1129,8 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
+@@ -1122,7 +1131,8 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
    /* This tracks the hit test result info for the current touch input block.
     * In particular, it tracks the target APZC, the hit test flags, and the
     * fixed pos sides. This is populated at the start of a touch block based
@@ -124,7 +135,7 @@ index b908c093ed71..55eaf7b3766e 100644
     * This allows touch points to move outside the thing they started on, but
     * still have the touch events delivered to the same initial APZC. This will
     * only ever be touched on the input delivery thread, and so does not require
-@@ -1163,6 +1171,10 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
+@@ -1163,6 +1173,10 @@ class APZCTreeManager : public IAPZCTreeManager, public APZBridge {
     * Acquire mMapLock before accessing this.
     */
    ScreenMargin mCompositorFixedLayerMargins MOZ_GUARDED_BY(mMapLock);

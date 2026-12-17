@@ -237,6 +237,12 @@ final class BottomToolbar: UIView {
         contentView.alpha = alpha
     }
     
+    func setBackgroundOffset(_ offset: CGFloat) {
+        let transform = CGAffineTransform(translationX: 0, y: offset)
+        backgroundView.transform = transform
+        backgroundTopBorderView.transform = transform
+    }
+    
     func configureNavigationMenus(
         itemsProvider: @escaping (ToolbarButtonMenus.NavigationDirection) -> [GeckoSessionHistoryItem],
         onSelect: @escaping (ToolbarButtonMenus.NavigationDirection, Int) -> Void

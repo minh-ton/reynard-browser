@@ -12,6 +12,7 @@ protocol AddressBarGestureDelegate: TabListSource {
     var transitionContentView: ContentView { get }
     var chromeMode: BrowserChromeMode { get }
     var isSearchFocused: Bool { get }
+    var isToolbarMinimized: Bool { get }
     var isTabOverviewPresented: Bool { get }
     var isTabOverviewTransitionRunning: Bool { get }
     var isTabOverviewDismissing: Bool { get }
@@ -996,7 +997,8 @@ extension AddressBarGestures: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard let delegate,
               delegate.chromeMode == .phone,
-              !delegate.isSearchFocused else {
+              !delegate.isSearchFocused,
+              !delegate.isToolbarMinimized else {
             return false
         }
         
