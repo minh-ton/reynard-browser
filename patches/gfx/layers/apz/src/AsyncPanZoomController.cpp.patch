@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/apz/src/AsyncPanZoomController.cpp b/gfx/layers/apz/src/AsyncPanZoomController.cpp
-index 1f48743cce4e..439d95a6ab1b 100644
+index 1f48743cce4e..24d87883effd 100644
 --- a/gfx/layers/apz/src/AsyncPanZoomController.cpp
 +++ b/gfx/layers/apz/src/AsyncPanZoomController.cpp
 @@ -41,9 +41,10 @@
@@ -512,7 +512,7 @@ index 1f48743cce4e..439d95a6ab1b 100644
      // GetSnapPointForDestination() can produce a destination that's outside
      // of the scroll frame's scroll range. Clamp it here (this matches the
      // behaviour of the main-thread code path, which clamps it in
-@@ -7300,9 +7486,79 @@ ScreenMargin AsyncPanZoomController::GetFixedLayerMargins(
+@@ -7300,9 +7486,84 @@ ScreenMargin AsyncPanZoomController::GetFixedLayerMargins(
    return mCompositorFixedLayerMargins;
  }
  
@@ -566,10 +566,15 @@ index 1f48743cce4e..439d95a6ab1b 100644
 +      offset.y += bottomInsetDelta / Metrics().GetZoom();
 +      break;
 +  }
++  const CSSPoint oldOffset = Metrics().GetVisualScrollOffset();
 +  Metrics().ClampAndSetVisualScrollOffset(offset);
 +  Metrics().RecalculateLayoutViewportOffset();
++
++  const CSSPoint offsetDelta = Metrics().GetVisualScrollOffset() - oldOffset;
 +  for (auto& sampledState : mSampledState) {
-+    sampledState.UpdateScrollProperties(Metrics());
++    sampledState.UpdateScrollPropertiesWithRelativeDelta(Metrics(),
++                                                         offsetDelta);
++    sampledState.ClampVisualScrollOffset(Metrics());
 +  }
 +
 +  // Smooth scrolls to a point on the page, such as scroll snapping, keep
