@@ -89,7 +89,7 @@ enum TabContextMenu {
     
     private static func closeTabAction(for tab: Tab, dataSource: TabContextMenuDataSource) -> UIAction {
         return UIAction(
-            title: NSLocalizedString("Close Tab"),
+            title: NSLocalizedString("Close Tab", comment: "Tab context menu"),
             image: UIImage(systemName: "xmark"),
             attributes: .destructive
         ) { _ in
