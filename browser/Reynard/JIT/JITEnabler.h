@@ -19,6 +19,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 NS_SWIFT_NAME(enableJIT(forPID:hasTXMSupport:));
 
+- (void)prewarm NS_SWIFT_NAME(prewarm());
+
 - (void)detachAllJITSessions NS_SWIFT_NAME(detachAllJITSessions());
 
 @end
