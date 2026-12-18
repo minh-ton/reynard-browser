@@ -9,7 +9,6 @@ import UIKit
 
 protocol TabOverviewDataSource: TabContextMenuDataSource {
     func selectTab(at index: Int, mode: TabMode)
-    func closeTab(at index: Int, mode: TabMode)
     func moveTab(from sourceIndex: Int, to destinationIndex: Int, mode: TabMode)
     func moveTab(withID tabID: UUID, to destinationIndex: Int)
     func captureThumbnail(forTabAt index: Int, mode: TabMode)

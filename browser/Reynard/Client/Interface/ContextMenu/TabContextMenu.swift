@@ -9,6 +9,7 @@ import UIKit
 
 protocol TabContextMenuDataSource: TabListSource {
     func arrangeTabs(by arrangement: TabArrangement, mode: TabMode)
+    func closeTab(at index: Int, mode: TabMode)
     func closeTabs(otherThan tab: Tab)
 }
 
@@ -25,8 +26,13 @@ enum TabContextMenu {
         }
         
         var bottomActions: [UIMenuElement] = []
-        if tabCount(for: tab, in: dataSource) >= 2 {
+        let hasOtherTabs = tabCount(for: tab, in: dataSource) >= 2
+        if hasOtherTabs {
             bottomActions.append(arrangeMenu(for: tab, dataSource: dataSource))
+        }
+        
+        bottomActions.append(closeTabAction(for: tab, dataSource: dataSource))
+        if hasOtherTabs {
             bottomActions.append(closeOtherTabsAction(for: tab, dataSource: dataSource))
         }
         
@@ -53,8 +59,12 @@ enum TabContextMenu {
         return { previewController }
     }
     
+    private static func tabs(for tab: Tab, in dataSource: TabListSource) -> [Tab] {
+        return tab.isPrivate ? dataSource.privateTabs : dataSource.regularTabs
+    }
+    
     private static func tabCount(for tab: Tab, in dataSource: TabListSource) -> Int {
-        return (tab.isPrivate ? dataSource.privateTabs : dataSource.regularTabs).count
+        return tabs(for: tab, in: dataSource).count
     }
     
     private static func arrangeMenu(for tab: Tab, dataSource: TabContextMenuDataSource) -> UIMenu {
@@ -75,6 +85,20 @@ enum TabContextMenu {
             image: UIImage(systemName: "arrow.up.arrow.down"),
             children: [arrangeByTitle, arrangeByWebsite]
         )
+    }
+    
+    private static func closeTabAction(for tab: Tab, dataSource: TabContextMenuDataSource) -> UIAction {
+        return UIAction(
+            title: NSLocalizedString("Close Tab"),
+            image: UIImage(systemName: "xmark"),
+            attributes: .destructive
+        ) { _ in
+            guard let index = tabs(for: tab, in: dataSource).firstIndex(where: { $0 === tab }) else {
+                return
+            }
+            
+            dataSource.closeTab(at: index, mode: tab.mode)
+        }
     }
     
     private static func closeOtherTabsAction(for tab: Tab, dataSource: TabContextMenuDataSource) -> UIAction {
