@@ -24,9 +24,16 @@ index d7248d61feb9..74e35b2a1a8f 100644
 -  focus(node) {
 -    this.autofill?.focus(node);
 +  focus(node, sourceActor = this) {
-+    const autofill = node?.isOneTimeCode
-+      ? lazy.gAutofillManager.ensure(this.sessionId, this.eventDispatcher, this)
-+      : this.autofill;
++    // One-time-code and contact/address/card fields are never "added" like
++    // login forms, so start the session when they are focused.
++    const autofill =
++      node?.isOneTimeCode || node?.formAutocomplete
++        ? lazy.gAutofillManager.ensure(
++            this.sessionId,
++            this.eventDispatcher,
++            this
++          )
++        : this.autofill;
 +    if (node?.isOneTimeCode) {
 +      this.focusedOneTimeCodeActor = sourceActor;
 +    } else {
