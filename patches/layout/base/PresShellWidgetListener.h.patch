@@ -1,0 +1,14 @@
+diff --git a/layout/base/PresShellWidgetListener.h b/layout/base/PresShellWidgetListener.h
+index 9b8888dd408c..7f140735c0e7 100644
+--- a/layout/base/PresShellWidgetListener.h
++++ b/layout/base/PresShellWidgetListener.h
+@@ -58,7 +58,8 @@ class PresShellWidgetListener final : public nsIWidgetListener {
+   }
+   void WindowResized(nsIWidget*, const LayoutDeviceIntSize&) override;
+   void DynamicToolbarMaxHeightChanged(mozilla::ScreenIntCoord aHeight) override;
+-  void DynamicToolbarOffsetChanged(mozilla::ScreenIntCoord aOffset) override;
++  void DynamicToolbarOffsetChanged(mozilla::ScreenIntCoord aOffset,
++                                   bool aIsAnimating) override;
+   void KeyboardHeightChanged(mozilla::ScreenIntCoord aHeight) override;
+   void AndroidPipModeChanged(bool) override;
+   MOZ_CAN_RUN_SCRIPT_BOUNDARY

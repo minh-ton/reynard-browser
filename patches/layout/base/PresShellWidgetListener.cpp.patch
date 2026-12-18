@@ -1,0 +1,25 @@
+diff --git a/layout/base/PresShellWidgetListener.cpp b/layout/base/PresShellWidgetListener.cpp
+index b70d69fd9a36..f8799d5d2e23 100644
+--- a/layout/base/PresShellWidgetListener.cpp
++++ b/layout/base/PresShellWidgetListener.cpp
+@@ -159,17 +159,17 @@ void PresShellWidgetListener::DynamicToolbarMaxHeightChanged(
+ }
+ 
+ void PresShellWidgetListener::DynamicToolbarOffsetChanged(
+-    ScreenIntCoord aOffset) {
++    ScreenIntCoord aOffset, bool aIsAnimating) {
+   MOZ_ASSERT(XRE_IsParentProcess(),
+              "Should be only called for the browser parent process");
+   CallOnAllRemoteChildren(
+-      [aOffset](dom::BrowserParent* aBrowserParent) -> CallState {
++      [aOffset, aIsAnimating](dom::BrowserParent* aBrowserParent) -> CallState {
+         // Skip background tabs.
+         if (!aBrowserParent->GetDocShellIsActive()) {
+           return CallState::Continue;
+         }
+ 
+-        aBrowserParent->DynamicToolbarOffsetChanged(aOffset);
++        aBrowserParent->DynamicToolbarOffsetChanged(aOffset, aIsAnimating);
+         return CallState::Stop;
+       });
+ }

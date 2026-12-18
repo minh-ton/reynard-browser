@@ -244,7 +244,8 @@ final class ContentView: UIView {
         bottom: CGFloat,
         scrollBottomInset: CGFloat,
         anchor: GeckoDynamicToolbarAnchor,
-        refresh: Bool = false
+        refresh: Bool = false,
+        isAnimating: Bool = false
     ) {
         let contentBottomOffset = -bottom
         let offsetsChanged = top != toolbarTopOffset
@@ -259,7 +260,7 @@ final class ContentView: UIView {
         toolbarTopOffset = top
         self.contentBottomOffset = contentBottomOffset
         contentBottomInset = scrollBottomInset
-        updateToolbarLayout(anchor: anchorsBottom ? .bottom : anchor)
+        updateToolbarLayout(anchor: anchorsBottom ? .bottom : anchor, isAnimating: isAnimating)
     }
     
     func configureLayout(
@@ -280,7 +281,10 @@ final class ContentView: UIView {
         )
     }
     
-    private func updateToolbarLayout(anchor: GeckoDynamicToolbarAnchor = .topWhenAtTop) {
+    private func updateToolbarLayout(
+        anchor: GeckoDynamicToolbarAnchor = .topWhenAtTop,
+        isAnimating: Bool = false
+    ) {
         webContentView.setHiddenTopBarHeight(toolbarTopOffset)
         session?.setDynamicToolbarMaxHeight(dynamicToolbarMaxHeight, minHeight: dynamicToolbarMinHeight)
         session?.setContentOffsets(
@@ -290,7 +294,8 @@ final class ContentView: UIView {
             scrollTopInset: scrollTopInset,
             bottomInset: contentBottomInset,
             contentTranslationY: transform.ty,
-            anchor: anchor
+            anchor: anchor,
+            isAnimating: isAnimating
         )
     }
     

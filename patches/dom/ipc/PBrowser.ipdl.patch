@@ -1,5 +1,5 @@
 diff --git a/dom/ipc/PBrowser.ipdl b/dom/ipc/PBrowser.ipdl
-index 0c52be9aa0a7..49c2693b2c38 100644
+index 0c52be9aa0a7..dc5c30fd251f 100644
 --- a/dom/ipc/PBrowser.ipdl
 +++ b/dom/ipc/PBrowser.ipdl
 @@ -40,6 +40,7 @@ include "mozilla/ipc/TransportSecurityInfoUtils.h";
@@ -38,7 +38,7 @@ index 0c52be9aa0a7..49c2693b2c38 100644
  
      /**
       * Used to set the current text of the status tooltip.
-@@ -705,7 +713,8 @@ child:
+@@ -705,9 +713,10 @@ child:
  
      async UpdateRemoteStyle(StyleImageRendering aImageRendering);
  
@@ -46,7 +46,10 @@ index 0c52be9aa0a7..49c2693b2c38 100644
 +    async DynamicToolbarMaxHeightChanged(ScreenIntCoord height,
 +                                         ScreenIntCoord minHeight);
  
-     async DynamicToolbarOffsetChanged(ScreenIntCoord offset);
+-    async DynamicToolbarOffsetChanged(ScreenIntCoord offset);
++    async DynamicToolbarOffsetChanged(ScreenIntCoord offset, bool isAnimating);
+ 
+     async KeyboardHeightChanged(ScreenIntCoord height);
  
 @@ -797,6 +806,9 @@ child:
      [Priority=input]

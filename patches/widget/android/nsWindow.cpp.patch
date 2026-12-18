@@ -1,0 +1,18 @@
+diff --git a/widget/android/nsWindow.cpp b/widget/android/nsWindow.cpp
+index 3f6afca01a9f..e7fe9e5927cf 100644
+--- a/widget/android/nsWindow.cpp
++++ b/widget/android/nsWindow.cpp
+@@ -3878,11 +3878,11 @@ void nsWindow::UpdateDynamicToolbarMaxHeight(ScreenIntCoord aHeight) {
+ 
+ void nsWindow::UpdateDynamicToolbarOffset(ScreenIntCoord aOffset) {
+   if (mWidgetListener) {
+-    mWidgetListener->DynamicToolbarOffsetChanged(aOffset);
++    mWidgetListener->DynamicToolbarOffsetChanged(aOffset, false);
+   }
+ 
+   if (mAttachedWidgetListener) {
+-    mAttachedWidgetListener->DynamicToolbarOffsetChanged(aOffset);
++    mAttachedWidgetListener->DynamicToolbarOffsetChanged(aOffset, false);
+   }
+ }
+ 

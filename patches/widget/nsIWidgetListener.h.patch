@@ -1,0 +1,14 @@
+diff --git a/widget/nsIWidgetListener.h b/widget/nsIWidgetListener.h
+index bafc97acb2a8..cdcf8777cf63 100644
+--- a/widget/nsIWidgetListener.h
++++ b/widget/nsIWidgetListener.h
+@@ -80,7 +80,8 @@ class nsIWidgetListener {
+ 
+   virtual void DynamicToolbarMaxHeightChanged(mozilla::ScreenIntCoord aHeight) {
+   }
+-  virtual void DynamicToolbarOffsetChanged(mozilla::ScreenIntCoord aOffset) {}
++  virtual void DynamicToolbarOffsetChanged(mozilla::ScreenIntCoord aOffset,
++                                           bool aIsAnimating) {}
+   /** Called when the software keyboard appears/disappears. */
+   virtual void KeyboardHeightChanged(mozilla::ScreenIntCoord aHeight) {}
+   virtual void AndroidPipModeChanged(bool) {}

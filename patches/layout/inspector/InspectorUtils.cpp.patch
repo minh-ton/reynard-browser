@@ -1,0 +1,13 @@
+diff --git a/layout/inspector/InspectorUtils.cpp b/layout/inspector/InspectorUtils.cpp
+index 4d7f9c3f2e18..b6ff47a44408 100644
+--- a/layout/inspector/InspectorUtils.cpp
++++ b/layout/inspector/InspectorUtils.cpp
+@@ -1334,7 +1334,7 @@ void InspectorUtils::SetVerticalClipping(GlobalObject&,
+   const mozilla::ScreenCoord screenOffset = ViewAs<ScreenPixel>(
+       layoutOffset, PixelCastJustification::LayoutDeviceIsScreenForBounds);
+   const mozilla::ScreenIntCoord offset = screenOffset.Rounded();
+-  parent->DynamicToolbarOffsetChanged(offset);
++  parent->DynamicToolbarOffsetChanged(offset, false);
+ 
+   RefPtr<nsIWidget> widget = canonical->GetParentProcessWidgetContaining();
+   if (!widget) {

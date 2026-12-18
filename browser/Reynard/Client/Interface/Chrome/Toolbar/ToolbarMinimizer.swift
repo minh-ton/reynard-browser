@@ -107,6 +107,7 @@ final class ToolbarMinimizer {
         
         let isVerticalPan = !isAlmostHorizontal(CGPoint(x: translation.x, y: verticalTranslation)) || flags.contains(.hasMoved)
         guard !delegate.toolbarMinimizerIsAtBottom, isVerticalPan else {
+            delegate.toolbarMinimizer(self, didTrackDistance: trackedDistance)
             return
         }
         

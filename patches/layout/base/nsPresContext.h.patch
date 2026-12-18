@@ -1,5 +1,5 @@
 diff --git a/layout/base/nsPresContext.h b/layout/base/nsPresContext.h
-index 8bd597c5c238..ea66e26f68e2 100644
+index 8bd597c5c238..5fe53cd85feb 100644
 --- a/layout/base/nsPresContext.h
 +++ b/layout/base/nsPresContext.h
 @@ -394,10 +394,12 @@ class nsPresContext : public nsISupports,
@@ -17,7 +17,17 @@ index 8bd597c5c238..ea66e26f68e2 100644
  
    /**
     * Returns true if we are using the dynamic toolbar.
-@@ -415,6 +417,7 @@ class nsPresContext : public nsISupports,
+@@ -407,7 +409,8 @@ class nsPresContext : public nsISupports,
+   /*
+    * |aOffset| must be offset from the bottom edge of the ICB and it's negative.
+    */
+-  void UpdateDynamicToolbarOffset(mozilla::ScreenIntCoord aOffset);
++  void UpdateDynamicToolbarOffset(mozilla::ScreenIntCoord aOffset,
++                                  bool aIsAnimating);
+ 
+   mozilla::ScreenIntCoord GetDynamicToolbarMaxHeight() const {
+     MOZ_ASSERT_IF(mDynamicToolbarMaxHeight > 0,
+@@ -415,6 +418,7 @@ class nsPresContext : public nsISupports,
      return mDynamicToolbarMaxHeight;
    }
  
@@ -25,7 +35,7 @@ index 8bd597c5c238..ea66e26f68e2 100644
    nscoord GetDynamicToolbarMaxHeightInAppUnits() const;
  
    mozilla::ScreenIntCoord GetDynamicToolbarHeight() const {
-@@ -434,18 +437,16 @@ class nsPresContext : public nsISupports,
+@@ -434,18 +438,16 @@ class nsPresContext : public nsISupports,
    bool IsKeyboardVisibleOnOverlaysContent() const;
  
    /**
@@ -49,7 +59,7 @@ index 8bd597c5c238..ea66e26f68e2 100644
  
    /**
     * Returns the state of the dynamic toolbar.
-@@ -1285,6 +1286,8 @@ class nsPresContext : public nsISupports,
+@@ -1285,6 +1287,8 @@ class nsPresContext : public nsISupports,
    nsSize mSizeForViewportUnits;
    // The maximum height of the dynamic toolbar on mobile.
    mozilla::ScreenIntCoord mDynamicToolbarMaxHeight;
@@ -58,3 +68,14 @@ index 8bd597c5c238..ea66e26f68e2 100644
    mozilla::ScreenIntCoord mDynamicToolbarHeight;
    // Safe area insets support
    mozilla::LayoutDeviceIntMargin mSafeAreaInsets;
+@@ -1459,6 +1463,10 @@ class nsPresContext : public nsISupports,
+ 
+   unsigned mUserInputEventsAllowed : 1;
+ 
++  // Whether fixed elements still need a reflow for a toolbar offset that
++  // changed while the toolbar was animating.
++  unsigned mDynamicToolbarNeedsFixedFramesReflow : 1;
++
+ #ifdef DEBUG
+   unsigned mInitialized : 1;
+ #endif

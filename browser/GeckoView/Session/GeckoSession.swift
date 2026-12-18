@@ -617,7 +617,8 @@ public class GeckoSession {
         scrollTopInset: CGFloat,
         bottomInset: CGFloat,
         contentTranslationY: CGFloat,
-        anchor: GeckoDynamicToolbarAnchor
+        anchor: GeckoDynamicToolbarAnchor,
+        isAnimating: Bool
     ) {
         window?.setContentOffsets(
             top,
@@ -626,7 +627,8 @@ public class GeckoSession {
             scrollTopInset: scrollTopInset,
             bottomInset: bottomInset,
             contentTranslationY: contentTranslationY,
-            anchor: anchor
+            anchor: anchor,
+            isAnimating: isAnimating
         )
     }
 }

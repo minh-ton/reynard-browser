@@ -1,5 +1,5 @@
 diff --git a/dom/ipc/BrowserChild.h b/dom/ipc/BrowserChild.h
-index 1d870477a7b8..15bf3b9759cb 100644
+index 1d870477a7b8..565fde69e461 100644
 --- a/dom/ipc/BrowserChild.h
 +++ b/dom/ipc/BrowserChild.h
 @@ -10,6 +10,7 @@
@@ -10,7 +10,7 @@ index 1d870477a7b8..15bf3b9759cb 100644
  #include "mozilla/dom/CoalescedMouseData.h"
  #include "mozilla/dom/CoalescedTouchData.h"
  #include "mozilla/dom/CoalescedWheelData.h"
-@@ -275,7 +276,8 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
+@@ -275,10 +276,11 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
  
    MOZ_CAN_RUN_SCRIPT_BOUNDARY
    mozilla::ipc::IPCResult RecvDynamicToolbarMaxHeightChanged(
@@ -19,7 +19,11 @@ index 1d870477a7b8..15bf3b9759cb 100644
 +      const mozilla::ScreenIntCoord& aMinHeight);
  
    mozilla::ipc::IPCResult RecvDynamicToolbarOffsetChanged(
-       const mozilla::ScreenIntCoord& aOffset);
+-      const mozilla::ScreenIntCoord& aOffset);
++      const mozilla::ScreenIntCoord& aOffset, const bool& aIsAnimating);
+ 
+   mozilla::ipc::IPCResult RecvKeyboardHeightChanged(
+       const mozilla::ScreenIntCoord& aHeight);
 @@ -348,6 +350,10 @@ class BrowserChild final : public nsMessageManagerScriptExecutor,
    mozilla::ipc::IPCResult RecvNormalPriorityRealKeyEvent(
        const mozilla::WidgetKeyboardEvent& aEvent, const nsID& aUUID);

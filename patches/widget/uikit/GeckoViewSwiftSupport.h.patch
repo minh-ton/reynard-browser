@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/GeckoViewSwiftSupport.h b/widget/uikit/GeckoViewSwiftSupport.h
-index d91f21ba1ab2..f0c13887d078 100644
+index d91f21ba1ab2..042888bd9df9 100644
 --- a/widget/uikit/GeckoViewSwiftSupport.h
 +++ b/widget/uikit/GeckoViewSwiftSupport.h
 @@ -23,11 +23,131 @@
@@ -134,7 +134,7 @@ index d91f21ba1ab2..f0c13887d078 100644
  @end
  
  @protocol GeckoProcessExtension <NSObject>
-@@ -35,38 +155,101 @@
+@@ -35,38 +155,102 @@
  @end
  
  @protocol EventCallback <NSObject>
@@ -188,7 +188,8 @@ index d91f21ba1ab2..f0c13887d078 100644
 +           scrollTopInset:(CGFloat)scrollTopInset
 +              bottomInset:(CGFloat)bottomInset
 +      contentTranslationY:(CGFloat)contentTranslationY
-+                   anchor:(GeckoDynamicToolbarAnchor)anchor;
++                   anchor:(GeckoDynamicToolbarAnchor)anchor
++              isAnimating:(BOOL)isAnimating;
 +- (void)setContentTranslation:(CGPoint)translation clipTop:(CGFloat)clipTop;
 +- (void)updateScreenOrientation:(NSInteger)interfaceOrientation;
 +
