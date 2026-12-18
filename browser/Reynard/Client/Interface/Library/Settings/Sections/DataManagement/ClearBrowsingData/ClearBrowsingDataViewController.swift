@@ -205,6 +205,7 @@ final class ClearBrowsingDataViewController: SettingsTableViewController {
         
         if selectedCategories.contains(.browsingHistory) {
             HistoryStore.shared.clearVisits(since: nil)
+            SiteMetadataStore.shared.removeAllMetadata()
         }
         
         if selectedCategories.contains(.downloadedFiles) {

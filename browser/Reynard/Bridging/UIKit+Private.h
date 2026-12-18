@@ -191,4 +191,27 @@ extern void _UIUpdateRequestDeactivate(_UIUpdateRequest *request, uint32_t reaso
 @property(nonatomic) BOOL hidesSourceView;
 @end
 
+@interface UIApplication (Homepage)
+- (void)_performBlockAfterCATransactionCommits:(void (^)(void))block;
+@end
+
+@interface _UIVisualEffectViewBackdropCaptureGroup : NSObject
+@property(copy, nonatomic, nullable) NSString *groupName;
+@end
+
+@interface _UIVisualEffectBackdropView : UIView
+@property(nonatomic) NSInteger renderMode;
+@property(readonly, nonatomic) _UIVisualEffectViewBackdropCaptureGroup *captureGroup;
+@end
+
+@interface UIViewController (Homepage)
+- (void)viewDidMoveToWindow:(nullable UIWindow *)window shouldAppearOrDisappear:(BOOL)shouldAppearOrDisappear;
+@end
+
+@interface UIVisualEffectView (Homepage)
+- (nullable UIView *)_captureView;
+- (void)_setCaptureView:(nullable UIView *)captureView;
+- (void)_setGroupName:(nullable NSString *)groupName;
+@end
+
 NS_ASSUME_NONNULL_END

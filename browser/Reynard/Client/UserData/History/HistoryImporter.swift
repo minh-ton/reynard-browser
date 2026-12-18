@@ -121,6 +121,8 @@ enum HistoryImporter {
         
         if report.importedRecordCount > 0 {
             NotificationCenter.default.post(name: .historyStoreDidChange, object: store)
+            store.clearFrequentSites()
+            store.recomputeFrequentSites()
         }
         
         return report

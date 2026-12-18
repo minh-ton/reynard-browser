@@ -7,38 +7,23 @@
 
 import UIKit
 
-extension HomepageRootViewController: FrequentlyVisitedRowDelegate {
-    enum SiteMetadataState {
-        case loading(Task<Void, Never>)
-        case loaded(SiteMetadataSnapshot)
-        
-        func cancelLoad() {
-            guard case let .loading(task) = self else {
-                return
-            }
-            
-            task.cancel()
-        }
-    }
-    
+extension HomepageRootViewController {
     // MARK: - Frequently Visited
     
     func reloadFrequentlyVisitedSites() {
-        frequentlyVisitedSites = historyStore.frequentSites(
-            limit: Prefs.HomepageSettings.frequentlyVisitedSiteCount,
-            minVisitCount: 3
-        ).items
-        let retainedURLs = Set(frequentlyVisitedSites.map(\.url))
-        siteMetadataStates = siteMetadataStates.filter { url, state in
-            if retainedURLs.contains(url) {
-                return true
-            }
-            
-            state.cancelLoad()
-            return false
+        let sites = historyStore.frequentSites(limit: Prefs.HomepageSettings.frequentlyVisitedSiteCount)
+        guard sites != frequentlyVisitedSites else {
+            return
         }
         
-        metadataStore.prune(keeping: frequentlyVisitedSites.map(\.url))
+        sites.forEach { metadataStore.retainMetadata(for: $0.url) }
+        frequentlyVisitedSites.forEach { metadataStore.releaseMetadata(for: $0.url) }
+        frequentlyVisitedSites = sites
+        
+        let retainedURLs = Set(frequentlyVisitedSites.map(\.url))
+        siteMetadata = siteMetadata.filter { url, _ in
+            return retainedURLs.contains(url)
+        }
     }
     
     func configureFrequentlyVisitedSiteCell(_ cell: FrequentlyVisitedSiteCollectionViewCell, url: URL) {
@@ -46,7 +31,9 @@ extension HomepageRootViewController: FrequentlyVisitedRowDelegate {
             return
         }
         
-        cell.configure(site: site, metadata: metadata(for: site))
+        cell.setUsesVibrantAppearance(usesVibrantAppearance)
+        cell.configure(site: site, metadata: siteMetadata[url])
+        requestMetadata(for: site)
     }
     
     func frequentlyVisitedSiteContextMenuConfiguration(url: URL, sourceView: UIView) -> UIContextMenuConfiguration? {
@@ -79,8 +66,8 @@ extension HomepageRootViewController: FrequentlyVisitedRowDelegate {
         delegate?.homepageDidRequestOpenURL(url, disposition: .currentTab)
     }
     
-    func cancelMetadataLoads() {
-        siteMetadataStates.values.forEach { $0.cancelLoad() }
+    func releaseFrequentlyVisitedMetadata() {
+        frequentlyVisitedSites.forEach { metadataStore.releaseMetadata(for: $0.url) }
     }
     
     private func frequentlyVisitedSite(url: URL) -> HistorySiteSnapshot? {
@@ -89,50 +76,23 @@ extension HomepageRootViewController: FrequentlyVisitedRowDelegate {
     
     // MARK: - Metadata
     
-    private func metadata(for site: HistorySiteSnapshot) -> SiteMetadataSnapshot? {
-        if case let .loaded(metadata) = siteMetadataStates[site.url] {
-            return metadata
-        }
-        
-        if let cachedMetadata = metadataStore.cachedMetadata(for: site.url) {
-            siteMetadataStates[site.url] = .loaded(cachedMetadata)
-            return cachedMetadata
-        }
-        
-        loadMetadata(for: site.url)
-        return nil
-    }
-    
-    private func loadMetadata(for url: URL) {
-        guard siteMetadataStates[url] == nil else {
-            return
-        }
-        
-        let task = Task { [weak self] in
-            guard let self else {
+    private func requestMetadata(for site: HistorySiteSnapshot) {
+        let url = site.url
+        metadataStore.requestMetadata(for: url) { [weak self] metadata in
+            guard let self,
+                  let metadata,
+                  let site = self.frequentlyVisitedSite(url: url),
+                  self.siteMetadata[url] != metadata else {
                 return
             }
             
-            let metadata = await self.metadataStore.metadata(for: url)
-            guard !Task.isCancelled else {
+            self.siteMetadata[url] = metadata
+            guard let indexPath = self.dataSource.indexPath(for: .frequentlyVisitedSite(url)),
+                  let cell = self.collectionView.cellForItem(at: indexPath) as? FrequentlyVisitedSiteCollectionViewCell else {
                 return
             }
             
-            await MainActor.run {
-                guard let metadata,
-                      self.frequentlyVisitedSite(url: url) != nil else {
-                    self.siteMetadataStates[url] = nil
-                    return
-                }
-                
-                self.siteMetadataStates[url] = .loaded(metadata)
-                if let indexPath = self.dataSource.indexPath(for: .frequentlyVisited),
-                   let cell = self.collectionView.cellForItem(at: indexPath) as? FrequentlyVisitedRowCollectionViewCell {
-                    cell.reconfigureSite(url: url)
-                }
-            }
+            cell.configure(site: site, metadata: metadata)
         }
-        
-        siteMetadataStates[url] = .loading(task)
     }
 }

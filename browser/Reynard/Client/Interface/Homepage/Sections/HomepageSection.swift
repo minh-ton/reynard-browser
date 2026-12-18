@@ -28,17 +28,28 @@ nonisolated enum HomepageSection: CaseIterable, Hashable {
             .recentlyClosedTabs,
         ]
     }
+    
+    var isSiteSection: Bool {
+        switch self {
+        case .favorites, .frequentlyVisited, .recentlyClosedTabs:
+            return true
+        case .recommendation, .privateBrowsing:
+            return false
+        }
+    }
 }
 
 nonisolated enum HomepageItem: Hashable {
     case recommendation(HomepageRecommendation)
     case privateBrowsing
     case favorite(guid: String)
-    case frequentlyVisited
+    case frequentlyVisitedSite(URL)
     case recentlyClosedTab(UUID)
 }
 
 protocol HomepageSectionDelegate: AnyObject {
+    var homepageShouldDeferLoadingContentUntilKeyboardAnimatesIn: Bool { get }
+    
     func homepageDidRequestOpenURL(_ url: URL, disposition: TabOpenDisposition)
     func homepageDidRequestShareURL(_ url: URL, sourceView: UIView)
     func homepageDidRequestHideFromSuggestions(siteID: Int64)

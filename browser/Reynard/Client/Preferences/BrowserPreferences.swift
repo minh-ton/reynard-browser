@@ -753,6 +753,23 @@ final class BrowserPreferences {
             }
         }
         
+        static var wallpaperUsesLightForeground: Bool? {
+            get {
+                switch prefs.integer(forSetting: "HomepageSettings", key: "wallpaperForeground") {
+                case 1:
+                    return true
+                case 2:
+                    return false
+                default:
+                    return nil
+                }
+            }
+            set {
+                let rawValue = newValue.map { $0 ? 1 : 2 } ?? 0
+                prefs.set(rawValue, forSetting: "HomepageSettings", key: "wallpaperForeground")
+            }
+        }
+        
         static var donationRecommendationShowTime: Date {
             get {
                 return Date(timeIntervalSince1970: prefs.double(forSetting: "HomepageSettings", key: "donationRecommendationShowTime"))

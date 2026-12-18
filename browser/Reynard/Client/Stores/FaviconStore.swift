@@ -21,14 +21,18 @@ final class FaviconStore {
     }
     
     static let shared = FaviconStore()
+    static let siteIconSize: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 76 : 60
     
-    private static let expirationDays = 30
     private static let databaseName = "Favicons"
     private static let imageFilePrefix = "img-"
     private static let maxHTMLBytes = 768 * 1024
     private static let maxImageBytes = 2 * 1024 * 1024
     private static let maxRedirectDepth = 3
     private static let minimumTouchIconSideLength = 57
+    private static let defaultMaximumIconSize: CGFloat = 72
+    private static let successfulRequestInterval: TimeInterval = 4 * 24 * 60 * 60
+    private static let failedResponseRequestInterval: TimeInterval = 7 * 24 * 60 * 60
+    private static let interruptedRequestInterval: TimeInterval = 60 * 60
     private static let safariSharedUIFramework = dlopen(
         "/System/Library/PrivateFrameworks/SafariSharedUI.framework/SafariSharedUI",
         RTLD_LAZY
@@ -85,11 +89,60 @@ final class FaviconStore {
         let url: URL
     }
     
+    private struct CachedIcon {
+        let image: UIImage
+        let transparencyAnalysisResult: Int
+    }
+    
+    private struct FetchRecord {
+        let lastRequestDate: Date
+        let lastRequestWasInUserLoadedWebpage: Bool
+        let requestDidSucceed: Bool
+        let lastResponseStatusCode: Int
+        let higherPriorityIconDownloadFailedDueToNetworkError: Bool
+    }
+    
+    private struct FetchResult {
+        let icon: CachedIcon?
+        let requestDidSucceed: Bool
+        let statusCode: Int
+        let higherPriorityIconDownloadFailedDueToNetworkError: Bool
+    }
+    
+    private struct CandidateFetchResult {
+        let icon: CachedIcon?
+        let lastStatusCode: Int
+        let higherPriorityIconDownloadFailedDueToNetworkError: Bool
+    }
+    
+    private enum NetworkResponse {
+        case success(Data, URLResponse)
+        case failure(statusCode: Int)
+        case networkError
+    }
+    
+    private enum RemoteImageResult {
+        case success(RemoteImage, statusCode: Int)
+        case failure(statusCode: Int)
+        case networkError
+    }
+    
     private let fileManager: FileManager
     private let storage: StorageURLs
     private let stateQueue = DispatchQueue(label: "com.minh-ton.Reynard.FaviconStore.Queue", qos: .userInitiated)
+    private let diskQueue = DispatchQueue(label: "com.minh-ton.Reynard.FaviconStore.DiskQueue", qos: .utility)
     private var database: OpaquePointer?
     private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+    private let maximumScreenScale: CGFloat
+    
+    private let memoryLock = NSLock()
+    private var isMemoryCacheLoaded = false
+    private var associations: [String: String] = [:]
+    private var storedTransparencyAnalysisResults: [String: Int] = [:]
+    private var icons: [String: CachedIcon] = [:]
+    private var missingImageKeys: Set<String> = []
+    private var fetchRecords: [String: FetchRecord] = [:]
+    private var pendingIconLoads: [String: [(CachedIcon?) -> Void]] = [:]
     
     private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.default
@@ -119,12 +172,15 @@ final class FaviconStore {
         options: []
     )
     
-    private var activeRequests: [String: Task<UIImage?, Never>] = [:]
+    private var activeRequests: [String: Task<CachedIcon?, Never>] = [:]
+    private var requestedIconSizes: [String: CGFloat] = [:]
+    private var hostsWithActiveUserLoadedWebpageFetches: Set<String> = []
     
     // MARK: - Lifecycle
     
     init(fileManager: FileManager = .default) {
         self.fileManager = fileManager
+        maximumScreenScale = UIScreen.main.scale
         
         guard let applicationSupportDirectoryURL = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             fatalError("Application Support directory is unavailable")
@@ -144,7 +200,8 @@ final class FaviconStore {
             self.openDatabaseLocked()
             self.configureDatabaseLocked()
             self.createSchemaLocked()
-            self.pruneExpiredEntriesLocked(now: Date())
+            self.deleteUnassociatedImagesLocked()
+            self.loadMemoryCacheLocked()
         }
     }
     
@@ -162,9 +219,7 @@ final class FaviconStore {
     // MARK: - Favicons
     
     func cachedFavicon(for pageURL: URL) -> UIImage? {
-        stateQueue.sync {
-            cachedAssociationImageLocked(for: pageURL, now: Date())?.image
-        }
+        return cachedIcon(for: pageURL)?.image
     }
     
     func cachedFavicon(for pageURLString: String?) -> UIImage? {
@@ -181,94 +236,70 @@ final class FaviconStore {
             return
         }
         
-        stateQueue.async {
-            let image = self.cachedAssociationImageLocked(for: pageURL, now: Date())?.image
-            DispatchQueue.main.async {
-                completion(image)
-            }
+        Task {
+            completion(await self.storedIcon(for: pageURL)?.image)
         }
     }
     
     func cachedFaviconPresentation(for pageURL: URL) -> FaviconPresentation? {
-        stateQueue.sync {
-            guard let cached = cachedAssociationImageLocked(for: pageURL, now: Date()) else {
-                return nil
-            }
-            
-            let analysisResult = transparencyAnalysisResultLocked(
-                for: cached.image,
-                imageKey: cached.association.imageKey
-            )
-            return FaviconPresentation(
-                image: cached.image,
-                shouldInset: Self.shouldInsetIcon(forTransparencyAnalysisResult: analysisResult)
-            )
-        }
+        return cachedIcon(for: pageURL).map { Self.presentation(for: $0) }
     }
     
-    func faviconPresentation(for image: UIImage) -> FaviconPresentation {
-        let analysisResult = Self.transparencyAnalysisResult(for: image)
-        return FaviconPresentation(
-            image: image,
-            shouldInset: Self.shouldInsetIcon(forTransparencyAnalysisResult: analysisResult)
-        )
+    func faviconPresentation(for pageURL: URL, maximumIconSize: CGFloat) async -> FaviconPresentation? {
+        return await icon(for: pageURL, inUserLoadedWebpage: false, maximumIconSize: maximumIconSize)
+            .map { Self.presentation(for: $0) }
     }
     
     func favicon(for pageURL: URL) async -> UIImage? {
-        guard URLUtils.isWebURL(pageURL) else {
-            return nil
-        }
-        
-        if let cachedImage = cachedFavicon(for: pageURL) {
-            return cachedImage
-        }
-        
-        let requestKey = requestScopeKey(for: pageURL)
-        if let activeRequest = stateQueue.sync(execute: { activeRequests[requestKey] }) {
-            return await activeRequest.value
-        }
-        
-        let task = Task<UIImage?, Never>(priority: .utility) { [weak self] in
-            guard let self else {
-                return nil
-            }
-            
-            let image = await self.fetchAndCacheFavicon(for: pageURL)
-            self.stateQueue.async {
-                self.activeRequests[requestKey] = nil
-            }
-            return image
-        }
-        
-        stateQueue.sync {
-            activeRequests[requestKey] = task
-        }
-        return await task.value
+        return await icon(for: pageURL, inUserLoadedWebpage: false)?.image
     }
     
-    func favicon(for pageURL: URL, webAppManifest: Any) async -> UIImage? {
-        let manifestURLs = manifestIconURLs(from: webAppManifest, baseURL: pageURL)
-        let candidates = manifestURLs.map {
+    func favicon(forLoadedPageURL pageURL: URL) async -> UIImage? {
+        return await icon(for: pageURL, inUserLoadedWebpage: true)?.image
+    }
+    
+    func favicon(forLoadedPageURL pageURL: URL, webAppManifest: Any) async -> UIImage? {
+        let manifestCandidates = manifestIconURLs(from: webAppManifest, baseURL: pageURL).map {
             FetchCandidate(url: $0, requiresTouchIconSize: true)
         }
-        
-        if let image = await fetchAndCacheFirstCandidate(candidates, for: pageURL) {
-            return image
+        return await icon(for: pageURL, inUserLoadedWebpage: true, manifestCandidates: manifestCandidates)?.image
+    }
+    
+    func preloadFavicons(for pageURLs: [URL]) {
+        for pageURL in pageURLs {
+            Task(priority: .background) {
+                _ = await self.icon(
+                    for: pageURL,
+                    inUserLoadedWebpage: false,
+                    maximumIconSize: Self.siteIconSize,
+                    priority: .background
+                )
+            }
         }
-        return await favicon(for: pageURL)
     }
     
     func clearCache() {
+        activeRequests.values.forEach { $0.cancel() }
+        activeRequests.removeAll()
+        requestedIconSizes.removeAll()
+        hostsWithActiveUserLoadedWebpageFetches.removeAll()
+        
+        memoryLock.lock()
+        associations.removeAll()
+        storedTransparencyAnalysisResults.removeAll()
+        icons.removeAll()
+        missingImageKeys.removeAll()
+        fetchRecords.removeAll()
+        memoryLock.unlock()
+        
         stateQueue.async {
-            self.activeRequests.values.forEach { $0.cancel() }
-            self.activeRequests.removeAll()
-            
             let imageKeys = self.fetchImageKeysLocked()
             _ = self.executeLocked(
                 """
                 DELETE FROM favicon_associations;
                 DELETE FROM favicon_sources;
                 DELETE FROM favicon_images;
+                DELETE FROM favicon_fetch_records;
                 """
             )
             
@@ -277,6 +308,267 @@ final class FaviconStore {
                 if self.fileManager.fileExists(atPath: imageURL.path) {
                     try? self.fileManager.removeItem(at: imageURL)
                 }
+            }
+        }
+    }
+    
+    private func icon(
+        for pageURL: URL,
+        inUserLoadedWebpage: Bool,
+        maximumIconSize: CGFloat? = nil,
+        manifestCandidates: [FetchCandidate] = [],
+        priority: TaskPriority = .utility
+    ) async -> CachedIcon? {
+        guard URLUtils.isWebURL(pageURL),
+              let host = URLUtils.normalizedHost(pageURL.host) else {
+            return nil
+        }
+        
+        let storedIcon = await storedIcon(for: pageURL)
+        let requestKey = requestScopeKey(for: pageURL)
+        if let activeRequest = activeRequests[requestKey] {
+            addRequestedIconSize(maximumIconSize, for: requestKey)
+            return await activeRequest.value ?? storedIcon
+        }
+        
+        let hasActiveUserLoadedWebpageFetch = !inUserLoadedWebpage && hostsWithActiveUserLoadedWebpageFetches.contains(host)
+        guard !hasActiveUserLoadedWebpageFetch,
+              shouldRequestIcon(forHost: host, inUserLoadedWebpage: inUserLoadedWebpage, hasStoredIcon: storedIcon != nil) else {
+            return storedIcon
+        }
+        
+        addRequestedIconSize(maximumIconSize, for: requestKey)
+        if inUserLoadedWebpage {
+            hostsWithActiveUserLoadedWebpageFetches.insert(host)
+        }
+        
+        let task = Task<CachedIcon?, Never>(priority: priority) { [weak self] in
+            guard let self else {
+                return nil
+            }
+            
+            let result = await self.fetchAndCacheFavicon(
+                for: pageURL,
+                inUserLoadedWebpage: inUserLoadedWebpage,
+                manifestCandidates: manifestCandidates,
+                requestKey: requestKey
+            )
+            self.recordFetch(result, forHost: host, inUserLoadedWebpage: inUserLoadedWebpage)
+            self.activeRequests[requestKey] = nil
+            self.requestedIconSizes[requestKey] = nil
+            if inUserLoadedWebpage {
+                self.hostsWithActiveUserLoadedWebpageFetches.remove(host)
+            }
+            return result.icon
+        }
+        
+        activeRequests[requestKey] = task
+        return await task.value ?? storedIcon
+    }
+    
+    private func addRequestedIconSize(_ maximumIconSize: CGFloat?, for requestKey: String) {
+        guard let maximumIconSize else {
+            return
+        }
+        
+        requestedIconSizes[requestKey] = max(requestedIconSizes[requestKey] ?? 0, maximumIconSize)
+    }
+    
+    private static func presentation(for icon: CachedIcon) -> FaviconPresentation {
+        return FaviconPresentation(
+            image: icon.image,
+            shouldInset: shouldInsetIcon(forTransparencyAnalysisResult: icon.transparencyAnalysisResult)
+        )
+    }
+    
+    // MARK: - Memory Cache
+    
+    private func cachedIcon(for pageURL: URL) -> CachedIcon? {
+        guard let association = memoryAssociation(for: pageURL) else {
+            return nil
+        }
+        
+        memoryLock.lock()
+        let icon = icons[association.imageKey]
+        memoryLock.unlock()
+        
+        if icon == nil {
+            loadIcon(forImageKey: association.imageKey, host: URLUtils.normalizedHost(pageURL.host)) { _ in }
+        }
+        
+        return icon
+    }
+    
+    private func storedIcon(for pageURL: URL) async -> CachedIcon? {
+        if !hasLoadedMemoryCache() {
+            await performLocked {}
+        }
+        
+        guard let association = memoryAssociation(for: pageURL) else {
+            return nil
+        }
+        
+        return await withCheckedContinuation { continuation in
+            loadIcon(forImageKey: association.imageKey, host: URLUtils.normalizedHost(pageURL.host)) { icon in
+                continuation.resume(returning: icon)
+            }
+        }
+    }
+    
+    private func hasLoadedMemoryCache() -> Bool {
+        memoryLock.lock()
+        defer {
+            memoryLock.unlock()
+        }
+        
+        return isMemoryCacheLoaded
+    }
+    
+    private func memoryAssociation(for pageURL: URL) -> SiteAssociation? {
+        let lookupKeys = faviconLookupKeys(for: pageURL)
+        memoryLock.lock()
+        defer {
+            memoryLock.unlock()
+        }
+        
+        for scopeKey in lookupKeys {
+            if let imageKey = associations[scopeKey] {
+                return SiteAssociation(scopeKey: scopeKey, imageKey: imageKey)
+            }
+        }
+        
+        return nil
+    }
+    
+    private func loadIcon(forImageKey imageKey: String, host: String?, completion: @escaping (CachedIcon?) -> Void) {
+        memoryLock.lock()
+        if let icon = icons[imageKey] {
+            memoryLock.unlock()
+            completion(icon)
+            return
+        }
+        
+        if missingImageKeys.contains(imageKey) {
+            memoryLock.unlock()
+            completion(nil)
+            return
+        }
+        
+        if pendingIconLoads[imageKey] != nil {
+            pendingIconLoads[imageKey]?.append(completion)
+            memoryLock.unlock()
+            return
+        }
+        
+        pendingIconLoads[imageKey] = [completion]
+        let storedTransparencyAnalysisResult = storedTransparencyAnalysisResults[imageKey] ?? 0
+        memoryLock.unlock()
+        
+        let imageURL = imageFileURL(for: imageKey)
+        diskQueue.async {
+            let image = UIImage(contentsOfFile: imageURL.path)
+            self.stateQueue.async {
+                guard let image else {
+                    self.removeImageLocked(imageKey)
+                    if let host {
+                        self.removeFetchRecordLocked(forHost: host)
+                    }
+                    self.finishIconLoad(nil, forImageKey: imageKey)
+                    return
+                }
+                
+                let transparencyAnalysisResult = self.transparencyAnalysisResultLocked(
+                    for: image,
+                    imageKey: imageKey,
+                    storedResult: storedTransparencyAnalysisResult
+                )
+                self.finishIconLoad(
+                    CachedIcon(image: image, transparencyAnalysisResult: transparencyAnalysisResult),
+                    forImageKey: imageKey
+                )
+            }
+        }
+    }
+    
+    private func finishIconLoad(_ icon: CachedIcon?, forImageKey imageKey: String) {
+        memoryLock.lock()
+        if let icon {
+            icons[imageKey] = icon
+            storedTransparencyAnalysisResults[imageKey] = icon.transparencyAnalysisResult
+        }
+        let completions = pendingIconLoads.removeValue(forKey: imageKey) ?? []
+        memoryLock.unlock()
+        
+        completions.forEach { $0(icon) }
+    }
+    
+    private func cacheIconInMemory(_ icon: CachedIcon, imageKey: String, scopeKey: String) {
+        memoryLock.lock()
+        associations[scopeKey] = imageKey
+        icons[imageKey] = icon
+        storedTransparencyAnalysisResults[imageKey] = icon.transparencyAnalysisResult
+        missingImageKeys.remove(imageKey)
+        memoryLock.unlock()
+    }
+    
+    private func shouldRequestIcon(forHost host: String, inUserLoadedWebpage: Bool, hasStoredIcon: Bool) -> Bool {
+        memoryLock.lock()
+        let record = fetchRecords[host]
+        memoryLock.unlock()
+        
+        guard let record else {
+            return !hasStoredIcon
+        }
+        
+        guard inUserLoadedWebpage else {
+            return false
+        }
+        
+        guard record.lastRequestWasInUserLoadedWebpage else {
+            return true
+        }
+        
+        let timeSinceLastRequest = Date().timeIntervalSince(record.lastRequestDate)
+        let didSucceedWithoutNetworkError = record.requestDidSucceed && !record.higherPriorityIconDownloadFailedDueToNetworkError
+        if didSucceedWithoutNetworkError {
+            return timeSinceLastRequest > Self.successfulRequestInterval
+        }
+        
+        let statusCode = record.lastResponseStatusCode
+        let isFailedResponse = statusCode > 399 || statusCode == 204 || statusCode == 205
+        if isFailedResponse {
+            return timeSinceLastRequest > Self.failedResponseRequestInterval
+        }
+        
+        guard record.requestDidSucceed else {
+            return true
+        }
+        
+        return timeSinceLastRequest > Self.interruptedRequestInterval
+    }
+    
+    private func recordFetch(_ result: FetchResult, forHost host: String, inUserLoadedWebpage: Bool) {
+        let record = FetchRecord(
+            lastRequestDate: Date(),
+            lastRequestWasInUserLoadedWebpage: inUserLoadedWebpage,
+            requestDidSucceed: result.requestDidSucceed,
+            lastResponseStatusCode: result.statusCode,
+            higherPriorityIconDownloadFailedDueToNetworkError: result.higherPriorityIconDownloadFailedDueToNetworkError
+        )
+        
+        memoryLock.lock()
+        fetchRecords[host] = record
+        memoryLock.unlock()
+        
+        stateQueue.async {
+            self.saveFetchRecordLocked(record, forHost: host)
+        }
+    }
+    
+    private func performLocked<Value>(_ work: @escaping () -> Value) async -> Value {
+        await withCheckedContinuation { continuation in
+            stateQueue.async {
+                continuation.resume(returning: work())
             }
         }
     }
@@ -337,6 +629,15 @@ final class FaviconStore {
             updated_at REAL NOT NULL
         );
         
+        CREATE TABLE IF NOT EXISTS favicon_fetch_records (
+            host TEXT PRIMARY KEY,
+            last_request_date REAL NOT NULL,
+            last_request_was_in_user_loaded_webpage INTEGER NOT NULL,
+            request_did_succeed INTEGER NOT NULL,
+            last_response_status_code INTEGER NOT NULL,
+            higher_priority_icon_download_failed INTEGER NOT NULL
+        );
+        
         CREATE INDEX IF NOT EXISTS idx_favicon_images_updated_at ON favicon_images(updated_at);
         CREATE INDEX IF NOT EXISTS idx_favicon_sources_image_key ON favicon_sources(image_key);
         CREATE INDEX IF NOT EXISTS idx_favicon_associations_image_key ON favicon_associations(image_key);
@@ -372,40 +673,29 @@ final class FaviconStore {
     
     // MARK: - Cache Lookup
     
-    private func cachedAssociationImageLocked(
-        for pageURL: URL,
-        now: Date
-    ) -> (association: SiteAssociation, image: UIImage)? {
-        guard let association = lookupAssociationLocked(for: pageURL),
-              let image = loadImageLocked(for: association.imageKey) else {
-            return nil
-        }
+    private func loadMemoryCacheLocked() {
+        let associations = fetchAssociationsLocked()
+        let transparencyAnalysisResults = fetchTransparencyAnalysisResultsLocked()
+        let fetchRecords = fetchFetchRecordsLocked()
         
-        _ = updateTimestampsLocked(scopeKey: association.scopeKey, imageKey: association.imageKey, now: now)
-        return (association: association, image: image)
+        memoryLock.lock()
+        self.associations = associations
+        storedTransparencyAnalysisResults = transparencyAnalysisResults
+        self.fetchRecords = fetchRecords
+        isMemoryCacheLoaded = true
+        memoryLock.unlock()
     }
     
-    private func transparencyAnalysisResultLocked(for image: UIImage, imageKey: String) -> Int {
-        var storedAnalysisResult: Int?
-        if let statement = prepareStatementLocked(
-            "SELECT transparency_analysis_result FROM favicon_images WHERE image_key = ? LIMIT 1;"
-        ) {
-            bind(imageKey, to: statement, at: 1)
-            if sqlite3_step(statement) == SQLITE_ROW,
-               sqlite3_column_type(statement, 0) != SQLITE_NULL {
-                storedAnalysisResult = Int(sqlite3_column_int64(statement, 0))
-            }
-            sqlite3_finalize(statement)
-        }
-        
-        if let storedAnalysisResult {
-            return storedAnalysisResult
+    private func transparencyAnalysisResultLocked(for image: UIImage, imageKey: String, storedResult: Int) -> Int {
+        if (1...5).contains(storedResult) {
+            return storedResult
         }
         
         let analysisResult = Self.transparencyAnalysisResult(for: image)
-        guard let statement = prepareStatementLocked(
-            "UPDATE favicon_images SET transparency_analysis_result = ? WHERE image_key = ?;"
-        ) else {
+        guard analysisResult != storedResult,
+              let statement = prepareStatementLocked(
+                "UPDATE favicon_images SET transparency_analysis_result = ? WHERE image_key = ?;"
+              ) else {
             return analysisResult
         }
         
@@ -436,12 +726,18 @@ final class FaviconStore {
         return result == 0 || result == 2 || result >= 5
     }
     
-    private func fetchAndCacheFavicon(for pageURL: URL) async -> UIImage? {
-        var candidates: [FetchCandidate] = []
+    private func fetchAndCacheFavicon(
+        for pageURL: URL,
+        inUserLoadedWebpage: Bool,
+        manifestCandidates: [FetchCandidate],
+        requestKey: String
+    ) async -> FetchResult {
+        var candidates = manifestCandidates
         var fallbackPageURL = pageURL
         var declaredCandidates: [IconCandidate] = []
         
-        if let document = await fetchHTMLDocument(for: pageURL, redirectDepth: 0) {
+        let (document, pageStatusCode) = await fetchHTMLDocument(for: pageURL, redirectDepth: 0)
+        if let document {
             declaredCandidates = iconCandidates(in: document.html, baseURL: document.url)
             fallbackPageURL = document.url
             
@@ -469,14 +765,35 @@ final class FaviconStore {
             candidates.append(FetchCandidate(url: fallbackURL, requiresTouchIconSize: false))
         }
         
-        return await fetchAndCacheFirstCandidate(candidates, for: pageURL)
+        let candidateResult = await fetchAndCacheFirstCandidate(candidates, for: pageURL, requestKey: requestKey)
+        guard inUserLoadedWebpage else {
+            return FetchResult(
+                icon: candidateResult.icon,
+                requestDidSucceed: document != nil,
+                statusCode: pageStatusCode,
+                higherPriorityIconDownloadFailedDueToNetworkError: candidateResult.higherPriorityIconDownloadFailedDueToNetworkError
+            )
+        }
+        
+        return FetchResult(
+            icon: candidateResult.icon,
+            requestDidSucceed: candidateResult.icon != nil,
+            statusCode: candidateResult.lastStatusCode,
+            higherPriorityIconDownloadFailedDueToNetworkError: candidateResult.higherPriorityIconDownloadFailedDueToNetworkError
+        )
     }
     
-    private func fetchAndCacheFirstCandidate(_ candidates: [FetchCandidate], for pageURL: URL) async -> UIImage? {
+    private func fetchAndCacheFirstCandidate(
+        _ candidates: [FetchCandidate],
+        for pageURL: URL,
+        requestKey: String
+    ) async -> CandidateFetchResult {
         var seenCandidateURLs = Set<String>()
+        var lastStatusCode = 0
+        var higherPriorityIconDownloadFailedDueToNetworkError = false
         for candidate in candidates {
             guard !Task.isCancelled else {
-                return nil
+                break
             }
             
             let candidateURL = candidate.url
@@ -485,94 +802,147 @@ final class FaviconStore {
                 continue
             }
             
-            if let cachedImage = associateExistingIconIfPresent(
-                candidateURL,
-                with: pageURL,
-                requiringTouchIconSize: candidate.requiresTouchIconSize
-            ) {
-                return cachedImage
+            let cachedIcon = await performLocked {
+                self.associateExistingIconLocked(
+                    candidateURL,
+                    with: pageURL,
+                    requiringTouchIconSize: candidate.requiresTouchIconSize
+                )
+            }
+            if let cachedIcon {
+                return CandidateFetchResult(
+                    icon: cachedIcon,
+                    lastStatusCode: lastStatusCode,
+                    higherPriorityIconDownloadFailedDueToNetworkError: higherPriorityIconDownloadFailedDueToNetworkError
+                )
             }
             
-            guard let remoteImage = await fetchRemoteImage(from: candidateURL),
-                  !candidate.requiresTouchIconSize || isAcceptableTouchIcon(remoteImage.image),
+            let remoteImage: RemoteImage
+            switch await fetchRemoteImage(from: candidateURL) {
+            case let .success(image, statusCode):
+                lastStatusCode = statusCode
+                remoteImage = image
+            case let .failure(statusCode):
+                lastStatusCode = statusCode
+                continue
+            case .networkError:
+                lastStatusCode = 0
+                higherPriorityIconDownloadFailedDueToNetworkError = true
+                continue
+            }
+            
+            let hasAcceptableSize = !candidate.requiresTouchIconSize || isAcceptableTouchIcon(remoteImage.image)
+            guard hasAcceptableSize,
                   !Task.isCancelled else {
                 continue
             }
             
-            stateQueue.sync {
-                storeLocked(remoteImage: remoteImage, for: pageURL, now: Date())
+            let maximumIconSize = requestedIconSizes[requestKey] ?? Self.defaultMaximumIconSize
+            let icon = await performLocked {
+                self.storeLocked(remoteImage: remoteImage, for: pageURL, maximumIconSize: maximumIconSize, now: Date())
             }
-            return remoteImage.image
+            return CandidateFetchResult(
+                icon: icon,
+                lastStatusCode: lastStatusCode,
+                higherPriorityIconDownloadFailedDueToNetworkError: higherPriorityIconDownloadFailedDueToNetworkError
+            )
         }
         
-        return nil
+        return CandidateFetchResult(
+            icon: nil,
+            lastStatusCode: lastStatusCode,
+            higherPriorityIconDownloadFailedDueToNetworkError: higherPriorityIconDownloadFailedDueToNetworkError
+        )
     }
     
-    private func associateExistingIconIfPresent(
+    private func associateExistingIconLocked(
         _ iconURL: URL,
         with pageURL: URL,
         requiringTouchIconSize: Bool
-    ) -> UIImage? {
-        stateQueue.sync {
-            let now = Date()
-            guard let imageKey = imageKeyLocked(forSourceURL: iconURL.absoluteString),
-                  let image = loadImageLocked(for: imageKey),
-                  !requiringTouchIconSize || isAcceptableTouchIcon(image) else {
-                return nil
-            }
-            
-            let scopeKey = faviconScopeKey(for: pageURL, iconURL: iconURL)
-            guard upsertAssociationLocked(scopeKey: scopeKey, imageKey: imageKey, iconURL: iconURL.absoluteString, now: now),
-                  updateImageTimestampLocked(imageKey: imageKey, now: now) else {
-                return nil
-            }
-            
-            return image
+    ) -> CachedIcon? {
+        let now = Date()
+        guard let imageKey = imageKeyLocked(forSourceURL: iconURL.absoluteString),
+              let image = loadImageLocked(for: imageKey),
+              !requiringTouchIconSize || isAcceptableTouchIcon(image) else {
+            return nil
         }
+        
+        let scopeKey = faviconScopeKey(for: pageURL, iconURL: iconURL)
+        guard upsertAssociationLocked(scopeKey: scopeKey, imageKey: imageKey, iconURL: iconURL.absoluteString, now: now) else {
+            return nil
+        }
+        
+        memoryLock.lock()
+        let storedTransparencyAnalysisResult = storedTransparencyAnalysisResults[imageKey] ?? 0
+        memoryLock.unlock()
+        
+        let icon = CachedIcon(
+            image: image,
+            transparencyAnalysisResult: transparencyAnalysisResultLocked(
+                for: image,
+                imageKey: imageKey,
+                storedResult: storedTransparencyAnalysisResult
+            )
+        )
+        cacheIconInMemory(icon, imageKey: imageKey, scopeKey: scopeKey)
+        return icon
     }
     
     // MARK: - Cache Persistence
     
-    private func storeLocked(remoteImage: RemoteImage, for pageURL: URL, now: Date) {
+    private func storeLocked(remoteImage: RemoteImage, for pageURL: URL, maximumIconSize: CGFloat, now: Date) -> CachedIcon {
         let imageKey = Self.sha256(remoteImage.data)
         let imageURL = imageFileURL(for: imageKey)
-        let transparencyAnalysisResult = Self.transparencyAnalysisResult(for: remoteImage.image)
+        let image = resizedImage(remoteImage.image, maximumIconSize: maximumIconSize)
+        let icon = CachedIcon(image: image, transparencyAnalysisResult: Self.transparencyAnalysisResult(for: image))
         
         if !fileManager.fileExists(atPath: imageURL.path) {
-            try? remoteImage.data.write(to: imageURL, options: .atomic)
+            try? image.pngData()?.write(to: imageURL, options: .atomic)
         }
         
         let scopeKey = faviconScopeKey(for: pageURL, iconURL: remoteImage.url)
         guard executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
-            return
+            return icon
         }
         
-        guard upsertImageLocked(
-            imageKey: imageKey,
-            transparencyAnalysisResult: transparencyAnalysisResult,
-            now: now
-        ),
+        guard upsertImageLocked(imageKey: imageKey, transparencyAnalysisResult: icon.transparencyAnalysisResult, now: now),
               upsertSourceURLLocked(remoteImage.url.absoluteString, imageKey: imageKey),
               upsertAssociationLocked(scopeKey: scopeKey, imageKey: imageKey, iconURL: remoteImage.url.absoluteString, now: now) else {
             _ = executeLocked("ROLLBACK TRANSACTION;")
-            return
+            return icon
         }
         
         guard executeLocked("COMMIT TRANSACTION;") else {
             _ = executeLocked("ROLLBACK TRANSACTION;")
-            return
+            return icon
+        }
+        
+        cacheIconInMemory(icon, imageKey: imageKey, scopeKey: scopeKey)
+        return icon
+    }
+    
+    private func resizedImage(_ image: UIImage, maximumIconSize: CGFloat) -> UIImage {
+        let maximumSideLength = maximumScreenScale * maximumIconSize
+        let exceedsMaximumSideLength = image.size.width > maximumSideLength || image.size.height > maximumSideLength
+        guard exceedsMaximumSideLength else {
+            return image
+        }
+        
+        let ratio = min(maximumSideLength / image.size.width, maximumSideLength / image.size.height)
+        let size = CGSize(width: image.size.width * ratio, height: image.size.height * ratio)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = maximumScreenScale
+        format.opaque = false
+        format.preferredRange = .standard
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
         }
     }
     
     // MARK: - Cache Maintenance
     
-    private func pruneExpiredEntriesLocked(now: Date) {
+    private func deleteUnassociatedImagesLocked() {
         let imageKeysBeforePruning = Set(fetchImageKeysLocked())
-        let startOfToday = Calendar.current.startOfDay(for: now)
-        let cutoff = (Calendar.current.date(byAdding: .day, value: 1 - Self.expirationDays, to: startOfToday) ?? startOfToday).timeIntervalSince1970
-        
-        _ = deleteExpiredAssociationsLocked(cutoff: cutoff)
-        _ = deleteExpiredImagesLocked(cutoff: cutoff)
         _ = executeLocked(
             """
             DELETE FROM favicon_images
@@ -592,40 +962,40 @@ final class FaviconStore {
         }
     }
     
-    private func lookupAssociationLocked(for pageURL: URL) -> SiteAssociation? {
-        for lookupKey in faviconLookupKeys(for: pageURL) {
-            if let association = associationLocked(scopeKey: lookupKey) {
-                return association
-            }
-        }
-        return nil
-    }
-    
-    private func associationLocked(scopeKey: String) -> SiteAssociation? {
+    private func fetchAssociationsLocked() -> [String: String] {
         guard let statement = prepareStatementLocked(
-            """
-            SELECT scope_key, image_key
-            FROM favicon_associations
-            WHERE scope_key = ?
-            LIMIT 1;
-            """
+            "SELECT scope_key, image_key FROM favicon_associations;"
         ) else {
-            return nil
+            return [:]
         }
         
         defer {
             sqlite3_finalize(statement)
         }
         
-        bind(scopeKey, to: statement, at: 1)
-        guard sqlite3_step(statement) == SQLITE_ROW else {
-            return nil
+        var associations: [String: String] = [:]
+        while sqlite3_step(statement) == SQLITE_ROW {
+            associations[string(from: statement, at: 0)] = string(from: statement, at: 1)
+        }
+        return associations
+    }
+    
+    private func fetchTransparencyAnalysisResultsLocked() -> [String: Int] {
+        guard let statement = prepareStatementLocked(
+            "SELECT image_key, transparency_analysis_result FROM favicon_images WHERE transparency_analysis_result IS NOT NULL;"
+        ) else {
+            return [:]
         }
         
-        return SiteAssociation(
-            scopeKey: string(from: statement, at: 0),
-            imageKey: string(from: statement, at: 1)
-        )
+        defer {
+            sqlite3_finalize(statement)
+        }
+        
+        var results: [String: Int] = [:]
+        while sqlite3_step(statement) == SQLITE_ROW {
+            results[string(from: statement, at: 0)] = Int(sqlite3_column_int64(statement, 1))
+        }
+        return results
     }
     
     private func imageKeyLocked(forSourceURL sourceURL: String) -> String? {
@@ -663,6 +1033,12 @@ final class FaviconStore {
     }
     
     private func removeImageLocked(_ imageKey: String) {
+        memoryLock.lock()
+        icons[imageKey] = nil
+        storedTransparencyAnalysisResults[imageKey] = nil
+        missingImageKeys.insert(imageKey)
+        memoryLock.unlock()
+        
         guard let statement = prepareStatementLocked(
             "DELETE FROM favicon_images WHERE image_key = ?;"
         ) else {
@@ -755,55 +1131,83 @@ final class FaviconStore {
         return sqlite3_step(statement) == SQLITE_DONE
     }
     
-    private func updateTimestampsLocked(scopeKey: String, imageKey: String, now: Date) -> Bool {
-        guard executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
-            return false
-        }
-        
-        guard updateAssociationTimestampLocked(scopeKey: scopeKey, now: now),
-              updateImageTimestampLocked(imageKey: imageKey, now: now) else {
-            _ = executeLocked("ROLLBACK TRANSACTION;")
-            return false
-        }
-        
-        guard executeLocked("COMMIT TRANSACTION;") else {
-            _ = executeLocked("ROLLBACK TRANSACTION;")
-            return false
-        }
-        
-        return true
-    }
-    
-    private func updateAssociationTimestampLocked(scopeKey: String, now: Date) -> Bool {
+    private func fetchFetchRecordsLocked() -> [String: FetchRecord] {
         guard let statement = prepareStatementLocked(
-            "UPDATE favicon_associations SET updated_at = ? WHERE scope_key = ?;"
+            """
+            SELECT host, last_request_date, last_request_was_in_user_loaded_webpage, request_did_succeed,
+                last_response_status_code, higher_priority_icon_download_failed
+            FROM favicon_fetch_records;
+            """
         ) else {
-            return false
+            return [:]
         }
         
         defer {
             sqlite3_finalize(statement)
         }
         
-        sqlite3_bind_double(statement, 1, now.timeIntervalSince1970)
-        bind(scopeKey, to: statement, at: 2)
-        return sqlite3_step(statement) == SQLITE_DONE
+        var records: [String: FetchRecord] = [:]
+        while sqlite3_step(statement) == SQLITE_ROW {
+            records[string(from: statement, at: 0)] = FetchRecord(
+                lastRequestDate: Date(timeIntervalSince1970: sqlite3_column_double(statement, 1)),
+                lastRequestWasInUserLoadedWebpage: sqlite3_column_int(statement, 2) != 0,
+                requestDidSucceed: sqlite3_column_int(statement, 3) != 0,
+                lastResponseStatusCode: Int(sqlite3_column_int64(statement, 4)),
+                higherPriorityIconDownloadFailedDueToNetworkError: sqlite3_column_int(statement, 5) != 0
+            )
+        }
+        return records
     }
     
-    private func updateImageTimestampLocked(imageKey: String, now: Date) -> Bool {
+    private func saveFetchRecordLocked(_ record: FetchRecord, forHost host: String) {
         guard let statement = prepareStatementLocked(
-            "UPDATE favicon_images SET updated_at = ? WHERE image_key = ?;"
+            """
+            INSERT INTO favicon_fetch_records (
+                host, last_request_date, last_request_was_in_user_loaded_webpage, request_did_succeed,
+                last_response_status_code, higher_priority_icon_download_failed
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(host) DO UPDATE SET
+                last_request_date = excluded.last_request_date,
+                last_request_was_in_user_loaded_webpage = excluded.last_request_was_in_user_loaded_webpage,
+                request_did_succeed = excluded.request_did_succeed,
+                last_response_status_code = excluded.last_response_status_code,
+                higher_priority_icon_download_failed = excluded.higher_priority_icon_download_failed;
+            """
         ) else {
-            return false
+            return
         }
         
         defer {
             sqlite3_finalize(statement)
         }
         
-        sqlite3_bind_double(statement, 1, now.timeIntervalSince1970)
-        bind(imageKey, to: statement, at: 2)
-        return sqlite3_step(statement) == SQLITE_DONE
+        bind(host, to: statement, at: 1)
+        sqlite3_bind_double(statement, 2, record.lastRequestDate.timeIntervalSince1970)
+        sqlite3_bind_int(statement, 3, record.lastRequestWasInUserLoadedWebpage ? 1 : 0)
+        sqlite3_bind_int(statement, 4, record.requestDidSucceed ? 1 : 0)
+        sqlite3_bind_int64(statement, 5, sqlite3_int64(record.lastResponseStatusCode))
+        sqlite3_bind_int(statement, 6, record.higherPriorityIconDownloadFailedDueToNetworkError ? 1 : 0)
+        _ = sqlite3_step(statement)
+    }
+    
+    private func removeFetchRecordLocked(forHost host: String) {
+        memoryLock.lock()
+        fetchRecords[host] = nil
+        memoryLock.unlock()
+        
+        guard let statement = prepareStatementLocked(
+            "DELETE FROM favicon_fetch_records WHERE host = ?;"
+        ) else {
+            return
+        }
+        
+        defer {
+            sqlite3_finalize(statement)
+        }
+        
+        bind(host, to: statement, at: 1)
+        _ = sqlite3_step(statement)
     }
     
     private func fetchImageKeysLocked() -> [String] {
@@ -822,36 +1226,6 @@ final class FaviconStore {
             imageKeys.append(string(from: statement, at: 0))
         }
         return imageKeys
-    }
-    
-    private func deleteExpiredAssociationsLocked(cutoff: TimeInterval) -> Bool {
-        guard let statement = prepareStatementLocked(
-            "DELETE FROM favicon_associations WHERE updated_at < ?;"
-        ) else {
-            return false
-        }
-        
-        defer {
-            sqlite3_finalize(statement)
-        }
-        
-        sqlite3_bind_double(statement, 1, cutoff)
-        return sqlite3_step(statement) == SQLITE_DONE
-    }
-    
-    private func deleteExpiredImagesLocked(cutoff: TimeInterval) -> Bool {
-        guard let statement = prepareStatementLocked(
-            "DELETE FROM favicon_images WHERE updated_at < ?;"
-        ) else {
-            return false
-        }
-        
-        defer {
-            sqlite3_finalize(statement)
-        }
-        
-        sqlite3_bind_double(statement, 1, cutoff)
-        return sqlite3_step(statement) == SQLITE_DONE
     }
     
     // MARK: - Cache Keys And URLs
@@ -945,25 +1319,35 @@ final class FaviconStore {
     
     // MARK: - Networking
     
-    private func fetchHTMLDocument(for pageURL: URL, redirectDepth: Int) async -> HTMLDocument? {
+    private func fetchHTMLDocument(for pageURL: URL, redirectDepth: Int) async -> (HTMLDocument?, Int) {
         var request = URLRequest(url: pageURL)
         request.httpMethod = "GET"
         request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
         request.setValue(metadataUserAgent, forHTTPHeaderField: "User-Agent")
         
-        guard let (data, response) = await data(for: request),
-              data.count <= Self.maxHTMLBytes else {
-            return nil
+        let (data, response): (Data, URLResponse)
+        switch await networkResponse(for: request) {
+        case let .success(responseData, urlResponse):
+            (data, response) = (responseData, urlResponse)
+        case let .failure(statusCode):
+            return (nil, statusCode)
+        case .networkError:
+            return (nil, 0)
+        }
+        
+        let statusCode = Self.statusCode(of: response)
+        guard data.count <= Self.maxHTMLBytes else {
+            return (nil, statusCode)
         }
         
         let mimeType = (response.mimeType ?? "").lowercased()
         guard mimeType.isEmpty || mimeType.contains("html") || mimeType.contains("xml") else {
-            return nil
+            return (nil, statusCode)
         }
         
         let html = string(from: data, response: response)
         guard !html.isEmpty else {
-            return nil
+            return (nil, statusCode)
         }
         
         let finalURL = response.url ?? pageURL
@@ -973,21 +1357,28 @@ final class FaviconStore {
             return await fetchHTMLDocument(for: redirectURL, redirectDepth: redirectDepth + 1)
         }
         
-        return HTMLDocument(html: html, url: finalURL)
+        return (HTMLDocument(html: html, url: finalURL), statusCode)
     }
     
-    private func fetchRemoteImage(from url: URL) async -> RemoteImage? {
+    private func fetchRemoteImage(from url: URL) async -> RemoteImageResult {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
         
-        guard let (data, response) = await data(for: request),
-              data.count <= Self.maxImageBytes,
-              let image = UIImage(data: data) else {
-            return nil
+        switch await networkResponse(for: request) {
+        case let .success(data, response):
+            let statusCode = Self.statusCode(of: response)
+            guard data.count <= Self.maxImageBytes,
+                  let image = UIImage(data: data) else {
+                return .failure(statusCode: statusCode)
+            }
+            
+            return .success(RemoteImage(image: image, data: data, url: response.url ?? url), statusCode: statusCode)
+        case let .failure(statusCode):
+            return .failure(statusCode: statusCode)
+        case .networkError:
+            return .networkError
         }
-        
-        return RemoteImage(image: image, data: data, url: response.url ?? url)
     }
     
     private func manifestIconURLs(from manifestURL: URL) async -> [URL] {
@@ -1057,25 +1448,38 @@ final class FaviconStore {
     }
     
     private func data(for request: URLRequest) async -> (Data, URLResponse)? {
+        guard case let .success(data, response) = await networkResponse(for: request) else {
+            return nil
+        }
+        
+        return (data, response)
+    }
+    
+    private func networkResponse(for request: URLRequest) async -> NetworkResponse {
         await withCheckedContinuation { continuation in
             let task = session.dataTask(with: request) { data, response, error in
                 guard error == nil,
                       let data,
                       let response else {
-                    continuation.resume(returning: nil)
+                    continuation.resume(returning: .networkError)
                     return
                 }
                 
-                if let httpResponse = response as? HTTPURLResponse,
-                   !(200...299).contains(httpResponse.statusCode) {
-                    continuation.resume(returning: nil)
+                let statusCode = Self.statusCode(of: response)
+                let isSuccessfulStatusCode = statusCode == 0 || (200...299).contains(statusCode)
+                guard isSuccessfulStatusCode else {
+                    continuation.resume(returning: .failure(statusCode: statusCode))
                     return
                 }
                 
-                continuation.resume(returning: (data, response))
+                continuation.resume(returning: .success(data, response))
             }
             task.resume()
         }
+    }
+    
+    private nonisolated static func statusCode(of response: URLResponse) -> Int {
+        return (response as? HTTPURLResponse)?.statusCode ?? 0
     }
     
     // MARK: - HTML Parsing

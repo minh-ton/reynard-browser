@@ -6,7 +6,7 @@
 //
 
 extension String.Encoding {
-    static func ianaCharacterSetName(_ name: String) -> String.Encoding? {
+    nonisolated static func ianaCharacterSetName(_ name: String) -> String.Encoding? {
         let cfEncoding = CFStringConvertIANACharSetNameToEncoding(name as CFString)
         guard cfEncoding != kCFStringEncodingInvalidId else {
             return nil

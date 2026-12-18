@@ -19,16 +19,8 @@ extension HomepageRootViewController {
             return
         }
         
+        cell.setUsesVibrantAppearance(usesVibrantAppearance)
         cell.configure(tab: tab)
-    }
-    
-    func clearRecentlyClosedTabs() {
-        guard tabStore.clearRecentlyClosedTabs() else {
-            return
-        }
-        
-        recentlyClosedTabs = []
-        applySnapshot(animatingDifferences: true)
     }
     
     func recentlyClosedTabContextMenuConfiguration(id: UUID, sourceView: UIView) -> UIContextMenuConfiguration? {
@@ -47,21 +39,12 @@ extension HomepageRootViewController {
                 self?.delegate?.homepageDidRequestShareURL(url, sourceView: sourceView)
             },
             removeTab: { [weak self] in
-                self?.removeRecentlyClosedTab(id: tab.id)
+                self?.tabStore.removeRecentlyClosedTab(id: tab.id)
             }
         )
     }
     
     private func recentlyClosedTab(id: UUID) -> TabManagementStore.RecentlyClosedTabSnapshot? {
         return recentlyClosedTabs.first { $0.id == id }
-    }
-    
-    private func removeRecentlyClosedTab(id: UUID) {
-        guard tabStore.removeRecentlyClosedTab(id: id) else {
-            return
-        }
-        
-        reloadRecentlyClosedTabs()
-        applySnapshot(animatingDifferences: true)
     }
 }

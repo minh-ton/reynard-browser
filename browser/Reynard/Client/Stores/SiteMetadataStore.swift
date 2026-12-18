@@ -7,14 +7,21 @@
 
 import CryptoKit
 import Foundation
+import Network
 import UIKit
 
-struct SiteMetadataSnapshot {
+struct SiteMetadataSnapshot: Equatable {
     let url: URL
     let finalURL: URL
     let metadata: [String: String]
     let ogImageKey: String?
     let ogImage: UIImage?
+    
+    static func == (lhs: SiteMetadataSnapshot, rhs: SiteMetadataSnapshot) -> Bool {
+        let hasSameLocation = lhs.url == rhs.url && lhs.finalURL == rhs.finalURL
+        let hasSameContent = lhs.metadata == rhs.metadata && lhs.ogImageKey == rhs.ogImageKey
+        return hasSameLocation && hasSameContent
+    }
 }
 
 struct SiteMetadataRecord: Codable {
@@ -23,6 +30,16 @@ struct SiteMetadataRecord: Codable {
     let metadata: [String: String]
     let ogImageKey: String?
     let updatedAt: Date
+    let lastFetchDidSucceed: Bool?
+}
+
+enum SiteMetadataRequestPriority: Int, Comparable {
+    case preload
+    case visible
+    
+    static func < (lhs: SiteMetadataRequestPriority, rhs: SiteMetadataRequestPriority) -> Bool {
+        return lhs.rawValue < rhs.rawValue
+    }
 }
 
 final class SiteMetadataStore {
@@ -34,6 +51,18 @@ final class SiteMetadataStore {
     private static let maxHTMLBytes = 768 * 1024
     private static let maxImageBytes = 4 * 1024 * 1024
     private static let maxRedirectDepth = 3
+    private static let expirationInterval: TimeInterval = 30 * 24 * 60 * 60
+    private static let refreshIntervalWithImage: TimeInterval = 4 * 24 * 60 * 60
+    private static let refreshIntervalWithoutImage: TimeInterval = 2 * 24 * 60 * 60
+    private static let refreshIntervalAfterFailure: TimeInterval = 7 * 24 * 60 * 60
+    private nonisolated static let metaTagExpression = try! NSRegularExpression(
+        pattern: "(?is)<meta\\b[^>]*>",
+        options: []
+    )
+    private nonisolated static let attributeExpression = try! NSRegularExpression(
+        pattern: "(?is)([A-Za-z_:][-A-Za-z0-9_:.]*)\\s*=\\s*(\"([^\"]*)\"|'([^']*)'|([^\\s>]+))",
+        options: []
+    )
     
     private struct StorageURLs {
         let directoryURL: URL
@@ -48,14 +77,39 @@ final class SiteMetadataStore {
     private struct RemoteImage {
         let image: UIImage
         let data: Data
+        let key: String
         let url: URL
+    }
+    
+    private struct FetchedMetadata {
+        let finalURL: URL
+        let metadata: [String: String]
+        let remoteImage: RemoteImage?
+    }
+    
+    private struct FetchRequest {
+        let url: URL
+        var priority: SiteMetadataRequestPriority
+        let order: Int
+        var completions: [(SiteMetadataSnapshot?) -> Void]
     }
     
     private let fileManager: FileManager
     private let storage: StorageURLs
     private let stateQueue = DispatchQueue(label: "com.minh-ton.Reynard.SiteMetadataStore.Queue", qos: .utility)
+    private let parsingQueue = DispatchQueue(label: "com.minh-ton.Reynard.SiteMetadataStore.ParsingQueue", qos: .utility)
+    private let networkMonitor = NWPathMonitor()
+    private let maximumConcurrentFetchCount = min(ProcessInfo.processInfo.activeProcessorCount, 5)
+    
     private var records: [String: SiteMetadataRecord] = [:]
-    private var activeRequests: [String: Task<SiteMetadataSnapshot?, Never>] = [:]
+    private var isIndexLoaded = false
+    private var pendingRequests: [(url: URL, priority: SiteMetadataRequestPriority, completion: (SiteMetadataSnapshot?) -> Void)] = []
+    private var retainCounts: [String: Int] = [:]
+    private var preparedSnapshots: [String: SiteMetadataSnapshot] = [:]
+    private var fetchRequests: [String: FetchRequest] = [:]
+    private var activeFetchKeys: Set<String> = []
+    private var nextFetchOrder = 0
+    private var isNetworkReachable = false
     
     private lazy var session: URLSession = {
         let configuration = URLSessionConfiguration.default
@@ -64,15 +118,6 @@ final class SiteMetadataStore {
         configuration.timeoutIntervalForResource = 15
         return URLSession(configuration: configuration)
     }()
-    
-    private lazy var metaTagExpression = try! NSRegularExpression(
-        pattern: "(?is)<meta\\b[^>]*>",
-        options: []
-    )
-    private lazy var attributeExpression = try! NSRegularExpression(
-        pattern: "(?is)([A-Za-z_:][-A-Za-z0-9_:.]*)\\s*=\\s*(\"([^\"]*)\"|'([^']*)'|([^\\s>]+))",
-        options: []
-    )
     
     // MARK: - Lifecycle
     
@@ -92,100 +137,326 @@ final class SiteMetadataStore {
             indexURL: directoryURL.appendingPathComponent(Self.indexFileName, isDirectory: false)
         )
         
-        stateQueue.sync {
-            prepareStorageLocked()
-            loadRecordsLocked()
-        }
+        loadIndex()
+        observeNetworkReachability()
+    }
+    
+    deinit {
+        networkMonitor.cancel()
     }
     
     // MARK: - Metadata
     
-    func cachedMetadata(for url: URL) -> SiteMetadataSnapshot? {
-        guard let sanitizedURL = URLUtils.sanitizedURL(for: url) else {
-            return nil
+    func retainMetadata(for url: URL) {
+        guard let key = Self.key(for: url) else {
+            return
         }
         
-        return stateQueue.sync {
-            snapshotLocked(for: sanitizedURL)
+        let retainCount = retainCounts[key] ?? 0
+        retainCounts[key] = retainCount + 1
+        guard retainCount == 0,
+              preparedSnapshots[key] == nil else {
+            return
         }
+        
+        requestMetadata(for: url, priority: .preload) { _ in }
     }
     
-    func metadata(for url: URL) async -> SiteMetadataSnapshot? {
-        guard let sanitizedURL = URLUtils.sanitizedURL(for: url) else {
-            return nil
+    func releaseMetadata(for url: URL) {
+        guard let key = Self.key(for: url),
+              let retainCount = retainCounts[key] else {
+            return
         }
         
-        if let snapshot = stateQueue.sync(execute: { snapshotLocked(for: sanitizedURL) }) {
-            return snapshot
+        guard retainCount > 1 else {
+            retainCounts[key] = nil
+            preparedSnapshots[key] = nil
+            return
         }
         
-        return await saveMetadata(for: sanitizedURL)
+        retainCounts[key] = retainCount - 1
     }
     
-    func saveMetadata(for url: URL) async -> SiteMetadataSnapshot? {
+    func requestMetadata(
+        for url: URL,
+        priority: SiteMetadataRequestPriority = .visible,
+        completion: @escaping (SiteMetadataSnapshot?) -> Void
+    ) {
         guard let sanitizedURL = URLUtils.sanitizedURL(for: url) else {
-            return nil
-        }
-        
-        let requestKey = sanitizedURL.absoluteString
-        if let activeRequest = stateQueue.sync(execute: { activeRequests[requestKey] }) {
-            return await activeRequest.value
-        }
-        
-        let task = Task<SiteMetadataSnapshot?, Never>(priority: .utility) { [weak self] in
-            guard let self else {
-                return nil
+            DispatchQueue.main.async {
+                completion(nil)
             }
-            
-            let snapshot = await self.fetchAndStoreMetadata(for: sanitizedURL)
-            self.stateQueue.async {
-                self.activeRequests[requestKey] = nil
-            }
-            return snapshot
+            return
         }
         
-        stateQueue.sync {
-            activeRequests[requestKey] = task
+        guard isIndexLoaded else {
+            pendingRequests.append((sanitizedURL, priority, completion))
+            return
         }
-        return await task.value
+        
+        let key = sanitizedURL.absoluteString
+        let record = records[key]
+        guard !shouldFetchMetadata(with: record) else {
+            enqueueFetch(for: sanitizedURL, priority: priority, completion: completion)
+            return
+        }
+        
+        if let preparedSnapshot = preparedSnapshots[key] {
+            DispatchQueue.main.async {
+                completion(preparedSnapshot)
+            }
+            return
+        }
+        
+        provideStoredMetadata(for: key, record: record, completion: completion)
     }
     
-    func prune(keeping urls: [URL]) {
-        let retainedKeys = Set(urls.compactMap { URLUtils.sanitizedURL(for: $0)?.absoluteString })
+    func removeAllMetadata() {
         stateQueue.async {
-            let removedRecords = self.records.filter { key, _ in
-                !retainedKeys.contains(key)
+            try? self.fileManager.removeItem(at: self.storage.directoryURL)
+            try? self.fileManager.createDirectory(at: self.storage.directoryURL, withIntermediateDirectories: true)
+            DispatchQueue.main.async {
+                self.records.removeAll()
             }
-            
-            guard !removedRecords.isEmpty else {
-                return
-            }
-            
-            for key in removedRecords.keys {
-                self.records[key] = nil
-            }
-            
-            self.removeUnreferencedImagesLocked(removedImageKeys: removedRecords.values.compactMap(\.ogImageKey))
-            self.saveRecordsLocked()
         }
+    }
+    
+    // MARK: - Requests
+    
+    private func shouldFetchMetadata(with record: SiteMetadataRecord?) -> Bool {
+        guard let record else {
+            return true
+        }
+        
+        let timeSinceLastFetch = Date().timeIntervalSince(record.updatedAt)
+        guard record.lastFetchDidSucceed != false else {
+            return timeSinceLastFetch > Self.refreshIntervalAfterFailure
+        }
+        
+        let refreshInterval = record.ogImageKey == nil ? Self.refreshIntervalWithoutImage : Self.refreshIntervalWithImage
+        return timeSinceLastFetch > refreshInterval
+    }
+    
+    private func provideStoredMetadata(
+        for key: String,
+        record: SiteMetadataRecord?,
+        completion: @escaping (SiteMetadataSnapshot?) -> Void
+    ) {
+        guard let record else {
+            DispatchQueue.main.async {
+                completion(nil)
+            }
+            return
+        }
+        
+        stateQueue.async {
+            let snapshot = self.snapshot(for: record)
+            DispatchQueue.main.async {
+                self.provideMetadata(snapshot, for: key, completion: completion)
+            }
+        }
+    }
+    
+    private func provideMetadata(
+        _ snapshot: SiteMetadataSnapshot?,
+        for key: String,
+        completion: (SiteMetadataSnapshot?) -> Void
+    ) {
+        if let snapshot,
+           retainCounts[key] != nil {
+            preparedSnapshots[key] = snapshot
+        }
+        
+        completion(snapshot)
+    }
+    
+    private func serveAllPendingRequests() {
+        let requests = pendingRequests
+        pendingRequests.removeAll()
+        requests.forEach { request in
+            requestMetadata(for: request.url, priority: request.priority, completion: request.completion)
+        }
+    }
+    
+    // MARK: - Fetch Queue
+    
+    private func enqueueFetch(
+        for url: URL,
+        priority: SiteMetadataRequestPriority,
+        completion: @escaping (SiteMetadataSnapshot?) -> Void
+    ) {
+        let key = url.absoluteString
+        if var fetchRequest = fetchRequests[key] {
+            fetchRequest.priority = max(fetchRequest.priority, priority)
+            fetchRequest.completions.append(completion)
+            fetchRequests[key] = fetchRequest
+            return
+        }
+        
+        fetchRequests[key] = FetchRequest(url: url, priority: priority, order: nextFetchOrder, completions: [completion])
+        nextFetchOrder += 1
+        startPendingFetches()
+    }
+    
+    private func startPendingFetches() {
+        guard isNetworkReachable else {
+            return
+        }
+        
+        let pendingFetchRequests = fetchRequests
+            .filter { !activeFetchKeys.contains($0.key) }
+            .sorted { lhs, rhs in
+                guard lhs.value.priority == rhs.value.priority else {
+                    return lhs.value.priority > rhs.value.priority
+                }
+                
+                return lhs.value.order < rhs.value.order
+            }
+        
+        for (key, fetchRequest) in pendingFetchRequests.prefix(maximumConcurrentFetchCount - activeFetchKeys.count) {
+            activeFetchKeys.insert(key)
+            Task(priority: .utility) {
+                let fetchedMetadata = await self.fetchMetadata(for: fetchRequest.url)
+                self.finishFetch(for: key, fetchedMetadata: fetchedMetadata)
+            }
+        }
+    }
+    
+    private func finishFetch(for key: String, fetchedMetadata: FetchedMetadata?) {
+        activeFetchKeys.remove(key)
+        guard let fetchRequest = fetchRequests.removeValue(forKey: key) else {
+            startPendingFetches()
+            return
+        }
+        
+        let existingRecord = records[key]
+        let keepsExistingMetadata = shouldKeepExistingMetadata(fetchedMetadata: fetchedMetadata, existingRecord: existingRecord)
+        let storedMetadata = keepsExistingMetadata ? nil : fetchedMetadata
+        let record = updatedRecord(
+            for: fetchRequest.url,
+            fetchedMetadata: storedMetadata,
+            existingRecord: existingRecord,
+            lastFetchDidSucceed: fetchedMetadata != nil
+        )
+        records[key] = record
+        storeRecord(record, remoteImage: storedMetadata?.remoteImage, replacing: existingRecord)
+        
+        let completions = fetchRequest.completions
+        let provideToCompletions: (SiteMetadataSnapshot?) -> Void = { snapshot in
+            completions.forEach { $0(snapshot) }
+        }
+        
+        if let storedMetadata {
+            let snapshot = SiteMetadataSnapshot(
+                url: fetchRequest.url,
+                finalURL: storedMetadata.finalURL,
+                metadata: record.metadata,
+                ogImageKey: record.ogImageKey,
+                ogImage: storedMetadata.remoteImage?.image
+            )
+            provideMetadata(snapshot, for: key, completion: provideToCompletions)
+        } else {
+            provideStoredMetadata(for: key, record: record, completion: provideToCompletions)
+        }
+        
+        startPendingFetches()
+    }
+    
+    private func shouldKeepExistingMetadata(fetchedMetadata: FetchedMetadata?, existingRecord: SiteMetadataRecord?) -> Bool {
+        guard let fetchedMetadata else {
+            return true
+        }
+        
+        return fetchedMetadata.remoteImage == nil && existingRecord?.ogImageKey != nil
+    }
+    
+    private func observeNetworkReachability() {
+        networkMonitor.pathUpdateHandler = { [weak self] path in
+            DispatchQueue.main.async {
+                guard let self else {
+                    return
+                }
+                
+                self.isNetworkReachable = path.status == .satisfied
+                self.startPendingFetches()
+            }
+        }
+        networkMonitor.start(queue: .global(qos: .utility))
     }
     
     // MARK: - Storage
     
-    private func prepareStorageLocked() {
-        try? fileManager.createDirectory(at: storage.directoryURL, withIntermediateDirectories: true)
+    private func loadIndex() {
+        stateQueue.async {
+            try? self.fileManager.createDirectory(at: self.storage.directoryURL, withIntermediateDirectories: true)
+            let data = try? Data(contentsOf: self.storage.indexURL)
+            let storedRecords = data.flatMap { try? JSONDecoder().decode([String: SiteMetadataRecord].self, from: $0) } ?? [:]
+            let records = storedRecords.filter { _, record in
+                Date().timeIntervalSince(record.updatedAt) <= Self.expirationInterval
+            }
+            
+            if records.count != storedRecords.count {
+                let storedImageKeys = storedRecords.values.compactMap(\.ogImageKey)
+                self.removeUnreferencedImages(storedImageKeys, records: records)
+                self.saveIndex(records)
+            }
+            
+            DispatchQueue.main.async {
+                self.records = records
+                self.isIndexLoaded = true
+                self.serveAllPendingRequests()
+            }
+        }
     }
     
-    private func loadRecordsLocked() {
-        guard let data = try? Data(contentsOf: storage.indexURL) else {
-            records = [:]
-            return
+    private func updatedRecord(
+        for url: URL,
+        fetchedMetadata: FetchedMetadata?,
+        existingRecord: SiteMetadataRecord?,
+        lastFetchDidSucceed: Bool
+    ) -> SiteMetadataRecord {
+        guard let fetchedMetadata else {
+            return SiteMetadataRecord(
+                url: url.absoluteString,
+                finalURL: existingRecord?.finalURL ?? url.absoluteString,
+                metadata: existingRecord?.metadata ?? [:],
+                ogImageKey: existingRecord?.ogImageKey,
+                updatedAt: Date(),
+                lastFetchDidSucceed: lastFetchDidSucceed
+            )
         }
         
-        records = (try? JSONDecoder().decode([String: SiteMetadataRecord].self, from: data)) ?? [:]
+        return SiteMetadataRecord(
+            url: url.absoluteString,
+            finalURL: fetchedMetadata.finalURL.absoluteString,
+            metadata: fetchedMetadata.metadata,
+            ogImageKey: fetchedMetadata.remoteImage?.key,
+            updatedAt: Date(),
+            lastFetchDidSucceed: lastFetchDidSucceed
+        )
     }
     
-    private func saveRecordsLocked() {
+    private func storeRecord(_ record: SiteMetadataRecord, remoteImage: RemoteImage?, replacing existingRecord: SiteMetadataRecord?) {
+        let records = records
+        stateQueue.async {
+            if let remoteImage,
+               let imageKey = record.ogImageKey {
+                let imageURL = self.imageFileURL(for: imageKey)
+                if !self.fileManager.fileExists(atPath: imageURL.path) {
+                    try? remoteImage.data.write(to: imageURL, options: .atomic)
+                }
+            }
+            
+            if let replacedImageKey = existingRecord?.ogImageKey,
+               replacedImageKey != record.ogImageKey {
+                self.removeUnreferencedImages([replacedImageKey], records: records)
+            }
+            
+            self.saveIndex(records)
+        }
+    }
+    
+    private func saveIndex(_ records: [String: SiteMetadataRecord]) {
         guard let data = try? JSONEncoder().encode(records) else {
             return
         }
@@ -193,9 +464,8 @@ final class SiteMetadataStore {
         try? data.write(to: storage.indexURL, options: .atomic)
     }
     
-    private func snapshotLocked(for sanitizedURL: URL) -> SiteMetadataSnapshot? {
-        guard let record = records[sanitizedURL.absoluteString],
-              let url = URL(string: record.url),
+    private func snapshot(for record: SiteMetadataRecord) -> SiteMetadataSnapshot? {
+        guard let url = URL(string: record.url),
               let finalURL = URL(string: record.finalURL) else {
             return nil
         }
@@ -205,43 +475,11 @@ final class SiteMetadataStore {
             finalURL: finalURL,
             metadata: record.metadata,
             ogImageKey: record.ogImageKey,
-            ogImage: record.ogImageKey.flatMap(loadImageLocked)
+            ogImage: record.ogImageKey.flatMap(loadImage)
         )
     }
     
-    private func storeLocked(sanitizedURL: URL, finalURL: URL, metadata: [String: String], remoteImage: RemoteImage?) -> SiteMetadataSnapshot {
-        let imageKey: String?
-        if let remoteImage {
-            let key = Self.sha256(remoteImage.data)
-            let imageURL = imageFileURL(for: key)
-            if !fileManager.fileExists(atPath: imageURL.path) {
-                try? remoteImage.data.write(to: imageURL, options: .atomic)
-            }
-            imageKey = key
-        } else {
-            imageKey = nil
-        }
-        
-        let record = SiteMetadataRecord(
-            url: sanitizedURL.absoluteString,
-            finalURL: finalURL.absoluteString,
-            metadata: metadata,
-            ogImageKey: imageKey,
-            updatedAt: Date()
-        )
-        records[sanitizedURL.absoluteString] = record
-        saveRecordsLocked()
-        
-        return SiteMetadataSnapshot(
-            url: sanitizedURL,
-            finalURL: finalURL,
-            metadata: metadata,
-            ogImageKey: imageKey,
-            ogImage: remoteImage?.image
-        )
-    }
-    
-    private func loadImageLocked(for imageKey: String) -> UIImage? {
+    private func loadImage(for imageKey: String) -> UIImage? {
         guard let data = try? Data(contentsOf: imageFileURL(for: imageKey)),
               let image = UIImage(data: data) else {
             return nil
@@ -250,9 +488,9 @@ final class SiteMetadataStore {
         return image
     }
     
-    private func removeUnreferencedImagesLocked(removedImageKeys: [String]) {
+    private func removeUnreferencedImages(_ imageKeys: [String], records: [String: SiteMetadataRecord]) {
         let retainedImageKeys = Set(records.values.compactMap(\.ogImageKey))
-        for imageKey in removedImageKeys where !retainedImageKeys.contains(imageKey) {
+        for imageKey in imageKeys where !retainedImageKeys.contains(imageKey) {
             let imageURL = imageFileURL(for: imageKey)
             if fileManager.fileExists(atPath: imageURL.path) {
                 try? fileManager.removeItem(at: imageURL)
@@ -264,30 +502,30 @@ final class SiteMetadataStore {
         storage.directoryURL.appendingPathComponent(Self.imageFilePrefix + imageKey, isDirectory: false)
     }
     
+    private static func key(for url: URL) -> String? {
+        return URLUtils.sanitizedURL(for: url)?.absoluteString
+    }
+    
     // MARK: - Fetching
     
-    private func fetchAndStoreMetadata(for sanitizedURL: URL) async -> SiteMetadataSnapshot? {
-        guard let document = await fetchHTMLDocument(for: sanitizedURL, redirectDepth: 0) else {
+    private func fetchMetadata(for url: URL) async -> FetchedMetadata? {
+        guard let document = await fetchHTMLDocument(for: url, redirectDepth: 0) else {
             return nil
         }
         
-        let metadata = openGraphMetadata(in: document.html)
+        let metadata = await performOnParsingQueue {
+            Self.openGraphMetadata(in: document.html)
+        }
+        
         let remoteImage: RemoteImage?
         if let imageValue = metadata["og:image"],
-           let imageURL = URL(string: decodeHTMLEntities(in: imageValue), relativeTo: document.url)?.absoluteURL {
+           let imageURL = URL(string: Self.decodeHTMLEntities(in: imageValue), relativeTo: document.url)?.absoluteURL {
             remoteImage = await fetchRemoteImage(from: imageURL)
         } else {
             remoteImage = nil
         }
         
-        return stateQueue.sync {
-            storeLocked(
-                sanitizedURL: sanitizedURL,
-                finalURL: document.url,
-                metadata: metadata,
-                remoteImage: remoteImage
-            )
-        }
+        return FetchedMetadata(finalURL: document.url, metadata: metadata, remoteImage: remoteImage)
     }
     
     private func fetchHTMLDocument(for url: URL, redirectDepth: Int) async -> HTMLDocument? {
@@ -305,19 +543,24 @@ final class SiteMetadataStore {
             return nil
         }
         
-        let html = string(from: data, response: response)
-        guard !html.isEmpty else {
+        let finalURL = response.url ?? url
+        let canFollowRedirect = redirectDepth < Self.maxRedirectDepth
+        let parsedDocument = await performOnParsingQueue { () -> (html: String, redirectURL: URL?) in
+            let html = Self.string(from: data, response: response)
+            let canRedirect = canFollowRedirect && !html.isEmpty
+            return (html, canRedirect ? Self.metaRefreshRedirectURL(in: html, baseURL: finalURL) : nil)
+        }
+        
+        guard !parsedDocument.html.isEmpty else {
             return nil
         }
         
-        let finalURL = response.url ?? url
-        if redirectDepth < Self.maxRedirectDepth,
-           let redirectURL = metaRefreshRedirectURL(in: html, baseURL: finalURL),
+        if let redirectURL = parsedDocument.redirectURL,
            redirectURL != finalURL {
             return await fetchHTMLDocument(for: redirectURL, redirectDepth: redirectDepth + 1)
         }
         
-        return HTMLDocument(html: html, url: finalURL)
+        return HTMLDocument(html: parsedDocument.html, url: finalURL)
     }
     
     private func fetchRemoteImage(from url: URL) async -> RemoteImage? {
@@ -326,12 +569,25 @@ final class SiteMetadataStore {
         request.setValue("image/*,*/*;q=0.8", forHTTPHeaderField: "Accept")
         
         guard let (data, response) = await data(for: request),
-              data.count <= Self.maxImageBytes,
-              let image = UIImage(data: data) else {
+              data.count <= Self.maxImageBytes else {
             return nil
         }
         
-        return RemoteImage(image: image, data: data, url: response.url ?? url)
+        return await performOnParsingQueue {
+            guard let image = UIImage(data: data) else {
+                return nil
+            }
+            
+            return RemoteImage(image: image, data: data, key: Self.sha256(data), url: response.url ?? url)
+        }
+    }
+    
+    private func performOnParsingQueue<Value>(_ work: @escaping @Sendable () -> Value) async -> Value {
+        await withCheckedContinuation { continuation in
+            parsingQueue.async {
+                continuation.resume(returning: work())
+            }
+        }
     }
     
     private func data(for request: URLRequest) async -> (Data, URLResponse)? {
@@ -358,9 +614,9 @@ final class SiteMetadataStore {
     
     // MARK: - HTML Parsing
     
-    private func openGraphMetadata(in html: String) -> [String: String] {
+    private nonisolated static func openGraphMetadata(in html: String) -> [String: String] {
         let nsHTML = html as NSString
-        let matches = metaTagExpression.matches(in: html, range: NSRange(location: 0, length: nsHTML.length))
+        let matches = Self.metaTagExpression.matches(in: html, range: NSRange(location: 0, length: nsHTML.length))
         var result: [String: String] = [:]
         
         for match in matches {
@@ -380,9 +636,9 @@ final class SiteMetadataStore {
         return result
     }
     
-    private func attributes(in tag: String) -> [String: String] {
+    private nonisolated static func attributes(in tag: String) -> [String: String] {
         let nsTag = tag as NSString
-        let matches = attributeExpression.matches(in: tag, range: NSRange(location: 0, length: nsTag.length))
+        let matches = Self.attributeExpression.matches(in: tag, range: NSRange(location: 0, length: nsTag.length))
         var result: [String: String] = [:]
         
         for match in matches {
@@ -408,9 +664,9 @@ final class SiteMetadataStore {
         return result
     }
     
-    private func metaRefreshRedirectURL(in html: String, baseURL: URL) -> URL? {
+    private nonisolated static func metaRefreshRedirectURL(in html: String, baseURL: URL) -> URL? {
         let nsHTML = html as NSString
-        let matches = metaTagExpression.matches(in: html, range: NSRange(location: 0, length: nsHTML.length))
+        let matches = Self.metaTagExpression.matches(in: html, range: NSRange(location: 0, length: nsHTML.length))
         
         for match in matches {
             let tag = nsHTML.substring(with: match.range)
@@ -441,7 +697,7 @@ final class SiteMetadataStore {
         return nil
     }
     
-    private func string(from data: Data, response: URLResponse) -> String {
+    private nonisolated static func string(from data: Data, response: URLResponse) -> String {
         if let encodingName = response.textEncodingName,
            let encoding = String.Encoding.ianaCharacterSetName(encodingName),
            let string = String(data: data, encoding: encoding) {
@@ -459,14 +715,14 @@ final class SiteMetadataStore {
         return ""
     }
     
-    private func decodeHTMLEntities(in string: String) -> String {
+    private nonisolated static func decodeHTMLEntities(in string: String) -> String {
         string
             .replacingOccurrences(of: "&amp;", with: "&")
             .replacingOccurrences(of: "&quot;", with: "\"")
             .replacingOccurrences(of: "&#39;", with: "'")
     }
     
-    private static func sha256(_ data: Data) -> String {
+    private nonisolated static func sha256(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }

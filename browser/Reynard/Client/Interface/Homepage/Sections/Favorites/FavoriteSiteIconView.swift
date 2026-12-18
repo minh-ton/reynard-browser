@@ -18,6 +18,7 @@ final class FavoriteSiteIconView: UIView {
         view.contentMode = .scaleAspectFill
         view.clipsToBounds = true
         view.tintColor = .secondaryLabel
+        view.overrideUserInterfaceStyle = .light
         return view
     }()
     

@@ -93,6 +93,8 @@ _ = NotificationCenter.default.addObserver(forName: UIApplication.didFinishLaunc
     _ = FaviconStore.shared
     _ = HistoryStore.shared
     _ = SitePermissionStore.shared
+    HomepageWallpaper.loadImage()
+    LaunchState.doAfterUIBecomesActive { HomepageRootViewController.preloadFavoriteFavicons() }
 }
 
 GeckoRuntime.main(argc: CommandLine.argc, argv: CommandLine.unsafeArgv)

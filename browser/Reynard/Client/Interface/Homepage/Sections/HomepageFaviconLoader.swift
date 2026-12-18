@@ -52,7 +52,10 @@ final class HomepageFaviconLoader {
                 return
             }
             
-            let loadedImage = await Self.faviconStore.favicon(for: loadingURL)
+            let presentation = await Self.faviconStore.faviconPresentation(
+                for: loadingURL,
+                maximumIconSize: FaviconStore.siteIconSize
+            )
             guard !Task.isCancelled else {
                 return
             }
@@ -62,12 +65,11 @@ final class HomepageFaviconLoader {
                     return
                 }
                 
-                guard let loadedImage else {
+                guard let presentation else {
                     self.applyFallbackIcon()
                     return
                 }
                 
-                let presentation = Self.faviconStore.faviconPresentation(for: loadedImage)
                 self.loadedURL = loadingURL
                 self.updateIcon(presentation.image, nil, presentation.shouldInset)
             }

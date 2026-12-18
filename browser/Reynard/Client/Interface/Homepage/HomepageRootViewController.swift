@@ -26,11 +26,27 @@ final class HomepageRootViewController: UIViewController {
         static let favoritesTitleBottomSpacing: CGFloat = 3
         static let frequentlyVisitedTitleTopSpacing: CGFloat = 16
         static let frequentlyVisitedTitleBottomSpacing: CGFloat = 14
+        static let frequentlyVisitedCardWidth: CGFloat = 150
+        static let frequentlyVisitedCardHeight: CGFloat = 120
+        static let frequentlyVisitedCardSpacing: CGFloat = 16
         static let recentlyClosedTabsTitleTopSpacing: CGFloat = 14
         static let recentlyClosedTabsTitleBottomSpacing: CGFloat = 16
         static let recentlyClosedTabHeight: CGFloat = 44
         static let recentlyClosedTabSpacing: CGFloat = 10
         static let shadowMargin: CGFloat = 20
+        static let firstAppearanceFavoriteLimit = 12
+    }
+    
+    private enum AppearanceState {
+        case disappeared
+        case appearing
+        case appeared
+        case disappearing
+    }
+    
+    private enum UpdatePolicy {
+        case firstAppearance
+        case full
     }
     
     weak var delegate: HomepageSectionDelegate?
@@ -43,21 +59,25 @@ final class HomepageRootViewController: UIViewController {
     private var isPrivateBrowsing: Bool
     private(set) var contentMode: HomepageContentMode = .embeddedNarrow
     private var visibleContentInsets: UIEdgeInsets = .zero
+    private var appearanceState: AppearanceState = .disappeared
+    private var updatePolicy: UpdatePolicy = .full
+    private var didAppearAtLeastOnce = false
+    private var hasMadeFirstCommit = false
+    private var hasDeferredUpdates = false
+    private var hasAppliedInitialSnapshot = false
+    private var isPresentingContextMenu = false
     
     var favoritesFolderGUID: String?
     var favoriteItems: [BookmarkContentSnapshot] = []
+    var folderPreviewBookmarks: [String: [BookmarkSnapshot]] = [:]
     var showsExpandedFavorites = false
     var frequentlyVisitedSites: [HistorySiteSnapshot] = []
-    var siteMetadataStates: [URL: SiteMetadataState] = [:]
+    var siteMetadata: [URL: SiteMetadataSnapshot] = [:]
     var recentlyClosedTabs: [TabManagementStore.RecentlyClosedTabSnapshot] = []
     
-    private let wallpaperImageView: UIImageView = {
-        let imageView = UIImageView()
-        imageView.translatesAutoresizingMaskIntoConstraints = false
-        imageView.contentMode = .scaleAspectFill
-        imageView.clipsToBounds = true
-        return imageView
-    }()
+    private let cellBackdropGroupName = "homepage-cell-\(UUID().uuidString)"
+    private let cellBackdropCaptureView = _UIVisualEffectBackdropView()
+    private(set) var usesVibrantAppearance = false
     
     private(set) lazy var collectionView: UICollectionView = {
         let collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeCollectionViewLayout())
@@ -98,7 +118,7 @@ final class HomepageRootViewController: UIViewController {
     
     deinit {
         NotificationCenter.default.removeObserver(self)
-        cancelMetadataLoads()
+        releaseFrequentlyVisitedMetadata()
     }
     
     override func viewDidLoad() {
@@ -108,16 +128,55 @@ final class HomepageRootViewController: UIViewController {
         configureCollectionView()
         configureHierarchy()
         configureConstraints()
-        reloadSectionData()
-        applySnapshot(animatingDifferences: false)
+        updatePolicy = currentUpdatePolicy()
+        reloadData(animatingDifferences: false)
     }
     
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        if displayedSections.contains(.recentlyClosedTabs) {
-            reloadRecentlyClosedTabs()
+        appearanceState = .appearing
+        
+        if folder == nil {
+            historyStore.recomputeFrequentSitesIfNecessary()
         }
-        applySnapshot(animatingDifferences: true)
+        
+        if view.window != nil {
+            applyDeferredUpdates()
+        }
+    }
+    
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        defer {
+            appearanceState = .appeared
+        }
+        
+        guard folder == nil,
+              !didAppearAtLeastOnce else {
+            return
+        }
+        
+        didAppearAtLeastOnce = true
+        updatePolicyDidChange()
+    }
+    
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        appearanceState = .disappearing
+    }
+    
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        appearanceState = .disappeared
+    }
+    
+    override func viewDidMove(to window: UIWindow?, shouldAppearOrDisappear: Bool) {
+        super.viewDidMove(to: window, shouldAppearOrDisappear: shouldAppearOrDisappear)
+        guard window != nil else {
+            return
+        }
+        
+        applyDeferredUpdates()
     }
     
     override func viewSafeAreaInsetsDidChange() {
@@ -137,11 +196,25 @@ final class HomepageRootViewController: UIViewController {
             return
         }
         
+        updatePolicyDidChange()
         collapseFavoritesIfNeeded()
-        updateWallpaper()
         updateScrollInsets()
         collectionView.collectionViewLayout.invalidateLayout()
-        applySnapshot(animatingDifferences: false)
+        reloadData(animatingDifferences: false)
+    }
+    
+    func setUsesVibrantAppearance(_ usesVibrantAppearance: Bool) {
+        guard self.usesVibrantAppearance != usesVibrantAppearance else {
+            return
+        }
+        
+        self.usesVibrantAppearance = usesVibrantAppearance
+        guard isViewLoaded else {
+            return
+        }
+        
+        updateCellBackdropRenderMode()
+        reloadData(animatingDifferences: true)
     }
     
     func setPrivateBrowsing(_ isPrivateBrowsing: Bool) {
@@ -155,8 +228,7 @@ final class HomepageRootViewController: UIViewController {
             return
         }
         
-        reloadSectionData()
-        applySnapshot(animatingDifferences: false)
+        reloadData(animatingDifferences: false)
     }
     
     func setVisibleContentInsets(_ visibleContentInsets: UIEdgeInsets) {
@@ -204,8 +276,8 @@ final class HomepageRootViewController: UIViewController {
             forCellWithReuseIdentifier: FavoriteFolderCollectionViewCell.reuseIdentifier
         )
         collectionView.register(
-            FrequentlyVisitedRowCollectionViewCell.self,
-            forCellWithReuseIdentifier: FrequentlyVisitedRowCollectionViewCell.reuseIdentifier
+            FrequentlyVisitedSiteCollectionViewCell.self,
+            forCellWithReuseIdentifier: FrequentlyVisitedSiteCollectionViewCell.reuseIdentifier
         )
         collectionView.register(
             RecentlyClosedTabCollectionViewCell.self,
@@ -229,18 +301,16 @@ final class HomepageRootViewController: UIViewController {
     }
     
     private func configureHierarchy() {
-        view.addSubview(wallpaperImageView)
+        cellBackdropCaptureView.frame = view.bounds
+        cellBackdropCaptureView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cellBackdropCaptureView.renderMode = 0
+        cellBackdropCaptureView.captureGroup.groupName = cellBackdropGroupName
+        view.addSubview(cellBackdropCaptureView)
         view.addSubview(collectionView)
-        updateWallpaper()
     }
     
     private func configureConstraints() {
         NSLayoutConstraint.activate([
-            wallpaperImageView.topAnchor.constraint(equalTo: view.topAnchor),
-            wallpaperImageView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            wallpaperImageView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            wallpaperImageView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            
             collectionView.topAnchor.constraint(equalTo: view.topAnchor),
             collectionView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             collectionView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
@@ -251,7 +321,7 @@ final class HomepageRootViewController: UIViewController {
     private func observeChanges() {
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(bookmarksDidChange),
+            selector: #selector(bookmarksDidChange(_:)),
             name: .bookmarkStoreDidChange,
             object: nil
         )
@@ -273,8 +343,8 @@ final class HomepageRootViewController: UIViewController {
         )
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(historyDidChange),
-            name: .historyStoreDidChange,
+            selector: #selector(frequentSitesDidChange),
+            name: .frequentSitesDidChange,
             object: nil
         )
         NotificationCenter.default.addObserver(
@@ -310,9 +380,82 @@ final class HomepageRootViewController: UIViewController {
         }
     }
     
+    private var snapshotSections: [HomepageSection] {
+        guard updatePolicy == .firstAppearance,
+              let firstSiteSection = displayedSections.first(where: \.isSiteSection) else {
+            return displayedSections
+        }
+        
+        return displayedSections.filter { section in
+            return !section.isSiteSection || section == firstSiteSection
+        }
+    }
+    
+    func reloadData(animatingDifferences: Bool) {
+        guard !isPresentingContextMenu,
+              viewIfLoaded?.window != nil,
+              appearanceState != .disappeared else {
+            hasDeferredUpdates = true
+            return
+        }
+        
+        let hasAppeared = appearanceState == .appeared
+        applySnapshot(animatingDifferences: animatingDifferences && hasAppeared)
+    }
+    
+    private func applyDeferredUpdates() {
+        defer {
+            hasMadeFirstCommit = true
+        }
+        
+        guard hasDeferredUpdates else {
+            return
+        }
+        
+        hasDeferredUpdates = false
+        let applyUpdates = { [weak self] in
+            UIView.performWithoutAnimation {
+                self?.applySnapshot(animatingDifferences: false)
+            }
+        }
+        
+        let shouldDeferUntilKeyboardAnimatesIn = delegate?.homepageShouldDeferLoadingContentUntilKeyboardAnimatesIn == true
+        guard hasMadeFirstCommit,
+              !shouldDeferUntilKeyboardAnimatesIn else {
+            UIApplication.shared._performBlock(afterCATransactionCommits: applyUpdates)
+            return
+        }
+        
+        applyUpdates()
+    }
+    
     func applySnapshot(animatingDifferences: Bool) {
+        guard viewIfLoaded?.window != nil else {
+            return
+        }
+        
+        let wasEmpty = dataSource.snapshot().numberOfSections == 0
+        let snapshot = currentSnapshot()
+        dataSource.apply(snapshot, animatingDifferences: animatingDifferences)
+        
+        let isEmpty = snapshot.numberOfSections == 0
+        let didChangeEmptiness = isEmpty != wasEmpty
+        if !hasAppliedInitialSnapshot || didChangeEmptiness {
+            updateCellBackdropRenderMode()
+        }
+        
+        guard hasAppliedInitialSnapshot else {
+            hasAppliedInitialSnapshot = true
+            return
+        }
+        
+        reconfigureVisibleViews(in: snapshot, animatingDifferences: animatingDifferences)
+    }
+    
+    private func currentSnapshot() -> NSDiffableDataSourceSnapshot<HomepageSection, HomepageItem> {
+        reloadSectionData()
         var snapshot = NSDiffableDataSourceSnapshot<HomepageSection, HomepageItem>()
-        for section in displayedSections {
+        for section in snapshotSections {
             let items = items(for: section)
             guard !items.isEmpty else {
                 continue
@@ -322,15 +465,16 @@ final class HomepageRootViewController: UIViewController {
             snapshot.appendItems(items, toSection: section)
         }
         
-        dataSource.apply(snapshot, animatingDifferences: animatingDifferences && view.window != nil)
-        reconfigureVisibleViews()
+        return snapshot
     }
     
     private func reloadSectionData() {
-        for section in displayedSections {
+        for section in snapshotSections {
             switch section {
             case .favorites:
-                reloadFavoriteItems()
+                if favoritesFolderGUID == nil {
+                    reloadFavoriteItems()
+                }
             case .frequentlyVisited:
                 reloadFrequentlyVisitedSites()
             case .recentlyClosedTabs:
@@ -348,9 +492,11 @@ final class HomepageRootViewController: UIViewController {
         case .privateBrowsing:
             return [.privateBrowsing]
         case .favorites:
-            return displayedFavoriteItems.map { .favorite(guid: $0.guid) }
+            let isFirstAppearance = updatePolicy == .firstAppearance
+            let favoriteItemLimit = isFirstAppearance ? UX.firstAppearanceFavoriteLimit : displayedFavoriteItems.count
+            return displayedFavoriteItems.prefix(favoriteItemLimit).map { .favorite(guid: $0.guid) }
         case .frequentlyVisited:
-            return frequentlyVisitedSites.isEmpty ? [] : [.frequentlyVisited]
+            return frequentlyVisitedSites.map { .frequentlyVisitedSite($0.url) }
         case .recentlyClosedTabs:
             return recentlyClosedTabs.map { .recentlyClosedTab($0.id) }
         }
@@ -376,6 +522,31 @@ final class HomepageRootViewController: UIViewController {
         }
     }
     
+    // MARK: - Update Policy
+    
+    private func updatePolicyDidChange() {
+        let policy = currentUpdatePolicy()
+        guard policy != updatePolicy else {
+            return
+        }
+        
+        updatePolicy = policy
+        if updatePolicy == .full {
+            favoritesFolderGUID = nil
+        }
+        
+        reloadData(animatingDifferences: true)
+    }
+    
+    private func currentUpdatePolicy() -> UpdatePolicy {
+        guard folder == nil else {
+            return .full
+        }
+        
+        let showsAllContent = contentMode.isDetached || didAppearAtLeastOnce
+        return showsAllContent ? .full : .firstAppearance
+    }
+    
     // MARK: - Cells
     
     private func dequeueCell(for item: HomepageItem, at indexPath: IndexPath) -> UICollectionViewCell {
@@ -396,33 +567,39 @@ final class HomepageRootViewController: UIViewController {
             return PrivateBrowsingCollectionViewCell.reuseIdentifier
         case let .favorite(guid):
             return favoriteReuseIdentifier(guid: guid)
-        case .frequentlyVisited:
-            return FrequentlyVisitedRowCollectionViewCell.reuseIdentifier
+        case .frequentlyVisitedSite:
+            return FrequentlyVisitedSiteCollectionViewCell.reuseIdentifier
         case .recentlyClosedTab:
             return RecentlyClosedTabCollectionViewCell.reuseIdentifier
         }
     }
     
     private func configure(_ cell: UICollectionViewCell, for item: HomepageItem) {
+        (cell as? HomepageBackdropCapturing)?.setBackdropCaptureView(cellBackdropCaptureView, groupName: cellBackdropGroupName)
         switch item {
         case .recommendation(.performance):
             let cell = cell as! PerformanceRecommendationCollectionViewCell
             cell.delegate = delegate
+            cell.setUsesVibrantAppearance(usesVibrantAppearance)
             cell.configure(contentMode: contentMode)
         case .recommendation(.updateAvailable):
             let cell = cell as! UpdateAvailableCollectionViewCell
             cell.delegate = delegate
+            cell.setUsesVibrantAppearance(usesVibrantAppearance)
             cell.configure(contentMode: contentMode)
         case .recommendation(.donation):
             let cell = cell as! DonationRecommendationCollectionViewCell
             cell.delegate = delegate
+            cell.setUsesVibrantAppearance(usesVibrantAppearance)
             cell.configure(contentMode: contentMode)
         case .privateBrowsing:
-            (cell as! PrivateBrowsingCollectionViewCell).configure(contentMode: contentMode)
+            let cell = cell as! PrivateBrowsingCollectionViewCell
+            cell.setUsesVibrantAppearance(usesVibrantAppearance)
+            cell.configure(contentMode: contentMode)
         case let .favorite(guid):
             configureFavoriteCell(cell, guid: guid)
-        case .frequentlyVisited:
-            (cell as! FrequentlyVisitedRowCollectionViewCell).configure(urls: frequentlyVisitedSites.map(\.url), delegate: self)
+        case let .frequentlyVisitedSite(url):
+            configureFrequentlyVisitedSiteCell(cell as! FrequentlyVisitedSiteCollectionViewCell, url: url)
         case let .recentlyClosedTab(id):
             configureRecentlyClosedTabCell(cell as! RecentlyClosedTabCollectionViewCell, id: id)
         }
@@ -457,7 +634,7 @@ final class HomepageRootViewController: UIViewController {
                 foregroundColor: foregroundColor,
                 buttonTitle: NSLocalizedString("Clear All", comment: ""),
                 buttonAction: { [weak self] in
-                    self?.clearRecentlyClosedTabs()
+                    self?.tabStore.clearRecentlyClosedTabs()
                 }
             )
         case .recommendation, .privateBrowsing:
@@ -465,7 +642,10 @@ final class HomepageRootViewController: UIViewController {
         }
     }
     
-    private func reconfigureVisibleViews() {
+    private func reconfigureVisibleViews(
+        in snapshot: NSDiffableDataSourceSnapshot<HomepageSection, HomepageItem>,
+        animatingDifferences: Bool
+    ) {
         let headerKind = UICollectionView.elementKindSectionHeader
         for indexPath in collectionView.indexPathsForVisibleSupplementaryElements(ofKind: headerKind) {
             guard let headerView = collectionView.supplementaryView(forElementKind: headerKind, at: indexPath) as? HomepageSectionHeaderView else {
@@ -474,6 +654,31 @@ final class HomepageRootViewController: UIViewController {
             configure(headerView, forSectionAt: indexPath.section)
         }
         
+        guard #available(iOS 15.0, *) else {
+            reconfigureVisibleCells()
+            return
+        }
+        
+        let visibleItems = collectionView.indexPathsForVisibleItems.compactMap(dataSource.itemIdentifier(for:))
+        guard !visibleItems.isEmpty else {
+            return
+        }
+        
+        var snapshot = snapshot
+        snapshot.reconfigureItems(visibleItems)
+        let applyReconfiguration = {
+            self.dataSource.apply(snapshot, animatingDifferences: true)
+        }
+        
+        guard animatingDifferences else {
+            UIView.performWithoutAnimation(applyReconfiguration)
+            return
+        }
+        
+        applyReconfiguration()
+    }
+    
+    private func reconfigureVisibleCells() {
         for indexPath in collectionView.indexPathsForVisibleItems {
             guard let cell = collectionView.cellForItem(at: indexPath),
                   let item = dataSource.itemIdentifier(for: indexPath) else {
@@ -558,14 +763,23 @@ final class HomepageRootViewController: UIViewController {
     }
     
     private func frequentlyVisitedLayoutSection() -> NSCollectionLayoutSection {
-        let size = NSCollectionLayoutSize(
+        let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(
             widthDimension: .fractionalWidth(1),
-            heightDimension: .absolute(FrequentlyVisitedRowCollectionViewCell.height)
+            heightDimension: .fractionalHeight(1)
+        ))
+        let group = NSCollectionLayoutGroup.horizontal(
+            layoutSize: NSCollectionLayoutSize(
+                widthDimension: .absolute(UX.frequentlyVisitedCardWidth),
+                heightDimension: .absolute(UX.frequentlyVisitedCardHeight)
+            ),
+            subitems: [item]
         )
-        let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [NSCollectionLayoutItem(layoutSize: size)])
         
         let section = NSCollectionLayoutSection(group: group)
+        section.orthogonalScrollingBehavior = .continuous
+        section.interGroupSpacing = UX.frequentlyVisitedCardSpacing
         section.contentInsets.top = UX.frequentlyVisitedTitleBottomSpacing
+        section.contentInsets.bottom = UX.shadowMargin
         section.boundarySupplementaryItems = [makeHeaderItem()]
         return section
     }
@@ -623,39 +837,36 @@ final class HomepageRootViewController: UIViewController {
         }
     }
     
-    private func updateWallpaper() {
-        guard Prefs.HomepageSettings.showsWallpaper,
-              !contentMode.isDetached else {
-            wallpaperImageView.image = nil
-            return
-        }
-        wallpaperImageView.image = HomepageWallpaper.image
+    private func updateCellBackdropRenderMode() {
+        cellBackdropCaptureView.renderMode = usesVibrantAppearance ? 1 : 0
     }
     
     // MARK: - Notifications
     
     @objc private func homepageSettingsDidChange() {
-        updateWallpaper()
-        reloadSectionData()
-        applySnapshot(animatingDifferences: true)
+        collapseFavoritesIfNeeded()
+        reloadData(animatingDifferences: true)
     }
     
     @objc private func appUpdateAvailable() {
-        applySnapshot(animatingDifferences: true)
+        reloadData(animatingDifferences: true)
     }
     
-    @objc private func bookmarksDidChange() {
-        reloadFavoriteItems()
-        applySnapshot(animatingDifferences: true)
+    @objc private func bookmarksDidChange(_ notification: Notification) {
+        let changedFolderGUIDs = notification.userInfo?[BookmarkStore.changedFolderGUIDsUserInfoKey] as? Set<String>
+        if favoritesNeedReload(changedFolderGUIDs: changedFolderGUIDs) {
+            favoritesFolderGUID = nil
+        }
+        
+        reloadData(animatingDifferences: true)
     }
     
-    @objc private func historyDidChange() {
+    @objc private func frequentSitesDidChange() {
         guard displayedSections.contains(.frequentlyVisited) else {
             return
         }
         
-        reloadFrequentlyVisitedSites()
-        applySnapshot(animatingDifferences: true)
+        reloadData(animatingDifferences: true)
     }
     
     @objc private func recentlyClosedTabsDidChange() {
@@ -665,8 +876,7 @@ final class HomepageRootViewController: UIViewController {
             return
         }
         
-        reloadRecentlyClosedTabs()
-        applySnapshot(animatingDifferences: true)
+        reloadData(animatingDifferences: true)
     }
 }
 
@@ -677,9 +887,11 @@ extension HomepageRootViewController: UICollectionViewDelegate {
         switch dataSource.itemIdentifier(for: indexPath) {
         case let .favorite(guid):
             selectFavorite(guid: guid)
+        case let .frequentlyVisitedSite(url):
+            selectFrequentlyVisitedSite(url: url)
         case let .recentlyClosedTab(id):
             delegate?.homepageDidSelectRecentlyClosedTab(id: id)
-        case .recommendation, .privateBrowsing, .frequentlyVisited, nil:
+        case .recommendation, .privateBrowsing, nil:
             break
         }
     }
@@ -696,9 +908,11 @@ extension HomepageRootViewController: UICollectionViewDelegate {
         switch dataSource.itemIdentifier(for: indexPath) {
         case let .favorite(guid):
             return favoriteContextMenuConfiguration(guid: guid, cell: cell as! FavoriteCollectionViewCell)
+        case let .frequentlyVisitedSite(url):
+            return frequentlyVisitedSiteContextMenuConfiguration(url: url, sourceView: cell)
         case let .recentlyClosedTab(id):
             return recentlyClosedTabContextMenuConfiguration(id: id, sourceView: cell)
-        case .recommendation, .privateBrowsing, .frequentlyVisited, nil:
+        case .recommendation, .privateBrowsing, nil:
             return nil
         }
     }
@@ -715,6 +929,34 @@ extension HomepageRootViewController: UICollectionViewDelegate {
         previewForDismissingContextMenuWithConfiguration configuration: UIContextMenuConfiguration
     ) -> UITargetedPreview? {
         return favoriteContextMenuPreview(for: configuration)
+    }
+    
+    @available(iOS 13.2, *)
+    func collectionView(
+        _ collectionView: UICollectionView,
+        willDisplayContextMenu configuration: UIContextMenuConfiguration,
+        animator: UIContextMenuInteractionAnimating?
+    ) {
+        isPresentingContextMenu = true
+    }
+    
+    @available(iOS 13.2, *)
+    func collectionView(
+        _ collectionView: UICollectionView,
+        willEndContextMenuInteraction configuration: UIContextMenuConfiguration,
+        animator: UIContextMenuInteractionAnimating?
+    ) {
+        animator?.addAnimations { [weak self] in
+            guard let self else {
+                return
+            }
+            
+            self.isPresentingContextMenu = false
+            if self.hasDeferredUpdates {
+                self.reloadData(animatingDifferences: true)
+                self.hasDeferredUpdates = false
+            }
+        }
     }
     
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {

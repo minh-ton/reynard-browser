@@ -45,7 +45,29 @@ extension HomepageRootViewController {
         
         favoritesFolderGUID = contents.parent.guid
         favoriteItems = contents.items
+        folderPreviewBookmarks = Dictionary(uniqueKeysWithValues: favoriteItems.compactMap { item in
+            guard case let .folder(folder) = item else {
+                return nil
+            }
+            
+            return (folder.guid, previewBookmarks(for: folder))
+        })
+        
         collapseFavoritesIfNeeded()
+    }
+    
+    func favoritesNeedReload(changedFolderGUIDs: Set<String>?) -> Bool {
+        guard let favoritesFolderGUID else {
+            return false
+        }
+        
+        guard let changedFolderGUIDs else {
+            return true
+        }
+        
+        let favoritesFolderChanged = changedFolderGUIDs.contains(favoritesFolderGUID)
+        let previewFolderChanged = folderPreviewBookmarks.keys.contains(where: changedFolderGUIDs.contains)
+        return favoritesFolderChanged || previewFolderChanged
     }
     
     func collapseFavoritesIfNeeded() {
@@ -56,7 +78,7 @@ extension HomepageRootViewController {
     
     func toggleFavoritesExpanded() {
         showsExpandedFavorites.toggle()
-        applySnapshot(animatingDifferences: true)
+        reloadData(animatingDifferences: true)
     }
     
     func favoriteReuseIdentifier(guid: String) -> String {
@@ -74,9 +96,11 @@ extension HomepageRootViewController {
         case let .bookmark(bookmark):
             (cell as! FavoriteSiteCollectionViewCell).configure(favorite: bookmark, titleColor: titleColor)
         case let .folder(folder):
-            (cell as! FavoriteFolderCollectionViewCell).configure(
+            let cell = cell as! FavoriteFolderCollectionViewCell
+            cell.setUsesVibrantAppearance(usesVibrantAppearance)
+            cell.configure(
                 folder: folder,
-                previewBookmarks: previewBookmarks(for: folder),
+                previewBookmarks: folderPreviewBookmarks[folder.guid] ?? [],
                 titleColor: titleColor
             )
         case nil:
@@ -93,6 +117,27 @@ extension HomepageRootViewController {
         case nil:
             break
         }
+    }
+    
+    static func preloadFavoriteFavicons() {
+        let bookmarkStore = BookmarkStore.shared
+        let favoriteURLs = bookmarkStore.favoritesFolderContents().items.prefix(60).flatMap { item -> [URL] in
+            switch item {
+            case let .bookmark(bookmark):
+                return [bookmark.url]
+            case let .folder(folder):
+                let childBookmarkURLs = bookmarkStore.contents(of: folder.guid).items.compactMap { child -> URL? in
+                    guard case let .bookmark(bookmark) = child else {
+                        return nil
+                    }
+                    
+                    return bookmark.url
+                }
+                return Array(childBookmarkURLs.prefix(4))
+            }
+        }
+        
+        FaviconStore.shared.preloadFavicons(for: favoriteURLs)
     }
     
     private var collapsedFavoriteItemLimit: Int {

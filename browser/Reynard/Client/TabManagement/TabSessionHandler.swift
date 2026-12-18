@@ -89,17 +89,15 @@ final class TabSessionHandler {
         
         cancelFaviconUpdate()
         
-        let cachedImage = faviconStore.cachedFavicon(for: tab.url)
-        tab.favicon = cachedImage
+        tab.favicon = faviconStore.cachedFavicon(for: tab.url)
         tabManager.notifyUpdate(for: tab, reason: .favicon)
         
-        guard cachedImage == nil,
-              let url = URLUtils.webURL(from: tab.url) else {
+        guard let url = URLUtils.webURL(from: tab.url) else {
             return
         }
         
         resolveFavicon(for: url) { [faviconStore] in
-            await faviconStore.favicon(for: url)
+            await faviconStore.favicon(forLoadedPageURL: url)
         }
     }
     
@@ -133,7 +131,8 @@ final class TabSessionHandler {
         faviconTask = nil
         
         guard let tab,
-              tab.url == expectedURL else {
+              tab.url == expectedURL,
+              tab.favicon !== image else {
             return
         }
         
@@ -279,7 +278,7 @@ extension TabSessionHandler: ContentDelegate {
         }
         
         resolveFavicon(for: url) { [faviconStore] in
-            await faviconStore.favicon(for: url, webAppManifest: manifest)
+            await faviconStore.favicon(forLoadedPageURL: url, webAppManifest: manifest)
         }
     }
     

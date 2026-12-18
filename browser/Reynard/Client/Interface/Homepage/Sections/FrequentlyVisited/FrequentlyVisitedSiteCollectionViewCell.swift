@@ -7,18 +7,26 @@
 
 import UIKit
 
-final class FrequentlyVisitedSiteCollectionViewCell: UICollectionViewCell {
+final class FrequentlyVisitedSiteCollectionViewCell: UICollectionViewCell, HomepageBackdropCapturing {
     private enum UX {
         static let previewCornerRadius: CGFloat = 17
         static let previewImageViewPadding: CGFloat = 3
         static let previewAspectRatio: CGFloat = 9.0 / 16.0
+        static let minimumPreviewImageSize: CGFloat = 40
+        static let minimumPreviewImageAspectRatio: CGFloat = 0.3
         static let titleFontSize: CGFloat = 12
         static let titleHeight: CGFloat = 30
         static let iconSize: CGFloat = 44
         static let titleTopSpacing: CGFloat = 3
         static let titleBottomSpacing: CGFloat = 3
         static let titleHorizontalInset: CGFloat = 10
-        static let shadowOpacity: Float = 0.12
+        static let blurEffect = UIBlurEffect(style: .systemChromeMaterial)
+        static let previewBackgroundColor = UIColor { traitCollection in
+            let isDark = traitCollection.userInterfaceStyle == .dark
+            let color: UIColor = isDark ? .systemGray5 : .systemGray6
+            return color.resolvedColor(with: traitCollection)
+        }
+        static let shadowOpacity: Float = 0.08
         static let shadowRadius: CGFloat = 5
         static let shadowOffsetWidth: CGFloat = 0
         static let shadowOffsetHeight: CGFloat = 2
@@ -31,7 +39,7 @@ final class FrequentlyVisitedSiteCollectionViewCell: UICollectionViewCell {
     )
     
     private let blurView: UIVisualEffectView = {
-        let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
+        let view = UIVisualEffectView(effect: nil)
         view.translatesAutoresizingMaskIntoConstraints = false
         view.isUserInteractionEnabled = false
         view.layer.cornerCurve = .continuous
@@ -75,6 +83,21 @@ final class FrequentlyVisitedSiteCollectionViewCell: UICollectionViewCell {
         return label
     }()
     
+    private var usesVibrantAppearance = false
+    
+    override var isHighlighted: Bool {
+        didSet {
+            guard isHighlighted != oldValue,
+                  #available(iOS 14.0, *),
+                  blurView.effect == nil else {
+                return
+            }
+            
+            let backgroundConfiguration = UIBackgroundConfiguration.listGroupedCell().updated(for: configurationState)
+            blurView.contentView.backgroundColor = backgroundConfiguration.backgroundColor
+        }
+    }
+    
     // MARK: - Lifecycle
     
     override init(frame: CGRect) {
@@ -101,12 +124,25 @@ final class FrequentlyVisitedSiteCollectionViewCell: UICollectionViewCell {
         updateAppearance()
     }
     
+    func setBackdropCaptureView(_ captureView: UIView, groupName: String) {
+        blurView.setHomepageIconBackdropCaptureView(captureView, groupName: groupName)
+    }
+    
+    func setUsesVibrantAppearance(_ usesVibrantAppearance: Bool) {
+        guard usesVibrantAppearance != self.usesVibrantAppearance else {
+            return
+        }
+        
+        self.usesVibrantAppearance = usesVibrantAppearance
+        updateBackground()
+    }
     
     func configure(site: HistorySiteSnapshot, metadata: SiteMetadataSnapshot?) {
         titleLabel.text = site.title
         iconView.configure(url: site.url)
         
-        if let image = metadata?.ogImage {
+        if let image = metadata?.ogImage,
+           Self.isDisplayablePreviewImage(image) {
             previewImageView.image = image
             previewImageView.isHidden = false
             iconView.isHidden = true
@@ -115,6 +151,13 @@ final class FrequentlyVisitedSiteCollectionViewCell: UICollectionViewCell {
             previewImageView.isHidden = true
             iconView.isHidden = false
         }
+    }
+    
+    private static func isDisplayablePreviewImage(_ image: UIImage) -> Bool {
+        let isTooSmall = image.size.width < UX.minimumPreviewImageSize && image.size.height < UX.minimumPreviewImageSize
+        let aspectRatio = min(image.size.width, image.size.height) / max(image.size.width, image.size.height)
+        let isTooNarrow = aspectRatio <= UX.minimumPreviewImageAspectRatio
+        return !isTooSmall && !isTooNarrow
     }
     
     // MARK: - Configuration
@@ -128,11 +171,11 @@ final class FrequentlyVisitedSiteCollectionViewCell: UICollectionViewCell {
     private func configureAppearance() {
         backgroundColor = .clear
         clipsToBounds = false
-        layer.shadowOpacity = UX.shadowOpacity
         layer.shadowRadius = UX.shadowRadius
         layer.shadowOffset = CGSize(width: UX.shadowOffsetWidth, height: UX.shadowOffsetHeight)
         layer.cornerCurve = .continuous
         layer.cornerRadius = UX.previewCornerRadius
+        updateBackground()
         updateAppearance()
     }
     
@@ -185,9 +228,22 @@ final class FrequentlyVisitedSiteCollectionViewCell: UICollectionViewCell {
     
     // MARK: - Appearance
     
+    private func updateBackground() {
+        guard usesVibrantAppearance else {
+            blurView.contentView.backgroundColor = .secondarySystemGroupedBackground
+            blurView.effect = nil
+            layer.shadowOpacity = UX.shadowOpacity
+            return
+        }
+        
+        blurView.contentView.backgroundColor = nil
+        blurView.effect = UX.blurEffect
+        layer.shadowOpacity = 0
+    }
+    
     private func updateAppearance() {
         backgroundColor = .clear
-        previewView.backgroundColor = .systemGray6
+        previewView.backgroundColor = UX.previewBackgroundColor
         titleLabel.textColor = .label
         layer.shadowColor = UIColor.black.cgColor
     }

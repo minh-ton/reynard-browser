@@ -84,7 +84,8 @@ final class TabManagementStore {
     private var database: OpaquePointer?
     private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     
-    private let recentlyClosedTabLimit = 20
+    private let recentlyClosedTabLimit = 200
+    private var cachedRecentlyClosedTabs: [RecentlyClosedTabSnapshot]?
     
     private static let astcThumbnailProperties: [CFString: Any]? = {
         typealias GetBoolAnswer = @convention(c) (CFString) -> Bool
@@ -223,14 +224,22 @@ final class TabManagementStore {
             }
             
             var privateTabIDs: [UUID] = []
+            var closedTabs: [RecentlyClosedTabSnapshot] = []
             for window in closedWindows {
                 for tab in self.fetchTabsLocked(windowID: window.id, isPrivate: false) {
-                    if let url = URLUtils.restorableURL(from: tab.url) {
-                        _ = self.insertRecentlyClosedTabLocked(
-                            id: tab.id,
-                            title: tab.title,
-                            url: url,
-                            tabSessionState: tab.tabSessionState
+                    guard let url = URLUtils.restorableURL(from: tab.url) else {
+                        continue
+                    }
+                    
+                    let didInsertTab = self.insertRecentlyClosedTabLocked(
+                        id: tab.id,
+                        title: tab.title,
+                        url: url,
+                        tabSessionState: tab.tabSessionState
+                    )
+                    if didInsertTab {
+                        closedTabs.append(
+                            RecentlyClosedTabSnapshot(id: tab.id, title: tab.title, url: url, tabSessionState: tab.tabSessionState)
                         )
                     }
                 }
@@ -252,8 +261,8 @@ final class TabManagementStore {
                 (expiredTabIDs + privateTabIDs).forEach { tabID in
                     NavigationHistoryStore.shared.removeThumbnails(for: tabID)
                 }
+                self.addRecentlyClosedTabs(closedTabs)
             }
-            self.postRecentlyClosedTabsDidChange()
         }
     }
     
@@ -401,12 +410,12 @@ final class TabManagementStore {
     }
     
     func recentlyClosedTabs(limit: Int) -> [RecentlyClosedTabSnapshot] {
-        stateQueue.sync {
-            fetchRecentlyClosedTabsLocked(limit: limit)
-        }
+        return Array(loadedRecentlyClosedTabs().prefix(limit))
     }
     
     func saveRecentlyClosedTab(id: UUID, title: String, url: String?, tabSessionState: String?) {
+        addRecentlyClosedTabs([RecentlyClosedTabSnapshot(id: id, title: title, url: url, tabSessionState: tabSessionState)])
+        
         stateQueue.async {
             guard self.executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
                 return
@@ -437,12 +446,11 @@ final class TabManagementStore {
                     NavigationHistoryStore.shared.removeThumbnails(for: tabID)
                 }
             }
-            self.postRecentlyClosedTabsDidChange()
         }
     }
     
     func takeRecentlyClosedTab(id: UUID) -> RecentlyClosedTabSnapshot? {
-        stateQueue.sync {
+        let snapshot: RecentlyClosedTabSnapshot? = stateQueue.sync {
             guard self.executeLocked("BEGIN IMMEDIATE TRANSACTION;") else {
                 return nil
             }
@@ -458,9 +466,14 @@ final class TabManagementStore {
                 return nil
             }
             
-            self.postRecentlyClosedTabsDidChange()
             return snapshot
         }
+        
+        if snapshot != nil {
+            removeCachedRecentlyClosedTabs { $0.id == id }
+        }
+        
+        return snapshot
     }
     
     @discardableResult
@@ -488,8 +501,8 @@ final class TabManagementStore {
             return false
         }
         
+        removeCachedRecentlyClosedTabs { $0.id == id }
         NavigationHistoryStore.shared.removeThumbnails(for: id)
-        postRecentlyClosedTabsDidChange()
         return true
     }
     
@@ -518,17 +531,44 @@ final class TabManagementStore {
             return false
         }
         
+        removeCachedRecentlyClosedTabs { _ in true }
         tabIDs.forEach { tabID in
             NavigationHistoryStore.shared.removeThumbnails(for: tabID)
         }
-        postRecentlyClosedTabsDidChange()
         return true
     }
     
-    private func postRecentlyClosedTabsDidChange() {
-        DispatchQueue.main.async {
-            NotificationCenter.default.post(name: .recentlyClosedTabsDidChange, object: self)
+    private func loadedRecentlyClosedTabs() -> [RecentlyClosedTabSnapshot] {
+        if let cachedRecentlyClosedTabs {
+            return cachedRecentlyClosedTabs
         }
+        
+        let tabs = stateQueue.sync {
+            fetchRecentlyClosedTabsLocked(limit: recentlyClosedTabLimit)
+        }
+        
+        cachedRecentlyClosedTabs = tabs
+        return tabs
+    }
+    
+    private func addRecentlyClosedTabs(_ closedTabs: [RecentlyClosedTabSnapshot]) {
+        guard !closedTabs.isEmpty else {
+            return
+        }
+        
+        var tabs = loadedRecentlyClosedTabs()
+        let storedTabIDs = Set(tabs.map(\.id))
+        for tab in closedTabs where !storedTabIDs.contains(tab.id) {
+            tabs.insert(tab, at: 0)
+        }
+        
+        cachedRecentlyClosedTabs = Array(tabs.prefix(recentlyClosedTabLimit))
+        NotificationCenter.default.post(name: .recentlyClosedTabsDidChange, object: self)
+    }
+    
+    private func removeCachedRecentlyClosedTabs(where shouldRemove: (RecentlyClosedTabSnapshot) -> Bool) {
+        cachedRecentlyClosedTabs?.removeAll(where: shouldRemove)
+        NotificationCenter.default.post(name: .recentlyClosedTabsDidChange, object: self)
     }
     
     // MARK: - Storage

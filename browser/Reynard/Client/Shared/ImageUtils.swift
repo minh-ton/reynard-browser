@@ -14,10 +14,6 @@ enum ImageUtils {
         let usesLightForeground: Bool
     }
     
-    static func image(at url: URL) -> UIImage? {
-        return UIImage(contentsOfFile: url.path)
-    }
-    
     static func writeImageData(
         _ imageData: Data,
         to url: URL

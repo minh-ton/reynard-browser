@@ -7,10 +7,14 @@
 
 import UIKit
 
-final class FavoriteFolderCollectionViewCell: UICollectionViewCell {
+final class FavoriteFolderCollectionViewCell: UICollectionViewCell, HomepageBackdropCapturing {
     private enum UX {
         static let maximumIconSize: CGFloat = 74
         static let iconCornerRadius: CGFloat = 17
+        static let shadowOpacity: Float = 0.18
+        static let shadowRadius: CGFloat = 5
+        static let shadowOffsetWidth: CGFloat = 0
+        static let shadowOffsetHeight: CGFloat = 2
         static let titleHeight: CGFloat = 34
         static let titleFontSize: CGFloat = 12
         static let previewInset: CGFloat = 7
@@ -92,12 +96,12 @@ final class FavoriteFolderCollectionViewCell: UICollectionViewCell {
         updateFolderSize()
     }
     
-    override func apply(_ layoutAttributes: UICollectionViewLayoutAttributes) {
-        super.apply(layoutAttributes)
-        alpha = 1
-        emptyIconView.alpha = layoutAttributes.alpha
-        previewGridView.alpha = layoutAttributes.alpha
-        titleLabel.alpha = layoutAttributes.alpha
+    func setBackdropCaptureView(_ captureView: UIView, groupName: String) {
+        folderBackgroundView.setHomepageIconBackdropCaptureView(captureView, groupName: groupName)
+    }
+    
+    func setUsesVibrantAppearance(_ usesVibrantAppearance: Bool) {
+        layer.shadowOpacity = usesVibrantAppearance ? 0 : UX.shadowOpacity
     }
     
     func configure(
@@ -124,6 +128,9 @@ final class FavoriteFolderCollectionViewCell: UICollectionViewCell {
         backgroundColor = .clear
         clipsToBounds = false
         contentView.clipsToBounds = false
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowRadius = UX.shadowRadius
+        layer.shadowOffset = CGSize(width: UX.shadowOffsetWidth, height: UX.shadowOffsetHeight)
     }
     
     private func configureHierarchy() {
@@ -224,6 +231,11 @@ final class FavoriteFolderCollectionViewCell: UICollectionViewCell {
         if abs((folderHeightConstraint?.constant ?? 0) - iconSize) > 0.5 {
             folderHeightConstraint?.constant = iconSize
         }
-        folderBackgroundView.layer.cornerRadius = iconSize / UX.maximumIconSize * UX.iconCornerRadius
+        let cornerRadius = iconSize / UX.maximumIconSize * UX.iconCornerRadius
+        folderBackgroundView.layer.cornerRadius = cornerRadius
+        layer.shadowPath = UIBezierPath(
+            roundedRect: CGRect(x: (bounds.width - iconSize) / 2, y: 0, width: iconSize, height: iconSize),
+            cornerRadius: cornerRadius
+        ).cgPath
     }
 }

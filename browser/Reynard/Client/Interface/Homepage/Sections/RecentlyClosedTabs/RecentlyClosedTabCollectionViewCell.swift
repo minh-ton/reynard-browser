@@ -7,12 +7,13 @@
 
 import UIKit
 
-final class RecentlyClosedTabCollectionViewCell: UICollectionViewCell {
+final class RecentlyClosedTabCollectionViewCell: UICollectionViewCell, HomepageBackdropCapturing {
     private enum UX {
         static let horizontalInset: CGFloat = 16
         static let titleFontSize: CGFloat = 15
         static let pillCornerRadius: CGFloat = 22
-        static let shadowOpacity: Float = 0.12
+        static let blurEffect = UIBlurEffect(style: .systemChromeMaterial)
+        static let shadowOpacity: Float = 0.08
         static let shadowRadius: CGFloat = 5
         static let shadowOffsetWidth: CGFloat = 0
         static let shadowOffsetHeight: CGFloat = 2
@@ -25,7 +26,7 @@ final class RecentlyClosedTabCollectionViewCell: UICollectionViewCell {
     )
     
     private let pillView: UIVisualEffectView = {
-        let view = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
+        let view = UIVisualEffectView(effect: nil)
         view.translatesAutoresizingMaskIntoConstraints = false
         view.isUserInteractionEnabled = false
         view.layer.cornerCurve = .continuous
@@ -44,6 +45,21 @@ final class RecentlyClosedTabCollectionViewCell: UICollectionViewCell {
         label.adjustsFontForContentSizeCategory = true
         return label
     }()
+    
+    private var usesVibrantAppearance = false
+    
+    override var isHighlighted: Bool {
+        didSet {
+            guard isHighlighted != oldValue,
+                  #available(iOS 14.0, *),
+                  pillView.effect == nil else {
+                return
+            }
+            
+            let backgroundConfiguration = UIBackgroundConfiguration.listGroupedCell().updated(for: configurationState)
+            pillView.contentView.backgroundColor = backgroundConfiguration.backgroundColor
+        }
+    }
     
     // MARK: - Lifecycle
     
@@ -77,6 +93,19 @@ final class RecentlyClosedTabCollectionViewCell: UICollectionViewCell {
         updateAppearance()
     }
     
+    func setBackdropCaptureView(_ captureView: UIView, groupName: String) {
+        pillView.setHomepageBackdropCaptureView(captureView, groupName: groupName)
+    }
+    
+    func setUsesVibrantAppearance(_ usesVibrantAppearance: Bool) {
+        guard usesVibrantAppearance != self.usesVibrantAppearance else {
+            return
+        }
+        
+        self.usesVibrantAppearance = usesVibrantAppearance
+        updateBackground()
+    }
+    
     func configure(tab: TabManagementStore.RecentlyClosedTabSnapshot) {
         let title = tab.title.trimmingCharacters(in: .whitespacesAndNewlines)
         titleLabel.text = title.isEmpty ? NSLocalizedString("Untitled", comment: "") : title
@@ -97,9 +126,9 @@ final class RecentlyClosedTabCollectionViewCell: UICollectionViewCell {
         contentView.clipsToBounds = false
         layer.cornerCurve = .continuous
         layer.cornerRadius = UX.pillCornerRadius
-        layer.shadowOpacity = UX.shadowOpacity
         layer.shadowRadius = UX.shadowRadius
         layer.shadowOffset = CGSize(width: UX.shadowOffsetWidth, height: UX.shadowOffsetHeight)
+        updateBackground()
         updateAppearance()
     }
     
@@ -138,6 +167,19 @@ final class RecentlyClosedTabCollectionViewCell: UICollectionViewCell {
     }
     
     // MARK: - Appearance
+    
+    private func updateBackground() {
+        guard usesVibrantAppearance else {
+            pillView.contentView.backgroundColor = .secondarySystemGroupedBackground
+            pillView.effect = nil
+            layer.shadowOpacity = UX.shadowOpacity
+            return
+        }
+        
+        pillView.contentView.backgroundColor = nil
+        pillView.effect = UX.blurEffect
+        layer.shadowOpacity = 0
+    }
     
     private func updateAppearance() {
         titleLabel.textColor = .label
