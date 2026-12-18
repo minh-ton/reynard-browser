@@ -823,7 +823,7 @@ final class HomepageRootViewController: UIViewController {
         let effectiveVisibleContentInsets = contentMode.isDetached ? .zero : visibleContentInsets
         let topInset = folder == nil
         ? effectiveVisibleContentInsets.top + UX.topInset
-        : max(effectiveVisibleContentInsets.top, view.safeAreaInsets.top) + UX.folderTopInset
+        : view.safeAreaInsets.top + UX.folderTopInset
         let contentInset = UIEdgeInsets(
             top: topInset,
             left: 0,
