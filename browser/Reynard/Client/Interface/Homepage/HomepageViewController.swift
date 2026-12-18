@@ -74,8 +74,8 @@ final class HomepageViewController: UINavigationController {
         configureWallpaper()
     }
     
-    override func viewSafeAreaInsetsDidChange() {
-        super.viewSafeAreaInsetsDidChange()
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
         updateAdditionalSafeAreaInsets()
     }
     
@@ -192,7 +192,12 @@ final class HomepageViewController: UINavigationController {
     }
     
     private func updateAdditionalSafeAreaInsets() {
-        let systemTopInset = view.safeAreaInsets.top - additionalSafeAreaInsets.top
+        guard let parentView = parent?.view else {
+            return
+        }
+        
+        let parentSafeAreaFrame = parentView.convert(parentView.safeAreaLayoutGuide.layoutFrame, to: view)
+        let systemTopInset = max(0, parentSafeAreaFrame.minY - view.bounds.minY)
         let toolbarOverlap = visibleContentInsets.top - systemTopInset
         let additionalTopInset = toolbarOverlap > 0 ? toolbarOverlap + UX.toolbarNavigationBarSpacing : 0
         guard additionalSafeAreaInsets.top != additionalTopInset else {
