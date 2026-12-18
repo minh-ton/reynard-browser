@@ -89,14 +89,42 @@ struct GeneralSettingsSection {
             let status = registerAsWebBrowser()
             let registered = status == 0 && isRegisteredAsWebBrowser()
             
-            DispatchQueue.main.async {
-                if registered {
-                    Self.presentRegistrationSucceeded(from: viewController)
-                } else {
+            guard registered else {
+                DispatchQueue.main.async {
                     Self.presentRegistrationFailed(status: status, from: viewController)
+                }
+                return
+            }
+            
+            // Builds with the changedefaulthandlers entitlement can switch the default
+            // browser right away. Others hand over to iOS Settings.
+            guard canSetDefaultWebBrowserDirectly() else {
+                DispatchQueue.main.async {
+                    Self.presentRegistrationSucceeded(from: viewController)
+                }
+                return
+            }
+            
+            setAsDefaultWebBrowser { success in
+                DispatchQueue.main.async {
+                    if success {
+                        Self.presentDefaultBrowserSet(from: viewController)
+                    } else {
+                        Self.presentRegistrationSucceeded(from: viewController)
+                    }
                 }
             }
         }
+    }
+    
+    private static func presentDefaultBrowserSet(from viewController: UIViewController) {
+        let alert = UIAlertController(
+            title: NSLocalizedString("Default Browser Updated", comment: ""),
+            message: NSLocalizedString("Reynard is now your default browser.", comment: ""),
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: NSLocalizedString("OK", comment: ""), style: .cancel))
+        viewController.present(alert, animated: true)
     }
     
     private static func presentRegistrationSucceeded(from viewController: UIViewController) {

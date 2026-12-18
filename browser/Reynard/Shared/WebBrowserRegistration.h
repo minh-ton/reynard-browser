@@ -20,6 +20,14 @@ BOOL isRegisteredAsWebBrowser(void);
 /// Blocks until the child exits. Returns 0 on success.
 int registerAsWebBrowser(void);
 
+/// YES when this build is allowed to change the default browser itself
+/// (it carries the changedefaulthandlers entitlement).
+BOOL canSetDefaultWebBrowserDirectly(void);
+
+/// Makes this app the default web browser. Call after `registerAsWebBrowser`, since iOS
+/// only accepts apps it already treats as browsers. The completion runs on an arbitrary queue.
+void setAsDefaultWebBrowser(void (^completion)(BOOL success));
+
 /// Entry point for the root child. Call at the very top of main when
 /// `webBrowserRegistrationArgument` is the first argument; never returns.
 extern NSString *const webBrowserRegistrationArgument;

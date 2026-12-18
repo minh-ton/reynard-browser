@@ -20,6 +20,12 @@ static NSString *const kTrollStoreBundleIdentifier = @"com.opa334.TrollStore";
 @property (readonly) NSURL *bundleURL;
 @end
 
+@interface LSApplicationWorkspace : NSObject
++ (instancetype)defaultWorkspace;
+// The completion receives a success flag first and the error second.
+- (void)setDefaultWebBrowserToApplicationRecord:(id)record completionHandler:(void (^)(BOOL success, NSError *_Nullable error))completionHandler;
+@end
+
 @interface LSApplicationRecord : NSObject
 - (instancetype)initWithBundleIdentifier:(NSString *)bundleIdentifier allowPlaceholder:(BOOL)allowPlaceholder error:(NSError **)error;
 @property (readonly) BOOL isWebBrowser;
@@ -50,6 +56,22 @@ int registerAsWebBrowser(void) {
     NSString *executable = NSBundle.mainBundle.executablePath;
     if (!executable) return -1;
     return spawnRoot(executable, @[webBrowserRegistrationArgument]);
+}
+
+BOOL canSetDefaultWebBrowserDirectly(void) {
+    return getEntitlementValue(@"com.apple.private.launchservices.changedefaulthandlers");
+}
+
+void setAsDefaultWebBrowser(void (^completion)(BOOL success)) {
+    NSString *identifier = NSBundle.mainBundle.bundleIdentifier;
+    id record = identifier ? [[NSClassFromString(@"LSApplicationRecord") alloc] initWithBundleIdentifier:identifier allowPlaceholder:NO error:nil] : nil;
+    if (!record || !canSetDefaultWebBrowserDirectly()) {
+        completion(NO);
+        return;
+    }
+    [[NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace] setDefaultWebBrowserToApplicationRecord:record completionHandler:^(BOOL success, NSError *error) {
+        completion(success && error == nil);
+    }];
 }
 
 static BOOL addWebSchemes(NSString *plistPath) {
