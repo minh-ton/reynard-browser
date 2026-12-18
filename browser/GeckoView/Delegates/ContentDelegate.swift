@@ -213,10 +213,10 @@ func newContentHandler(_ session: GeckoSession) -> GeckoSessionHandler {
             return nil
             
         case .backgroundColor:
-            guard let red = PayloadValue.int(message?["red"]),
-                  let green = PayloadValue.int(message?["green"]),
-                  let blue = PayloadValue.int(message?["blue"]),
-                  let alpha = PayloadValue.int(message?["alpha"]),
+            guard let red = PayloadValue.int(message?["red"] ?? nil),
+                  let green = PayloadValue.int(message?["green"] ?? nil),
+                  let blue = PayloadValue.int(message?["blue"] ?? nil),
+                  let alpha = PayloadValue.int(message?["alpha"] ?? nil),
                   (0...255).contains(red),
                   (0...255).contains(green),
                   (0...255).contains(blue),
@@ -295,7 +295,7 @@ func newProcessHangHandler(_ session: GeckoSession) -> GeckoSessionHandler {
         let delegate = delegate as? ContentDelegate
         switch event {
         case .hangReport:
-            let reportID = PayloadValue.int(message?["hangId"]) ?? 0
+            let reportID = PayloadValue.int(message?["hangId"] ?? nil) ?? 0
             
             let response = await delegate?.onSlowScript(
                 session: session,

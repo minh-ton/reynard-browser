@@ -38,7 +38,7 @@ func newPrintHandler(_ session: GeckoSession) -> GeckoSessionHandler {
             return nil
         }
         
-        let browsingContextId = PayloadValue.int64(message?["canonicalBrowsingContextId"])
+        let browsingContextId = PayloadValue.int64(message?["canonicalBrowsingContextId"] ?? nil)
         try await delegate.onPrint(session: session, browsingContextId: browsingContextId)
         succeeded = true
         

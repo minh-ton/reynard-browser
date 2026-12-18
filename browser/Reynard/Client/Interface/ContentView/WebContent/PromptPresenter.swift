@@ -389,18 +389,19 @@ final class PromptPresenter: PromptPresenting {
             presenter.presentShareSheet(
                 items: [itemSource],
                 sourceView: anchor.view,
-                sourceRect: anchor.rect
-            ) { completed, error in
-                let result: SharePromptResult
-                if error != nil {
-                    result = .failure
-                } else if completed {
-                    result = .success
-                } else {
-                    result = .aborted
+                sourceRect: anchor.rect,
+                completion: { completed, error in
+                    let result: SharePromptResult
+                    if error != nil {
+                        result = .failure
+                    } else if completed {
+                        result = .success
+                    } else {
+                        result = .aborted
+                    }
+                    continuation.resume(returning: .share(result))
                 }
-                continuation.resume(returning: .share(result))
-            }
+            )
         }
     }
     

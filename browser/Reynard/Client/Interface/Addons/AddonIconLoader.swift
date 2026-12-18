@@ -48,7 +48,7 @@ enum AddonIconLoader {
         guard components.count == 2,
               let archiveURL = URL(string: components[0]),
               archiveURL.isFileURL,
-              let archive = try? Archive(url: archiveURL, accessMode: .read),
+              let archive = try? Archive(url: archiveURL, accessMode: .read, pathEncoding: nil),
               let entry = archive[components[1]] else {
             return nil
         }

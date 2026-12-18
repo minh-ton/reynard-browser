@@ -109,10 +109,10 @@ extension AddonRuntime {
             return try await permissionPromptResponse(for: .updatePrompt, message: message)
         case .installationFailed:
             let failure = AddonInstallFailure(
-                code: PayloadValue.string(message?["error"]),
-                extensionID: PayloadValue.string(message?["addonId"]),
-                extensionName: PayloadValue.string(message?["addonName"]),
-                extensionVersion: PayloadValue.string(message?["addonVersion"])
+                code: PayloadValue.string(message?["error"] ?? nil),
+                extensionID: PayloadValue.string(message?["addonId"] ?? nil),
+                extensionName: PayloadValue.string(message?["addonName"] ?? nil),
+                extensionVersion: PayloadValue.string(message?["addonVersion"] ?? nil)
             )
             delegate?.addonController(self, didFailInstall: failure)
             return nil
@@ -211,26 +211,26 @@ extension AddonRuntime {
             return AddonPermissionPrompt(
                 kind: .install,
                 addon: addon,
-                permissions: PayloadValue.strings(message?["permissions"]),
-                origins: PayloadValue.strings(message?["origins"]),
-                dataCollectionPermissions: PayloadValue.strings(message?["dataCollectionPermissions"])
+                permissions: PayloadValue.strings(message?["permissions"] ?? nil),
+                origins: PayloadValue.strings(message?["origins"] ?? nil),
+                dataCollectionPermissions: PayloadValue.strings(message?["dataCollectionPermissions"] ?? nil)
             )
         case .optionalPrompt:
             let permissionDictionary = message?["permissions"] as? [String: Any?]
             return AddonPermissionPrompt(
                 kind: .optional,
                 addon: addon,
-                permissions: PayloadValue.strings(permissionDictionary?["permissions"]),
-                origins: PayloadValue.strings(permissionDictionary?["origins"]),
-                dataCollectionPermissions: PayloadValue.strings(permissionDictionary?["data_collection"])
+                permissions: PayloadValue.strings(permissionDictionary?["permissions"] ?? nil),
+                origins: PayloadValue.strings(permissionDictionary?["origins"] ?? nil),
+                dataCollectionPermissions: PayloadValue.strings(permissionDictionary?["data_collection"] ?? nil)
             )
         case .updatePrompt:
             return AddonPermissionPrompt(
                 kind: .update,
                 addon: addon,
-                permissions: PayloadValue.strings(message?["newPermissions"]),
-                origins: PayloadValue.strings(message?["newOrigins"]),
-                dataCollectionPermissions: PayloadValue.strings(message?["newDataCollectionPermissions"])
+                permissions: PayloadValue.strings(message?["newPermissions"] ?? nil),
+                origins: PayloadValue.strings(message?["newOrigins"] ?? nil),
+                dataCollectionPermissions: PayloadValue.strings(message?["newDataCollectionPermissions"] ?? nil)
             )
         default:
             return nil

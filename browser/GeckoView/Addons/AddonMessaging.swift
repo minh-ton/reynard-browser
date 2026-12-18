@@ -205,7 +205,7 @@ extension AddonSessionListener {
             return true
         case "GeckoView:WebExtension:Message":
             return try await delegate.addonMessage(
-                message?["data"] ?? NSNull(),
+                (message?["data"] ?? nil) ?? NSNull(),
                 nativeApp: nativeApp,
                 sender: sender
             )

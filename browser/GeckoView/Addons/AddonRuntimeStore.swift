@@ -58,7 +58,7 @@ extension AddonRuntime {
             return extensionID
         }
         
-        if let addonID = PayloadValue.string(message?["addonId"]),
+        if let addonID = PayloadValue.string(message?["addonId"] ?? nil),
            !addonID.isEmpty {
             return addonID
         }

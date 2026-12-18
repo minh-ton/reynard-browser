@@ -121,7 +121,7 @@ final class DeveloperPreferencesViewController: SettingsTableViewController, UIT
         textView.textContainerInset = .zero
         textView.textContainer.lineFragmentPadding = 0
         textView.linkTextAttributes = [
-            .foregroundColor: view.tintColor,
+            .foregroundColor: view.tintColor as UIColor,
             .underlineStyle: NSUnderlineStyle.single.rawValue,
         ]
         textView.attributedText = instructions()

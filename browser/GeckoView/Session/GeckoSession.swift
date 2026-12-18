@@ -403,9 +403,9 @@ public class GeckoSession {
             throw GeckoHandlerError("Invalid find-in-page response")
         }
         return GeckoFindInPageResult(
-            found: PayloadValue.bool(payload["found"]) ?? false,
-            current: PayloadValue.int(payload["current"]) ?? 0,
-            total: PayloadValue.int(payload["total"]) ?? 0
+            found: PayloadValue.bool(payload["found"] ?? nil) ?? false,
+            current: PayloadValue.int(payload["current"] ?? nil) ?? 0,
+            total: PayloadValue.int(payload["total"] ?? nil) ?? 0
         )
     }
     
@@ -459,7 +459,7 @@ public class GeckoSession {
                 throw GeckoHandlerError("Invalid PDF document response")
             }
             
-            guard let sourceURL = PayloadValue.string(payload["url"]) else {
+            guard let sourceURL = PayloadValue.string(payload["url"] ?? nil) else {
                 throw GeckoHandlerError("PDF document source is unavailable")
             }
             

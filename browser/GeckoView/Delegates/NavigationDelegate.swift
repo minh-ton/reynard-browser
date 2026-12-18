@@ -41,8 +41,8 @@ private func loadRequest(from message: [String: Any?]?) -> LoadRequest? {
         return nil
     }
     
-    let flags = PayloadValue.int(message?["flags"]) ?? 0
-    let targetValue = PayloadValue.int32(message?["where"]) ?? 0
+    let flags = PayloadValue.int(message?["flags"] ?? nil) ?? 0
+    let targetValue = PayloadValue.int32(message?["where"] ?? nil) ?? 0
     let hasUserGesture = message?["hasUserGesture"] as? Bool ?? false
     let isRedirectFlag = 0x800000
     
@@ -137,7 +137,7 @@ func newNavigationHandler(_ session: GeckoSession) -> GeckoSessionHandler {
             }
             
             let target = loadRequestTarget(
-                from: PayloadValue.int32(message?["where"]) ?? 2
+                from: PayloadValue.int32(message?["where"] ?? nil) ?? 2
             )
             
             if let newSession = await delegate?.onNewSession(

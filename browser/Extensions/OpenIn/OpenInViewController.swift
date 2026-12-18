@@ -101,7 +101,7 @@ final class OpenInViewController: UIViewController {
         if let cls = NSClassFromString("LSApplicationWorkspace"),
         let workspace = (cls as AnyObject).perform(defaultSelector)?.takeUnretainedValue(),
         workspace.responds(to: openSelector) {
-            workspace.perform(openSelector, with: url, with: nil as NSDictionary?)
+            _ = workspace.perform(openSelector, with: url, with: nil as NSDictionary?)
             extensionContext?.completeRequest(returningItems: nil)
             return
         }

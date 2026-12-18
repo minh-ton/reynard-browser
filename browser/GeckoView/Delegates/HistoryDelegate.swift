@@ -83,11 +83,11 @@ func newHistoryHandler(_ session: GeckoSession) -> GeckoSessionHandler {
                 session: session,
                 url: url,
                 lastVisitedURL: message?["lastVisitedURL"] as? String,
-                flags: HistoryVisitFlags(rawValue: PayloadValue.int(message?["flags"]) ?? 0)
+                flags: HistoryVisitFlags(rawValue: PayloadValue.int(message?["flags"] ?? nil) ?? 0)
             ) ?? false
             
         case .getVisited:
-            let urls = PayloadValue.strings(message?["urls"])
+            let urls = PayloadValue.strings(message?["urls"] ?? nil)
             return await delegate?.getVisited(session: session, urls: urls)
         case .stateUpdated:
             guard let data = message?["data"] as? [String: Any] else {
