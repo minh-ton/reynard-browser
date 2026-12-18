@@ -38,5 +38,11 @@
 	<!-- I'm not sure if this will work, but anyways -->
 	<key>com.apple.developer.web-browser</key>
 	<true/>
+
+	<!-- Lets "Set as Default Browser" in Settings change the default browser directly -->
+	<key>com.apple.private.launchservices.changedefaulthandlers</key>
+	<array>
+		<string>*</string>
+	</array>
 </dict>
 </plist>
