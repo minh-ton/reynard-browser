@@ -1,9 +1,9 @@
 diff --git a/widget/uikit/GeckoEditableSupport.mm b/widget/uikit/GeckoEditableSupport.mm
 new file mode 100644
-index 000000000000..451b77273f8b
+index 000000000000..b62cb095bdb2
 --- /dev/null
 +++ b/widget/uikit/GeckoEditableSupport.mm
-@@ -0,0 +1,4472 @@
+@@ -0,0 +1,4474 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -72,6 +72,7 @@ index 000000000000..451b77273f8b
 +- (id<UITextInput>)inputDelegate;
 +- (id<GeckoKeyboardDeletionState>)keyboardStateManager;
 +- (void)setDelegate:(id<UITextInput>)aDelegate force:(BOOL)aForce;
++- (void)clearAutofillGroup;
 +- (void)updateForChangedSelection;
 +- (void)replaceText:(id)aReplacement;
 +- (BOOL)autocorrectSpellingEnabled;
@@ -1624,8 +1625,8 @@ index 000000000000..451b77273f8b
 +    return nil;
 +  }
 +
-+  if (![mAssistant respondsToSelector:@selector(textRangeAdjustmentInteraction:
-+                                                didBeginAtPoint:)]) {
++  if (![mAssistant respondsToSelector:@selector
++                   (textRangeAdjustmentInteraction:didBeginAtPoint:)]) {
 +    return nil;
 +  }
 +
@@ -1727,9 +1728,8 @@ index 000000000000..451b77273f8b
 +    // UIKit hides an open menu before this callback.
 +    id<GeckoTextEditMenuAssistant> menuAssistant =
 +        [mAssistant _editMenuAssistant];
-+    if ([menuAssistant
-+            respondsToSelector:@selector(
-+                                   _editMenuIsVisibleOrDismissedRecently)] &&
++    if ([menuAssistant respondsToSelector:@selector
++                       (_editMenuIsVisibleOrDismissedRecently)] &&
 +        [menuAssistant _editMenuIsVisibleOrDismissedRecently]) {
 +      return YES;
 +    }
@@ -2312,9 +2312,8 @@ index 000000000000..451b77273f8b
 +  // Older UIKit doesn't have these helpers but they still gives the adjusted
 +  // point.
 +  if ([assistant respondsToSelector:@selector(rangeAdjustmentInteraction)] &&
-+      [assistant
-+          respondsToSelector:
-+              @selector(_rangeAdjustmentPointInTextInputCoordinateSpace:)]) {
++      [assistant respondsToSelector:@selector
++                 (_rangeAdjustmentPointInTextInputCoordinateSpace:)]) {
 +    adjustment = [assistant rangeAdjustmentInteraction];
 +  }
 +
@@ -2390,8 +2389,7 @@ index 000000000000..451b77273f8b
 +  RefPtr<widget::TextInputHandler> handler = [self textHandler];
 +  NativeTextInputRequest request;
 +  request.mQuery = NativeTextInputQuery::ScrollAtPoint;
-+  request.mPoint =
-+      [self geckoPointForViewPoint:mEditable.mTextAutoscrollPoint];
++  request.mPoint = [self geckoPointForViewPoint:mEditable.mTextAutoscrollPoint];
 +  NativeTextInputReply reply;
 +  if (!handler || !handler->QueryNativeTextInput(request, reply) ||
 +      !reply.mScrolled) {
@@ -3897,9 +3895,8 @@ index 000000000000..451b77273f8b
 +
 +  [self becomeFirstResponder];
 +  id<GeckoTextInteractionAssistant> assistant = [self interactionAssistant];
-+  if ([assistant
-+          respondsToSelector:
-+              @selector(showSelectionCommandsForSecondaryClickAtPoint:)]) {
++  if ([assistant respondsToSelector:@selector
++                 (showSelectionCommandsForSecondaryClickAtPoint:)]) {
 +    [assistant showSelectionCommandsForSecondaryClickAtPoint:aPoint];
 +  } else {
 +    [[self selectionCommandController] showSelectionCommands];
@@ -4363,6 +4360,11 @@ index 000000000000..451b77273f8b
 +      [NSClassFromString(@"UIKeyboardImpl") activeInstance];
 +  if ([keyboard inputDelegate] != self) {
 +    return;
++  }
++
++  if (@available(iOS 26.0, *)) {
++  } else {
++    [keyboard clearAutofillGroup];
 +  }
 +
 +  [keyboard setDelegate:self force:YES];
