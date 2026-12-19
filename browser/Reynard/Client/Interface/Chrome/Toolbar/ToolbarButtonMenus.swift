@@ -127,11 +127,7 @@ final class ToolbarButtonMenus {
         }
         
         private func makeAction(for item: TabManagementStore.RecentlyClosedTabSnapshot) -> UIAction {
-            let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            let actionTitle = title.isEmpty
-            ? NSLocalizedString("Untitled", comment: "")
-            : title
-            let action = UIAction(title: actionTitle) { [onSelect] _ in
+            let action = UIAction(title: URLUtils.titleDisplayString(for: item.title, url: item.url)) { [onSelect] _ in
                 onSelect(item.id)
             }
             

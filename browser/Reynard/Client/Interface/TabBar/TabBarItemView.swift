@@ -208,11 +208,12 @@ final class TabBarItemView: UIView {
     // MARK: - Configuration
     
     static func title(for tab: Tab) -> String {
-        return tab.title.isEmpty ? NSLocalizedString("Homepage", comment: "") : tab.title
+        return tab.showsHomepage
+            ? NSLocalizedString("Homepage", comment: "") : URLUtils.titleDisplayString(for: tab.title, url: tab.url)
     }
     
     func configure(tab: Tab?) {
-        let isHomepage = tab?.title.isEmpty ?? false
+        let isHomepage = tab?.showsHomepage ?? false
         titleText = tab.map { Self.title(for: $0) }
         titleTruncationWidth = nil
         faviconView.image = tab?.favicon ?? (isHomepage ? Self.homepageFavicon : Self.fallbackFavicon)

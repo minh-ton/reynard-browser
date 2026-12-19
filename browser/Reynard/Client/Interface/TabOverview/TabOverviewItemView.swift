@@ -177,8 +177,9 @@ final class TabOverviewItemView: UIView {
     // MARK: - Content
 
     func configure(with tab: Tab) {
-        let isHomepage = tab.title.isEmpty
-        titleLabel.text = isHomepage ? NSLocalizedString("Homepage", comment: "") : tab.title
+        let isHomepage = tab.showsHomepage
+        titleLabel.text = isHomepage
+            ? NSLocalizedString("Homepage", comment: "") : URLUtils.titleDisplayString(for: tab.title, url: tab.url)
         faviconImageView.image =
             tab.favicon ?? (isHomepage ? Self.homepageFaviconImage : Self.fallbackFaviconImage)
         faviconImageView.tintColor = .secondaryLabel

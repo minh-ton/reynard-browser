@@ -107,8 +107,7 @@ final class RecentlyClosedTabCollectionViewCell: UICollectionViewCell, HomepageB
     }
     
     func configure(tab: TabManagementStore.RecentlyClosedTabSnapshot) {
-        let title = tab.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        titleLabel.text = title.isEmpty ? NSLocalizedString("Untitled", comment: "") : title
+        titleLabel.text = URLUtils.titleDisplayString(for: tab.title, url: tab.url)
     }
     
     // MARK: - Configuration

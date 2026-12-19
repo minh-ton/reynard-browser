@@ -14,6 +14,8 @@ enum URLUtils {
         let suffix: String
     }
     
+    private static let displayStringMaximumLength = 512
+    
     static func isWebURL(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(),
               let host = url.host,
@@ -62,6 +64,15 @@ enum URLUtils {
         }
         
         return trimmedValue
+    }
+    
+    static func isBlankURL(_ urlString: String?) -> Bool {
+        guard let urlString = urlString?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !urlString.isEmpty else {
+            return true
+        }
+        
+        return urlString.lowercased().hasPrefix("about:blank")
     }
     
     static func fixTLDTypo(in value: String) -> String {
@@ -212,6 +223,24 @@ enum URLUtils {
         }
         
         return host
+    }
+    
+    static func titleDisplayString(for title: String, url: String?) -> String {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedTitle.isEmpty else {
+            return trimmedTitle
+        }
+        
+        guard let value = restorableURL(from: url).map({ String($0.prefix(displayStringMaximumLength)) }) else {
+            return NSLocalizedString("Untitled", comment: "")
+        }
+        
+        if let url = URL(string: value),
+           isWebURL(url) {
+            return hostDisplayString(for: url)
+        }
+        
+        return strippedURLString(value, trimsTrailingSlash: true)
     }
     
     static func strippedURLString(

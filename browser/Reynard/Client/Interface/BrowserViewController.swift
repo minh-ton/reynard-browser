@@ -302,7 +302,7 @@ final class BrowserViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         
-        let showsHomepage = tabManager.selectedTab.map(homepageOverlayCoordinator.isHomepageTab) ?? false
+        let showsHomepage = tabManager.selectedTab?.showsHomepage ?? false
         toolbarController.updateLayout(
             chromeMode: browserLayout.chromeMode,
             isToolbarEnabled: !isShowingFullscreenMedia,
@@ -1013,7 +1013,7 @@ final class BrowserViewController: UIViewController {
                 return
             }
             
-            guard homepageOverlayCoordinator.isHomepageTab(tab),
+            guard tab.showsHomepage,
                   tab.session.isInHardwareKeyboardMode() else {
                 return
             }
