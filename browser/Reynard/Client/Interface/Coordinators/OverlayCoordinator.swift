@@ -158,6 +158,18 @@ final class OverlayCoordinator {
         activate(entry, replacing: activeEntries[host], animated: animated)
     }
     
+    func preloadEmbedded(
+        _ viewController: UIViewController,
+        for page: Page,
+        prepare: () -> Void
+    ) {
+        setController(viewController, for: page, on: .embedded)
+        layout(.embedded)
+        prepare()
+        layout(.embedded)
+        contentView.setOverlayControllerDisappeared(for: embeddedPage(for: page))
+    }
+    
     func dismiss(
         _ page: Page,
         animated: Bool,

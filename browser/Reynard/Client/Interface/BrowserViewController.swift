@@ -246,6 +246,9 @@ final class BrowserViewController: UIViewController {
         tabOverview.restoreMode(TabOverview.Mode(tabMode: tabManager.selectedTabMode))
         refreshAddressBar()
         homepageOverlayCoordinator.updatePresentation(animated: false)
+        LaunchState.doAfterUIBecomesActive { [weak self] in
+            self?.homepageOverlayCoordinator.preloadHomepage()
+        }
         
         Task { @MainActor [weak self] in
             guard let self else {

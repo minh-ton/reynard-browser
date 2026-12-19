@@ -220,7 +220,7 @@ final class OverlayContentView: UIView {
         viewController.removeFromParent()
     }
     
-    private func setAppearance(_ isAppearing: Bool, for page: Page?) {
+    func setAppearance(_ isAppearing: Bool, for page: Page?) {
         guard let page,
               let viewController = pageControllers[page],
               disappearedPages.contains(page) == isAppearing else {
