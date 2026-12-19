@@ -36,7 +36,7 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
    // eslint-disable-next-line complexity
    handleEvent(aEvent) {
      debug`handleEvent: ${aEvent.type}`;
-@@ -39,27 +57,20 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
+@@ -39,27 +57,21 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
        }
        case "focusin": {
          const element = aEvent.composedTarget;
@@ -61,6 +61,7 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
 +        } else if (!this._autofillInfos?.has(element)) {
 +          this.addFocusedLoginField(element);
 +        }
++        this.addFormContentTypeInfo(element);
 +
 +        this.onFocus(element);
          break;
@@ -73,7 +74,7 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
            this.onFocus(null);
          }
          break;
-@@ -84,6 +95,62 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
+@@ -84,6 +96,152 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
      }
    }
  
@@ -102,6 +103,96 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
 +        this.addElement(formLike, aElement);
 +      }
 +    }
++  }
++
++  /**
++   * Report a focused non-login field together with what kind of data it takes,
++   * so the keyboard can offer contact, address and payment card AutoFill.
++   *
++   * @param aElement Focused text control.
++   */
++  addFormContentTypeInfo(aElement) {
++    const existing = this._autofillInfos?.get(aElement);
++    if (existing?.credentialRole || existing?.isOneTimeCode) {
++      return;
++    }
++
++    const token = this._formAutocompleteToken(aElement);
++    if (!token) {
++      return;
++    }
++
++    const info =
++      existing ?? this._getInfo(aElement, null, null, null, null, null);
++    info.formAutocomplete = token;
++  }
++
++  /**
++   * Work out the HTML autocomplete token that describes a text control, from
++   * its autocomplete attribute, its type, or its name/id/placeholder/label.
++   *
++   * @param aElement Focused text control.
++   * @returns {string|null} An autocomplete field name, or null.
++   */
++  _formAutocompleteToken(aElement) {
++    const win = this.contentWindow;
++    if (
++      !win.HTMLInputElement.isInstance(aElement) &&
++      !win.HTMLTextAreaElement.isInstance(aElement)
++    ) {
++      return null;
++    }
++    if (["password", "search", "hidden"].includes(aElement.type)) {
++      return null;
++    }
++
++    const declared = aElement.getAutocompleteInfo?.()?.fieldName;
++    if (declared) {
++      // Credentials are handled by the login code, and "off" is an opt-out.
++      return ["off", "on", "username", "new-password", "current-password"]
++        .concat(["one-time-code"])
++        .includes(declared)
++        ? null
++        : declared;
++    }
++
++    if (aElement.type == "email") {
++      return "email";
++    }
++    if (aElement.type == "tel") {
++      return "tel";
++    }
++
++    const hints = [
++      aElement.name,
++      aElement.id,
++      aElement.placeholder,
++      aElement.getAttribute("aria-label"),
++    ]
++      .filter(Boolean)
++      .map(hint => hint.toLowerCase());
++    const matches = pattern => hints.some(hint => pattern.test(hint));
++    const rules = [
++      ["cc-number", /(card|cc).?(num|number|no)(?![a-z])|credit.?card/],
++      ["cc-csc", /(?<![a-z])cv[vc](?![a-z])|(?<![a-z])csc(?![a-z])|security.?code/],
++      ["cc-exp-month", /exp.{0,12}(month|mm)(?![a-z])/],
++      ["cc-exp-year", /exp.{0,12}(year|yy)/],
++      ["cc-exp", /(?<![a-z])exp(iry|iration)?(?![a-z])/],
++      ["cc-name", /name.{0,10}card|card.{0,10}name|cc.?name/],
++      ["email", /e-?mail/],
++      ["tel", /phone|mobile|(?<![a-z])tel(?![a-z])/],
++      ["postal-code", /(?<![a-z])zip|postal|post.?code/],
++      ["address-level2", /(?<![a-z])(city|town)(?![a-z])/],
++      ["address-level1", /(?<![a-z])(state|province)(?![a-z])/],
++      ["country-name", /country/],
++      ["address-line2", /(address|addr|street).{0,8}(2|two)(?![a-z])|(?<![a-z])(apt|suite|unit)(?![a-z])/],
++      ["address-line1", /address|addr|street/],
++      ["given-name", /first.?name|given.?name|(?<![a-z])fname(?![a-z])/],
++      ["family-name", /last.?name|family.?name|surname|(?<![a-z])lname(?![a-z])/],
++      ["name", /full.?name|your.?name|^name$/],
++      ["organization", /company|organi[sz]ation/],
++    ];
++    return rules.find(([, pattern]) => matches(pattern))?.[0] ?? null;
 +  }
 +
 +  _isOneTimeCodeField(aElement) {
@@ -136,7 +227,7 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
    /**
     * Process an auto-fillable form and send the relevant details of the form
     * to Java. Multiple calls within a short time period for the same form are
-@@ -93,14 +160,27 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
+@@ -93,14 +251,27 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
     * there is no difference in how we process them.
     *
     * @param aFormLike A FormLike object produced by FormLikeFactory.
@@ -166,7 +257,7 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
        if (
          ChromeUtils.getClassName(field) === "HTMLInputElement" &&
          field.type == "password"
-@@ -112,11 +192,15 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
+@@ -112,11 +283,15 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
  
      const loginManagerChild = lazy.LoginManagerChild.forWindow(window);
      const docState = loginManagerChild.stateForDocument(
@@ -186,7 +277,7 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
  
      const focusedElement = aFormLike.rootElement.ownerDocument.activeElement;
      let sendFocusEvent = aFormLike.rootElement === focusedElement;
-@@ -129,10 +213,11 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
+@@ -129,10 +304,11 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
      );
  
      rootInfo.rootUuid = rootInfo.uuid;
@@ -199,7 +290,7 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
            (!usernameField ||
              element.type != "text" ||
              element == usernameField ||
-@@ -145,9 +230,25 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
+@@ -145,9 +321,25 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
            element,
            rootInfo.uuid,
            rootInfo.uuid,
@@ -226,7 +317,7 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
  
      try {
        // We don't await here so that we can send a focus event immediately
-@@ -164,42 +265,87 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
+@@ -164,42 +356,87 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
        const responses = await responsePromise;
        // `responses` is an object with global IDs as keys.
        debug`Performing auto-fill ${Object.keys(responses)}`;
@@ -344,7 +435,7 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
      if (!this._autofillInfos) {
        this._autofillInfos = new WeakMap();
        this._autofillElements = new Map();
-@@ -207,6 +353,9 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
+@@ -207,6 +444,9 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
  
      let info = this._autofillInfos.get(aElement);
      if (info) {
@@ -354,7 +445,7 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
        return info;
      }
  
-@@ -249,6 +398,7 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
+@@ -249,6 +489,7 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
        ),
        origin: aElement.ownerDocument.location.origin,
        autofillhint: "",
@@ -362,7 +453,7 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
        bounds: {
          left: bounds.left,
          top: bounds.top,
-@@ -258,16 +408,32 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
+@@ -258,16 +499,32 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
        datalist: [],
      };
  
@@ -396,7 +487,7 @@ index 5c273d0eaee3..fb1551c7d1a2 100644
        }
  
        if (aElement.list?.options) {
-@@ -283,6 +449,227 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
+@@ -283,6 +540,227 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
      return info;
    }
  
