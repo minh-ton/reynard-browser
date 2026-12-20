@@ -31,18 +31,7 @@ enum ImageUtils {
         compressionQuality: CGFloat = 0.9,
         lightForegroundLuminanceThreshold: CGFloat = 0.32
     ) -> JPEGImage? {
-        guard maximumPixelSize > 0,
-              let imageSource = CGImageSourceCreateWithData(sourceData as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(
-                imageSource,
-                0,
-                [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize,
-                    kCGImageSourceShouldCacheImmediately: true,
-                ] as CFDictionary
-              ).map({ UIImage(cgImage: $0) }),
+        guard let image = downsampledImage(from: sourceData, maximumPixelSize: maximumPixelSize),
               let data = image.jpegData(compressionQuality: compressionQuality) else {
             return nil
         }
@@ -54,6 +43,25 @@ enum ImageUtils {
                 luminanceThreshold: lightForegroundLuminanceThreshold
             )
         )
+    }
+    
+    static nonisolated func downsampledImage(from sourceData: Data, maximumPixelSize: Int) -> UIImage? {
+        guard maximumPixelSize > 0,
+              let imageSource = CGImageSourceCreateWithData(sourceData as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(
+                imageSource,
+                0,
+                [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                    kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize,
+                    kCGImageSourceShouldCacheImmediately: true,
+                ] as CFDictionary
+              ) else {
+            return nil
+        }
+        
+        return UIImage(cgImage: image)
     }
     
     static nonisolated func usesLightForeground(

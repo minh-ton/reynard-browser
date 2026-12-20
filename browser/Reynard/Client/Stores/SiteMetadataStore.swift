@@ -50,11 +50,13 @@ final class SiteMetadataStore {
     private static let imageFilePrefix = "img-"
     private static let maxHTMLBytes = 768 * 1024
     private static let maxImageBytes = 4 * 1024 * 1024
+    private static let maxImagePixelSize = 600
     private static let maxRedirectDepth = 3
+    private static let previewUserAgent = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
     private static let expirationInterval: TimeInterval = 30 * 24 * 60 * 60
     private static let refreshIntervalWithImage: TimeInterval = 4 * 24 * 60 * 60
     private static let refreshIntervalWithoutImage: TimeInterval = 2 * 24 * 60 * 60
-    private static let refreshIntervalAfterFailure: TimeInterval = 7 * 24 * 60 * 60
+    private static let refreshIntervalAfterFailure: TimeInterval = 24 * 60 * 60
     private nonisolated static let metaTagExpression = try! NSRegularExpression(
         pattern: "(?is)<meta\\b[^>]*>",
         options: []
@@ -70,7 +72,7 @@ final class SiteMetadataStore {
     }
     
     private struct HTMLDocument {
-        let html: String
+        let metadata: [String: String]
         let url: URL
     }
     
@@ -111,13 +113,16 @@ final class SiteMetadataStore {
     private var nextFetchOrder = 0
     private var isNetworkReachable = false
     
-    private lazy var session: URLSession = {
+    private lazy var sessionConfiguration: URLSessionConfiguration = {
         let configuration = URLSessionConfiguration.default
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.timeoutIntervalForRequest = 8
         configuration.timeoutIntervalForResource = 15
-        return URLSession(configuration: configuration)
+        configuration.httpAdditionalHeaders = ["User-Agent": Self.previewUserAgent]
+        return configuration
     }()
+    private lazy var session = URLSession(configuration: sessionConfiguration)
+    private lazy var headLoader = HTMLHeadLoader(configuration: sessionConfiguration, maxBytes: Self.maxHTMLBytes)
     
     // MARK: - Lifecycle
     
@@ -481,7 +486,7 @@ final class SiteMetadataStore {
     
     private func loadImage(for imageKey: String) -> UIImage? {
         guard let data = try? Data(contentsOf: imageFileURL(for: imageKey)),
-              let image = UIImage(data: data) else {
+              let image = ImageUtils.downsampledImage(from: data, maximumPixelSize: Self.maxImagePixelSize) else {
             return nil
         }
         
@@ -513,28 +518,26 @@ final class SiteMetadataStore {
             return nil
         }
         
-        let metadata = await performOnParsingQueue {
-            Self.openGraphMetadata(in: document.html)
-        }
-        
         let remoteImage: RemoteImage?
-        if let imageValue = metadata["og:image"],
+        if let imageValue = document.metadata["og:image"] ?? document.metadata["twitter:image"],
            let imageURL = URL(string: Self.decodeHTMLEntities(in: imageValue), relativeTo: document.url)?.absoluteURL {
             remoteImage = await fetchRemoteImage(from: imageURL)
         } else {
             remoteImage = nil
         }
         
-        return FetchedMetadata(finalURL: document.url, metadata: metadata, remoteImage: remoteImage)
+        return FetchedMetadata(finalURL: document.url, metadata: document.metadata, remoteImage: remoteImage)
     }
     
     private func fetchHTMLDocument(for url: URL, redirectDepth: Int) async -> HTMLDocument? {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
-        request.setValue("text/html,application/xhtml+xml", forHTTPHeaderField: "Accept")
+        request.setValue("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
         
-        guard let (data, response) = await data(for: request),
-              data.count <= Self.maxHTMLBytes else {
+        let headResponse = await withCheckedContinuation { continuation in
+            headLoader.load(request) { continuation.resume(returning: $0) }
+        }
+        guard let (data, response) = headResponse else {
             return nil
         }
         
@@ -545,13 +548,18 @@ final class SiteMetadataStore {
         
         let finalURL = response.url ?? url
         let canFollowRedirect = redirectDepth < Self.maxRedirectDepth
-        let parsedDocument = await performOnParsingQueue { () -> (html: String, redirectURL: URL?) in
+        let parsedDocument = await performOnParsingQueue { () -> (metadata: [String: String], redirectURL: URL?)? in
             let html = Self.string(from: data, response: response)
-            let canRedirect = canFollowRedirect && !html.isEmpty
-            return (html, canRedirect ? Self.metaRefreshRedirectURL(in: html, baseURL: finalURL) : nil)
+            guard !html.isEmpty else {
+                return nil
+            }
+            
+            let metaTags = Self.metaTagAttributes(in: html)
+            let redirectURL = canFollowRedirect ? Self.metaRefreshRedirectURL(in: metaTags, baseURL: finalURL) : nil
+            return (Self.previewMetadata(in: metaTags), redirectURL)
         }
         
-        guard !parsedDocument.html.isEmpty else {
+        guard let parsedDocument else {
             return nil
         }
         
@@ -560,7 +568,7 @@ final class SiteMetadataStore {
             return await fetchHTMLDocument(for: redirectURL, redirectDepth: redirectDepth + 1)
         }
         
-        return HTMLDocument(html: parsedDocument.html, url: finalURL)
+        return HTMLDocument(metadata: parsedDocument.metadata, url: finalURL)
     }
     
     private func fetchRemoteImage(from url: URL) async -> RemoteImage? {
@@ -574,7 +582,7 @@ final class SiteMetadataStore {
         }
         
         return await performOnParsingQueue {
-            guard let image = UIImage(data: data) else {
+            guard let image = ImageUtils.downsampledImage(from: data, maximumPixelSize: Self.maxImagePixelSize) else {
                 return nil
             }
             
@@ -614,23 +622,26 @@ final class SiteMetadataStore {
     
     // MARK: - HTML Parsing
     
-    private nonisolated static func openGraphMetadata(in html: String) -> [String: String] {
+    private nonisolated static func metaTagAttributes(in html: String) -> [[String: String]] {
         let nsHTML = html as NSString
         let matches = Self.metaTagExpression.matches(in: html, range: NSRange(location: 0, length: nsHTML.length))
+        return matches.map { attributes(in: nsHTML.substring(with: $0.range)) }
+    }
+    
+    private nonisolated static func previewMetadata(in metaTags: [[String: String]]) -> [String: String] {
         var result: [String: String] = [:]
         
-        for match in matches {
-            let tag = nsHTML.substring(with: match.range)
-            let attributes = attributes(in: tag)
-            let property = attributes["property"] ?? attributes["name"] ?? ""
+        for attributes in metaTags {
+            let property = (attributes["property"] ?? attributes["name"] ?? "").lowercased()
             let content = attributes["content"] ?? ""
             
-            guard property.lowercased().hasPrefix("og:"),
+            let isPreviewProperty = property.hasPrefix("og:") || property == "twitter:image"
+            guard isPreviewProperty,
                   !content.isEmpty else {
                 continue
             }
             
-            result[property.lowercased()] = decodeHTMLEntities(in: content)
+            result[property] = decodeHTMLEntities(in: content)
         }
         
         return result
@@ -664,13 +675,8 @@ final class SiteMetadataStore {
         return result
     }
     
-    private nonisolated static func metaRefreshRedirectURL(in html: String, baseURL: URL) -> URL? {
-        let nsHTML = html as NSString
-        let matches = Self.metaTagExpression.matches(in: html, range: NSRange(location: 0, length: nsHTML.length))
-        
-        for match in matches {
-            let tag = nsHTML.substring(with: match.range)
-            let attributes = attributes(in: tag)
+    private nonisolated static func metaRefreshRedirectURL(in metaTags: [[String: String]], baseURL: URL) -> URL? {
+        for attributes in metaTags {
             let httpEquiv = attributes["http-equiv"]?.lowercased() ?? ""
             guard httpEquiv == "refresh",
                   let content = attributes["content"] else {
@@ -724,5 +730,96 @@ final class SiteMetadataStore {
     
     private nonisolated static func sha256(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+private nonisolated final class HTMLHeadLoader: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private struct Load {
+        var data = Data()
+        let completion: ((Data, URLResponse)?) -> Void
+    }
+    
+    private static let headEndMarker = Data("</head>".utf8)
+    
+    private let maxBytes: Int
+    private let delegateQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.maxConcurrentOperationCount = 1
+        return queue
+    }()
+    private let configuration: URLSessionConfiguration
+    
+    private var loads: [Int: Load] = [:]
+    
+    private lazy var session = URLSession(configuration: configuration, delegate: self, delegateQueue: delegateQueue)
+    
+    init(configuration: URLSessionConfiguration, maxBytes: Int) {
+        self.configuration = configuration
+        self.maxBytes = maxBytes
+    }
+    
+    // MARK: - Loading
+    
+    func load(_ request: URLRequest, completion: @escaping ((Data, URLResponse)?) -> Void) {
+        delegateQueue.addOperation {
+            let task = self.session.dataTask(with: request)
+            self.loads[task.taskIdentifier] = Load(completion: completion)
+            task.resume()
+        }
+    }
+    
+    private func finish(_ task: URLSessionTask, with result: (Data, URLResponse)?) {
+        loads.removeValue(forKey: task.taskIdentifier)?.completion(result)
+    }
+    
+    // MARK: - URLSessionDataDelegate
+    
+    func urlSession(
+        _ session: URLSession,
+        dataTask: URLSessionDataTask,
+        didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+        if let httpResponse = response as? HTTPURLResponse,
+           !(200...299).contains(httpResponse.statusCode) {
+            completionHandler(.cancel)
+            return
+        }
+        
+        completionHandler(.allow)
+    }
+    
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard let receivedCount = loads[dataTask.taskIdentifier]?.data.count else {
+            return
+        }
+        
+        let searchStart = max(receivedCount - Self.headEndMarker.count + 1, 0)
+        loads[dataTask.taskIdentifier]?.data.append(data)
+        guard let load = loads[dataTask.taskIdentifier] else {
+            return
+        }
+        
+        let hasReachedHeadEnd = load.data.range(of: Self.headEndMarker, in: searchStart..<load.data.count) != nil
+        let hasReachedLimit = load.data.count >= maxBytes
+        guard hasReachedHeadEnd || hasReachedLimit,
+              let response = dataTask.response else {
+            return
+        }
+        
+        let lastTagEnd = load.data.lastIndex(of: UInt8(ascii: ">")) ?? load.data.endIndex - 1
+        finish(dataTask, with: (load.data.prefix(through: lastTagEnd), response))
+        dataTask.cancel()
+    }
+    
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard error == nil,
+              let data = loads[task.taskIdentifier]?.data,
+              let response = task.response else {
+            finish(task, with: nil)
+            return
+        }
+        
+        finish(task, with: (data, response))
     }
 }
