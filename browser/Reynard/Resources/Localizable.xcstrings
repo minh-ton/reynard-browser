@@ -31,7 +31,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@の\n\n"
+            "value" : "%@ の \n\n"
           }
         },
         "ko" : {
@@ -107,8 +107,8 @@
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : ""
+            "state" : "translated",
+            "value" : "저장 공간이 부족하여 \"%@\" 항목을 다운로드할 수 없습니다."
           }
         },
         "pl" : {
@@ -178,8 +178,8 @@
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : ""
+            "state" : "translated",
+            "value" : "\"%@\" 항목은 이미 다운로드되었습니다."
           }
         },
         "pl" : {
@@ -244,7 +244,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ • 開いたタブ"
+            "value" : "%@ · 開いたタブ"
           }
         },
         "ko" : {
@@ -315,7 +315,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ • %2$@ に訪問済み"
+            "value" : "%1$@ · %2$@ にアクセスしました"
           }
         },
         "ko" : {
@@ -457,7 +457,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@と%2$@"
+            "value" : "%1$@ と %2$@"
           }
         },
         "ko" : {
@@ -528,7 +528,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は無効です。設定を開いて許可してください"
+            "value" : "%@ は無効です。設定を開いて許可してください。"
           }
         },
         "ko" : {
@@ -599,7 +599,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@が更新されました。新しいバージョンをインストールする前に追加の権限を許可してください。許可しない場合現場のバージョンが使われます"
+            "value" : "%@ が更新されました。新しいバージョンをインストールする前に追加の権限を許可してください。このメッセージを閉じた場合、現在のアドオンバージョンが維持されます。"
           }
         },
         "ko" : {
@@ -670,7 +670,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は無効です。設定を開いて許可してください"
+            "value" : "%@ は無効です。設定を開いて許可してください。"
           }
         },
         "ko" : {
@@ -741,7 +741,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "5つ中の%@つ"
+            "value" : "5 点中 %@"
           }
         },
         "ko" : {
@@ -1021,7 +1021,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は追加のデータ収集をリクエストしてます"
+            "value" : "%@ が追加のデータ収集を要求しています。"
           }
         },
         "ko" : {
@@ -1092,7 +1092,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は追加の権限をリクエストしてます"
+            "value" : "%@ が追加の権限を要求しています。"
           }
         },
         "ko" : {
@@ -1163,7 +1163,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ おすすめ"
+            "value" : "%@ 検索候補"
           }
         },
         "ko" : {
@@ -1234,7 +1234,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@と%2$@"
+            "value" : "%1$@ と %2$@"
           }
         },
         "ko" : {
@@ -3398,7 +3398,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⚠︎JITなしモードが現在オンです"
+            "value" : "▲ JIT は無効です"
           }
         },
         "ko" : {
@@ -3468,7 +3468,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "0タブ"
+            "value" : "0 個のタブ"
           }
         },
         "ko" : {
@@ -3679,7 +3679,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新しいバージョンが公開されました。設定を開いてインストールしてください"
+            "value" : "Reynard Browser の新しいバージョンが利用可能です。設定を開いて更新してください。"
           }
         },
         "ko" : {
@@ -3749,7 +3749,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "概要"
+            "value" : "製品情報"
           }
         },
         "ko" : {
@@ -3890,7 +3890,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@で自分のデータにアクセスする"
+            "value" : "%@ で自分のデータにアクセスする"
           }
         },
         "ko" : {
@@ -3960,7 +3960,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "JITなしモードをオンにする"
+            "value" : "JIT を無効にする"
           }
         },
         "ko" : {
@@ -4171,7 +4171,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@を追加しますか?"
+            "value" : "%@ を追加しますか？"
           }
         },
         "ko" : {
@@ -4445,13 +4445,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouter une langue..."
+            "value" : "Ajouter Langue…"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "言語を追加"
+            "value" : "言語を追加…"
           }
         },
         "ko" : {
@@ -4521,7 +4521,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "お気に入りを追加"
+            "value" : "お気に入りに追加"
           }
         },
         "ko" : {
@@ -4661,7 +4661,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ウェブサイトを追加"
+            "value" : "ウェブサイトを追加…"
           }
         },
         "ko" : {
@@ -4732,7 +4732,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "動作に問題のあるサイトなどを%@のユーザーエージェントを使用するには追加してください"
+            "value" : "ログインに失敗したり、CAPTCHA が表示されたりするウェブサイトを、%@ ユーザーエージェントを使用するサイトに追加します。"
           }
         },
         "ko" : {
@@ -5224,7 +5224,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "詳細"
+            "value" : "詳細設定"
           }
         },
         "ko" : {
@@ -5364,7 +5364,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一度タブを閉じるとReynardは履歴とクッキーの情報を削除しますが、ダウンロードや新しいブックマークは保存されます"
+            "value" : "タブを閉じると、Reynard は閲覧履歴や Cookie を一切保存しません。ただし、ダウンロードしたファイルや新しいブックマークは保存されます。"
           }
         },
         "ko" : {
@@ -5434,7 +5434,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ダウンロード一覧"
+            "value" : "すべてのダウンロード"
           }
         },
         "ko" : {
@@ -5504,7 +5504,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "履歴一覧"
+            "value" : "すべての履歴"
           }
         },
         "ko" : {
@@ -5646,7 +5646,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@にローカルネットワークに接続されてるデバイスやサービスへのアクセスを許可する"
+            "value" : "%@ にローカルネットワークに接続されている端末上のアプリとサービスへのアクセスを許可しますか？"
           }
         },
         "ko" : {
@@ -5717,7 +5717,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@に端末上の他のアプリやサービスへのアクセスを許可しますか?"
+            "value" : "%@ にこの端末上の他のアプリとサービスへのアクセスを許可しますか？"
           }
         },
         "ko" : {
@@ -5859,7 +5859,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@に保護されたコンテンツ(DRM)の再生を許可しますか"
+            "value" : "%@ に DRM 制御されたコンテンツの再生を許可しますか？"
           }
         },
         "ko" : {
@@ -5930,7 +5930,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@に通知を許可しますか"
+            "value" : "%@ に通知の送信を許可しますか？"
           }
         },
         "ko" : {
@@ -6001,7 +6001,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@に永続ストレージの使用を許可しますか"
+            "value" : "%@ に永続ストレージへのデータの保存を許可しますか？"
           }
         },
         "ko" : {
@@ -6072,7 +6072,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@のクッキーを%2$@上での使用を%1$@に許可しますか"
+            "value" : "%2$@ で Cookie の利用を %1$@ に許可しますか？"
           }
         },
         "ko" : {
@@ -6143,7 +6143,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@にカメラとマイクの使用を許可しますか?"
+            "value" : "%@ にカメラとマイクの使用を許可しますか？"
           }
         },
         "ko" : {
@@ -6214,7 +6214,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@にカメラの使用を許可しますか?"
+            "value" : "%@ にカメラの使用を許可しますか？"
           }
         },
         "ko" : {
@@ -6285,7 +6285,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@に位置情報の使用を許可しますか?"
+            "value" : "%@ に位置情報の使用を許可しますか？"
           }
         },
         "ko" : {
@@ -6356,7 +6356,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@にマイクの使用を許可しますか?"
+            "value" : "%@ にマイクの使用を許可しますか？"
           }
         },
         "ko" : {
@@ -6427,7 +6427,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "動画と音声を許可する"
+            "value" : "音声と動画の再生を許可"
           }
         },
         "ko" : {
@@ -6497,7 +6497,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "プライベートモードでも許可する"
+            "value" : "プライベートブラウジングモードで許可する"
           }
         },
         "ko" : {
@@ -6708,7 +6708,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@を許可しました"
+            "value" : "%@ を許可しました"
           }
         },
         "ko" : {
@@ -6778,7 +6778,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "許可されてるサイト"
+            "value" : "許可されたウェブサイト"
           }
         },
         "ko" : {
@@ -6988,7 +6988,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "見た目"
+            "value" : "外観"
           }
         },
         "ko" : {
@@ -7128,7 +7128,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アップロードを本当に行いますか?信頼できるサイトでのみ行ってください"
+            "value" : "ファイルをすべてアップロードしてもよろしいですか？ このサイトを信頼する場合のみ実行してください。"
           }
         },
         "ko" : {
@@ -7172,10 +7172,70 @@
     "Arrange Tabs By" : {
       "comment" : "Tab context menu",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrange Tabs By"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réorganiser les onglets par"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タブを並べ替える"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
           }
         }
       }
@@ -7183,10 +7243,70 @@
     "Arrange Tabs By Title" : {
       "comment" : "Tab context menu",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrange Tabs By Title"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réorganiser les onglets par titre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトルごとにタブを並べ替える"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
           }
         }
       }
@@ -7194,10 +7314,70 @@
     "Arrange Tabs By Website" : {
       "comment" : "Tab context menu",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrange Tabs By Website"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réorganiser les onglets par site"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウェブサイトごとにタブを並べ替える"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
           }
         }
       }
@@ -7232,7 +7412,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "毎度確認する"
+            "value" : "常に確認"
           }
         },
         "ko" : {
@@ -7302,7 +7482,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "著作"
+            "value" : "作者"
           }
         },
         "ko" : {
@@ -7372,7 +7552,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "オート再生"
+            "value" : "自動再生"
           }
         },
         "ko" : {
@@ -7583,7 +7763,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "動画と音声をブロック"
+            "value" : "音声と動画をブロック"
           }
         },
         "ko" : {
@@ -8215,7 +8395,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "履歴"
+            "value" : "閲覧履歴"
           }
         },
         "ko" : {
@@ -8285,7 +8465,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "バイート"
+            "value" : "バイト"
           }
         },
         "ko" : {
@@ -8355,7 +8535,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "キャッシュ済みの画像とファイル"
+            "value" : "画像とファイルのキャッシュ"
           }
         },
         "ko" : {
@@ -8496,7 +8676,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取り消す"
+            "value" : "キャンセル"
           }
         },
         "ko" : {
@@ -8566,7 +8746,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ダウンロードを取り消す"
+            "value" : "ダウンロードをキャンセル"
           }
         },
         "ko" : {
@@ -8636,7 +8816,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ダウンロードを取り消しますか?"
+            "value" : "ダウンロードをキャンセルしますか？"
           }
         },
         "ko" : {
@@ -8778,7 +8958,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@を変更しました"
+            "value" : "%@ を変更しました"
           }
         },
         "ko" : {
@@ -9058,7 +9238,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "フォルダを選択"
+            "value" : "フォルダーを選択"
           }
         },
         "ko" : {
@@ -9270,7 +9450,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "クリア"
+            "value" : "消去"
           }
         },
         "ko" : {
@@ -9340,7 +9520,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全て削除"
+            "value" : "すべて消去"
           }
         },
         "ko" : {
@@ -9410,7 +9590,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ブラウジングデータを削除"
+            "value" : "閲覧データを消去"
           }
         },
         "ko" : {
@@ -9550,7 +9730,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ダウンロードを削除"
+            "value" : "ダウンロード履歴を消去"
           }
         },
         "ko" : {
@@ -9620,7 +9800,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "履歴を削除"
+            "value" : "履歴を消去"
           }
         },
         "ko" : {
@@ -9690,7 +9870,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "タイムフレームを削除"
+            "value" : "削除する期間"
           }
         },
         "ko" : {
@@ -9969,7 +10149,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全てのタブを閉じる"
+            "value" : "すべてのタブを閉じる"
           }
         },
         "ko" : {
@@ -10462,7 +10642,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アップロードを確定"
+            "value" : "アップロードの確認"
           }
         },
         "ko" : {
@@ -10673,7 +10853,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "クッキーとサイトデータ"
+            "value" : "Cookie とウェブサイトデータ"
           }
         },
         "ko" : {
@@ -11164,7 +11344,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ダウンロードURLが入手できません"
+            "value" : "ダウンロード URL を取得できませんでした。"
           }
         },
         "ko" : {
@@ -11234,7 +11414,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ブラウジングデータを削除できません"
+            "value" : "閲覧データを消去できませんでした"
           }
         },
         "ko" : {
@@ -11374,7 +11554,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "履歴を削除できません"
+            "value" : "履歴を消去できませんでした"
           }
         },
         "ko" : {
@@ -11444,7 +11624,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アドオンをオフにできません"
+            "value" : "アドオンを無効にできませんでした"
           }
         },
         "ko" : {
@@ -11514,7 +11694,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アドオンをオンにできません"
+            "value" : "アドオンを有効にできませんでした"
           }
         },
         "ko" : {
@@ -11585,7 +11765,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@をインストールできません"
+            "value" : "%@ をインストールできませんでした。"
           }
         },
         "ko" : {
@@ -11655,7 +11835,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このアドオンをインストールできません"
+            "value" : "このアドオンをインストールできませんでした。"
           }
         },
         "ko" : {
@@ -11725,7 +11905,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アドオンをリロードできません"
+            "value" : "アドオンを再読み込みできませんでした"
           }
         },
         "ko" : {
@@ -12075,7 +12255,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "クロスサイトクッキー"
+            "value" : "クロスサイト Cookie"
           }
         },
         "ko" : {
@@ -12216,7 +12396,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カスタム検索URL"
+            "value" : "カスタム検索 URL"
           }
         },
         "ko" : {
@@ -12286,7 +12466,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カスタムURL"
+            "value" : "カスタム URL"
           }
         },
         "ko" : {
@@ -12850,7 +13030,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "デフォルト設定"
+            "value" : "既定の設定"
           }
         },
         "ko" : {
@@ -13060,7 +13240,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "フォルダを削除"
+            "value" : "フォルダーを削除"
           }
         },
         "ko" : {
@@ -13130,7 +13310,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "削除されました"
+            "value" : "削除しました"
           }
         },
         "ko" : {
@@ -13201,7 +13381,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@は許可されませんでした"
+            "value" : "%@ は拒否されました"
           }
         },
         "ko" : {
@@ -13412,7 +13592,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "デスクトップ版Firefox"
+            "value" : "デスクトップ版 Firefox"
           }
         },
         "ko" : {
@@ -13622,7 +13802,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "デベロッパーディスクイメージのダウンロードが取り消されました"
+            "value" : "デベロッパーディスクイメージのダウンロードがキャンセルされました"
           }
         },
         "ko" : {
@@ -13692,7 +13872,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "デベロッパーディスクイメージのダウンロード元URLが無効です"
+            "value" : "デベロッパーディスクイメージのダウンロード元 URL が無効です"
           }
         },
         "ko" : {
@@ -13762,7 +13942,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "端末上のアプリとサービス"
+            "value" : "端末のアプリとサービス"
           }
         },
         "ko" : {
@@ -13832,7 +14012,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アドオンを探す"
+            "value" : "アドオンを探す…"
           }
         },
         "ko" : {
@@ -14044,7 +14224,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\"%@\"のダウンロードを停止しますか？"
+            "value" : "%@ のダウンロードを停止しますか？"
           }
         },
         "ko" : {
@@ -14330,8 +14510,8 @@
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : ""
+            "state" : "translated",
+            "value" : "다시 다운로드"
           }
         },
         "pl" : {
@@ -14400,8 +14580,8 @@
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : ""
+            "state" : "translated",
+            "value" : "다시 다운로드하시겠습니까?"
           }
         },
         "pl" : {
@@ -14535,7 +14715,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reynard(.tipa)えおダウンロード"
+            "value" : "Reynard (.tipa) をダウンロード"
           }
         },
         "ko" : {
@@ -14675,7 +14855,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アップデートをダウンロード中"
+            "value" : "更新をダウンロード中"
           }
         },
         "ko" : {
@@ -14815,7 +14995,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "例 youtube.com"
+            "value" : "例: youtube.com"
           }
         },
         "ko" : {
@@ -15165,7 +15345,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "JITを有効化"
+            "value" : "JIT を有効にする"
           }
         },
         "ko" : {
@@ -15235,7 +15415,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "パフォーマンスの向上とサイトの正しい動作の為にJITを有効にしてください"
+            "value" : "JIT を有効にして、パフォーマンスを向上させ、ウェブサイトが正常に機能するようにします。"
           }
         },
         "ko" : {
@@ -15305,7 +15485,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ブラウザエンジンバージョン"
+            "value" : "ブラウザーエンジンのバージョン"
           }
         },
         "ko" : {
@@ -16217,7 +16397,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "JITの有効化に失敗しました"
+            "value" : "JIT の有効化に失敗しました"
           }
         },
         "ko" : {
@@ -16357,7 +16537,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ダウンロード済みのファイルはここに表示されます"
+            "value" : "ダウンロードしたファイルがここに表示されます"
           }
         },
         "ko" : {
@@ -16568,7 +16748,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Android版Firefox"
+            "value" : "Android 版 Firefox"
           }
         },
         "ko" : {
@@ -16638,7 +16818,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "フォルダ"
+            "value" : "フォルダー"
           }
         },
         "ko" : {
@@ -16778,7 +16958,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "よく訪れるサイト"
+            "value" : "よく見るサイト"
           }
         },
         "ko" : {
@@ -16848,7 +17028,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全般"
+            "value" : "一般"
           }
         },
         "ko" : {
@@ -16988,7 +17168,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "GitHub - @minhーton"
+            "value" : "GitHub - @minh-ton"
           }
         },
         "ko" : {
@@ -22012,10 +22192,70 @@
     },
     "No Longer Supported" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Longer Supported"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
           }
         }
       }
@@ -22756,8 +22996,8 @@
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : ""
+            "state" : "translated",
+            "value" : "저장 공간 부족"
           }
         },
         "pl" : {
@@ -22896,8 +23136,8 @@
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : ""
+            "state" : "translated",
+            "value" : "알림"
           }
         },
         "pl" : {
@@ -25073,8 +25313,8 @@
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : ""
+            "state" : "translated",
+            "value" : "기타"
           }
         },
         "pl" : {
@@ -31666,8 +31906,8 @@
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : ""
+            "state" : "translated",
+            "value" : "파일에서 보기"
           }
         },
         "pl" : {
@@ -35492,30 +35732,210 @@
     },
     "This version is out of date. Update to get the latest features, improvements, and fixes." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This version is out of date. Update to get the latest features, improvements, and fixes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
           }
         }
       }
     },
     "This version of Reynard Browser is no longer supported and will not receive further updates." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This version of Reynard Browser is no longer supported and will not receive further updates."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
           }
         }
       }
     },
     "This version of Reynard Browser will not receive further updates. Some websites and features may stop working." : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "This version of Reynard Browser will not receive further updates. Some websites and features may stop working."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
           }
         }
       }
@@ -36395,8 +36815,8 @@
         },
         "ko" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : ""
+            "state" : "translated",
+            "value" : "다시 시도"
           }
         },
         "pl" : {
@@ -37483,10 +37903,70 @@
     },
     "Update Reynard Browser" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Update Reynard Browser"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ""
           }
         }
       }
