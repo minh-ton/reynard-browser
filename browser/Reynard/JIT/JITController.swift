@@ -44,12 +44,6 @@ final class JITController {
             name: .geckoRuntimeChildProcessDidStart,
             object: nil
         )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleJITDisconnectNotification(_:)),
-            name: .jitEndpointMonitorDidFail,
-            object: nil
-        )
         
         guard usePtraceJIT() || !isDDIMissing() else {
             hasHandledFailure = true
@@ -364,25 +358,5 @@ final class JITController {
         }
         
         childProcessDidStart(pid: pidNumber.int32Value, processType: processType)
-    }
-    
-    @objc private func handleJITDisconnectNotification(_ notification: Notification) {
-        guard Prefs.JITSettings.isJITEnabled, !isJITLessModeActive else {
-            return
-        }
-        
-        if let pid = (notification.userInfo?["pid"] as? NSNumber)?.int32Value, pid > 0 {
-            ReportJITStatusForChild(pid, false, newJITRuntimeInfo())
-        }
-        
-        activateJITLessMode()
-        DispatchQueue.main.async {
-            guard !self.hasHandledFailure else {
-                return
-            }
-            
-            self.hasHandledFailure = true
-            self.presentEnablementFailureScreen(error: NSError(domain: "Reynard.JIT", code: Int(ETIMEDOUT), userInfo: nil), showsErrorDetails: false)
-        }
     }
 }

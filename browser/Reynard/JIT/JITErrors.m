@@ -55,8 +55,6 @@ NSString *ErrorDescription(ErrorCode code) {
             return @"UniqueChipID value is invalid.";
         case ModernDDIMountFailed:
             return @"Failed to mount Developer Disk Image.";
-        case EndpointConnectivityLost:
-            return @"Lost TCP connectivity to the JIT debug endpoint.";
         case TunnelCreateFailed:
             return @"Failed to create RPPairing tunnel.";
         case TSPtraceHelperMissing:
@@ -82,7 +80,6 @@ ErrorGroup ErrorGroupForCode(ErrorCode code) {
         case DDIMountPathResolveFailed:
         case DDIFileReadFailed:
         case ImageMounterConnectFailed:
-        case EndpointConnectivityLost:
             return ErrorGroupSharedSetup;
         case LockdowndConnectFailed:
         case ProcessControlCreateFailed:

@@ -29,6 +29,5 @@ extension Notification.Name {
     static let engineViewDidShow = Notification.Name("GeckoView.DidShow")
     static let geckoRuntimeChildProcessDidStart = Notification.Name("GeckoRuntime.ChildProcessDidStart")
     static let selectionSystemUIDidDismiss = Notification.Name("Selection.SystemUIDidDismiss")
-    static let jitEndpointMonitorDidFail = Notification.Name("JIT.EndpointMonitorDidFail")
     static let jitlessModeDidActivate = Notification.Name("JITless.ModeDidActivate")
 }

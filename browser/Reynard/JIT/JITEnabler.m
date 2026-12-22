@@ -21,6 +21,7 @@
 @property(nonatomic, copy) NSString *jitHelper;
 
 - (DeviceProvider *)getProvider:(NSError **)error;
+- (void)discardProvider:(DeviceProvider *)provider;
 - (void)resolveJITHelper;
 
 @end
@@ -131,7 +132,12 @@
         DebugSession session = {0};
         IdeviceFfiError *ffiError = NULL;
         
-        if (!connectDebugSession(provider, &session, @"10.7.0.1", error)) return NO;
+        if (!connectDebugSession(provider, &session, NULL)) {
+            [self discardProvider:provider];
+            
+            provider = [self getProvider:error];
+            if (!provider || !connectDebugSession(provider, &session, error)) return NO;
+        }
         
         ProcessControlHandle *processControl = NULL;
         ffiError = process_control_new(session.remoteServer, &processControl);
@@ -164,8 +170,6 @@
         logger([NSString stringWithFormat:@"Attach response for pid %d: %@", pid, attachResponse.length > 0 ? @"<stop packet>" : @"<no response>"]);
         
         if (hasTXMSupport) {
-            registerJITEndpointForPID(pid, @"10.7.0.1", 49152);
-            
             DebugSession *persistentSession = malloc(sizeof(*persistentSession));
             if (!persistentSession) {
                 freeDebugSession(&session);
@@ -174,10 +178,6 @@
             }
             
             *persistentSession = session;
-            session.adapter = NULL;
-            session.handshake = NULL;
-            session.remoteServer = NULL;
-            session.debugProxy = NULL;
             
             // TXM iOS 26+ workaround
             dispatch_async(debugServiceQueue(), ^{
@@ -202,7 +202,6 @@
 }
 
 - (void)detachAllJITSessions {
-    resetJITEndpointMonitor();
     dispatch_sync(debugSessionStateQueue(), ^{
         NSMutableSet<NSNumber *> *active = activeDebugSessionPIDs();
         NSMutableSet<NSNumber *> *detachRequested = detachRequestedDebugSessionPIDs();
@@ -235,8 +234,13 @@
     return provider;
 }
 
+- (void)discardProvider:(DeviceProvider *)provider {
+    dispatch_sync(self.providerQueue, ^{
+        if (self.sharedProvider == provider) self.sharedProvider = NULL;
+    });
+}
+
 - (void)dealloc {
-    resetJITEndpointMonitor();
     if (_sharedProvider) {
         freeDeviceProvider(_sharedProvider);
         _sharedProvider = NULL;

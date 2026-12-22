@@ -14,8 +14,6 @@ NS_ASSUME_NONNULL_BEGIN
 typedef struct DeviceProvider DeviceProvider;
 
 typedef struct {
-    AdapterHandle *adapter;
-    RsdHandshakeHandle *handshake;
     RemoteServerHandle *remoteServer;
     DebugProxyHandle *debugProxy;
 } DebugSession;
@@ -36,16 +34,10 @@ BOOL sendDebugCommand(DebugProxyHandle *debugProxy, NSString *commandString,
                       NSError *_Nullable *_Nullable error);
 NSString *_Nullable configureNoAckMode(DebugProxyHandle *debugProxy);
 BOOL connectDebugSession(DeviceProvider *provider, DebugSession *session,
-                         NSString *targetAddress,
                          NSError *_Nullable *_Nullable error);
 BOOL detachDebuggerSession(DebugProxyHandle *debugProxy, int32_t pid);
 
 void runDebugService(int32_t pid, DebugSession *session);
-
-void registerJITEndpointForPID(int32_t pid, NSString *targetAddress,
-                               uint16_t port);
-void unregisterJITEndpointForPID(int32_t pid);
-void resetJITEndpointMonitor(void);
 
 void freeDebugSession(DebugSession *session);
 void freeDeviceProvider(DeviceProvider *_Nullable provider);
