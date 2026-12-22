@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/ipc/LayersMessageUtils.h b/gfx/layers/ipc/LayersMessageUtils.h
-index 3b16390698a8..4f7a31d2d1ea 100644
+index 3b16390698a8..ba3563a4b6b9 100644
 --- a/gfx/layers/ipc/LayersMessageUtils.h
 +++ b/gfx/layers/ipc/LayersMessageUtils.h
 @@ -127,6 +127,13 @@ struct ParamTraits<mozilla::layers::ScrollDirection>
@@ -45,12 +45,13 @@ index 3b16390698a8..4f7a31d2d1ea 100644
  
  template <>
  struct ParamTraits<mozilla::layers::APZEventResult> {
-@@ -754,7 +767,8 @@ struct ParamTraits<mozilla::layers::CompositorScrollUpdate::Source>
+@@ -754,7 +767,9 @@ struct ParamTraits<mozilla::layers::CompositorScrollUpdate::Source>
  
  DEFINE_IPC_SERIALIZER_WITH_FIELDS(
      mozilla::layers::CompositorScrollUpdate::Metrics, mVisualScrollOffset,
 -    mZoom);
-+    mZoom, mScrollableSize, mCompositionHeight, mVelocity, mHasSnapPositions,
++    mZoom, mScrollableSize, mCompositionHeight,
++    mCompositionHeightWithoutDynamicToolbar, mVelocity, mHasSnapPositions,
 +    mIsSmoothScrolling);
  
  DEFINE_IPC_SERIALIZER_WITH_FIELDS(mozilla::layers::CompositorScrollUpdate,

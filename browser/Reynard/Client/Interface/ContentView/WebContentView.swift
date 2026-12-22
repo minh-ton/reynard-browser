@@ -463,10 +463,11 @@ extension WebContentView: GeckoViewInteractionDelegate {
         isSmoothScrolling: Bool
     ) {
         let zoomScale = CGFloat(zoom)
+        let isZooming = lastZoomScale.map { $0 != zoomScale } ?? false
         defer {
             lastZoomScale = zoomScale
         }
-        guard zoomScale == lastZoomScale || zoomScale == 1 else {
+        guard !isZooming || zoomScale == 1 else {
             return
         }
         onScrollMetricsChange?(ScrollMetrics(

@@ -1,5 +1,5 @@
 diff --git a/widget/uikit/nsWindow.mm b/widget/uikit/nsWindow.mm
-index c1c4c3deb341..fc17f44b96bf 100644
+index c1c4c3deb341..52d5b0d36ae6 100644
 --- a/widget/uikit/nsWindow.mm
 +++ b/widget/uikit/nsWindow.mm
 @@ -11,12 +11,16 @@
@@ -1324,7 +1324,7 @@ index c1c4c3deb341..fc17f44b96bf 100644
  int32_t nsWindow::RoundsWidgetCoordinatesTo() {
    if (BackingScaleFactor() == 2.0) {
      return 2;
-@@ -1118,10 +1528,352 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1118,10 +1528,356 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return 1;
  }
  
@@ -1416,11 +1416,15 @@ index c1c4c3deb341..fc17f44b96bf 100644
 +        metrics.mVisualScrollOffset * metrics.mZoom;
 +    const ParentLayerSize scrollableSize =
 +        metrics.mScrollableSize * metrics.mZoom;
++    const CGFloat viewportHeight =
++        (metrics.mCompositionHeightWithoutDynamicToolbar.value +
++         mDynamicToolbarMaxHeight.value) /
++        scale;
 +    [mNativeView->mTouchSupport
 +        compositorScrollPositionDidChange:(scrollOffset.y + topInset) / scale
 +                                     zoom:metrics.mZoom.scale
 +                            contentHeight:scrollableSize.height / scale
-+                           viewportHeight:metrics.mCompositionHeight / scale
++                           viewportHeight:viewportHeight
 +                                 velocity:metrics.mVelocity.y / scale
 +                         hasSnapPositions:metrics.mHasSnapPositions
 +                        isSmoothScrolling:metrics.mIsSmoothScrolling];
@@ -1677,7 +1681,7 @@ index c1c4c3deb341..fc17f44b96bf 100644
  void nsWindow::HandleMainThreadCATransaction() {
    // Trigger a synchronous OMTC composite. This will call NextSurface and
    // NotifySurfaceReady on the compositor thread to update mNativeLayerRoot's
-@@ -1132,11 +1884,8 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1132,11 +1888,8 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    {
      // Apply the changes inside mNativeLayerRoot to the underlying CALayers. Now
      // is a good time to call this because we know we're currently inside a main
@@ -1691,7 +1695,7 @@ index c1c4c3deb341..fc17f44b96bf 100644
      mNativeLayerRoot->CommitToScreen();
    }
  
-@@ -1177,6 +1926,10 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1177,6 +1930,10 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
  }
  
  void nsWindow::MaybeScheduleUnsuspendAsyncCATransactions() {
@@ -1702,7 +1706,7 @@ index c1c4c3deb341..fc17f44b96bf 100644
    if (mNativeLayerRoot->AreOffMainThreadCommitsSuspended() &&
        !mUnsuspendAsyncCATransactionsRunnable) {
      mUnsuspendAsyncCATransactionsRunnable = NewCancelableRunnableMethod(
-@@ -1199,6 +1952,21 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1199,6 +1956,21 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    }
  }
  
@@ -1724,7 +1728,7 @@ index c1c4c3deb341..fc17f44b96bf 100644
  EventDispatcher* nsWindow::GetEventDispatcher() const {
    if (mIOSView) {
      return mIOSView->mEventDispatcher;
-@@ -1206,28 +1974,231 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
+@@ -1206,28 +1978,231 @@ - (UIAccessibilityContainerType)accessibilityContainerType {
    return nullptr;
  }
  
@@ -1970,7 +1974,7 @@ index c1c4c3deb341..fc17f44b96bf 100644
  NS_IMPL_ISUPPORTS(IOSView, nsIGeckoViewEventDispatcher, nsIGeckoViewView)
  
  nsresult IOSView::GetInitData(JSContext* aCx,
-@@ -1243,11 +2214,214 @@ @interface GeckoViewWindowImpl : NSObject <GeckoViewWindow> {
+@@ -1243,11 +2218,214 @@ @interface GeckoViewWindowImpl : NSObject <GeckoViewWindow> {
  
  @end
  
@@ -2185,7 +2189,7 @@ index c1c4c3deb341..fc17f44b96bf 100644
  - (void)close {
    if (mWindow) {
      if (IOSView* iosView = mWindow->GetIOSView()) {
-@@ -1261,6 +2435,7 @@ - (void)close {
+@@ -1261,6 +2439,7 @@ - (void)close {
      outerWin->ForceClose();
    }
  }

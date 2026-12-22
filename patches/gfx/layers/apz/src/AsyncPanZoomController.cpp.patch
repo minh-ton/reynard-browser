@@ -1,5 +1,5 @@
 diff --git a/gfx/layers/apz/src/AsyncPanZoomController.cpp b/gfx/layers/apz/src/AsyncPanZoomController.cpp
-index 1f48743cce4e..24d87883effd 100644
+index 1f48743cce4e..f03702fcc66d 100644
 --- a/gfx/layers/apz/src/AsyncPanZoomController.cpp
 +++ b/gfx/layers/apz/src/AsyncPanZoomController.cpp
 @@ -41,9 +41,10 @@
@@ -460,7 +460,7 @@ index 1f48743cce4e..24d87883effd 100644
  }
  
  bool CompositorScrollUpdate::operator==(
-@@ -6333,7 +6500,18 @@ AsyncPanZoomController::GetCompositorScrollUpdates() {
+@@ -6333,7 +6500,19 @@ AsyncPanZoomController::GetCompositorScrollUpdates() {
  CompositorScrollUpdate::Metrics
  AsyncPanZoomController::GetCurrentMetricsForCompositorScrollUpdate(
      const RecursiveMutexAutoLock& aProofOfApzcLock) const {
@@ -474,13 +474,14 @@ index 1f48743cce4e..24d87883effd 100644
 +          Metrics().GetZoom(),
 +          Metrics().GetScrollableRect().Size(),
 +          Metrics().GetCompositionBounds().Height(),
++          Metrics().GetCompositionSizeWithoutDynamicToolbar().Height(),
 +          GetVelocityVector(),
 +          mScrollMetadata.GetSnapInfo().HasSnapPositions(),
 +          isSmoothScrolling};
  }
  
  wr::MinimapData AsyncPanZoomController::GetMinimapData() const {
-@@ -6841,6 +7019,9 @@ void AsyncPanZoomController::DispatchStateChangeNotification(
+@@ -6841,6 +7020,9 @@ void AsyncPanZoomController::DispatchStateChangeNotification(
                 !IsTransformingState(aNewState)) {
        controller->NotifyAPZStateChange(GetGuid(),
                                         APZStateChange::eTransformEnd);
@@ -490,7 +491,7 @@ index 1f48743cce4e..24d87883effd 100644
      }
    }
  }
-@@ -7017,12 +7198,17 @@ Maybe<CSSSnapDestination> AsyncPanZoomController::FindSnapPointNear(
+@@ -7017,12 +7199,17 @@ Maybe<CSSSnapDestination> AsyncPanZoomController::FindSnapPointNear(
    APZC_LOG("%p scroll snapping near %s\n", this,
             ToString(aDestination).c_str());
    CSSRect scrollRange = Metrics().CalculateScrollRange();
@@ -512,7 +513,7 @@ index 1f48743cce4e..24d87883effd 100644
      // GetSnapPointForDestination() can produce a destination that's outside
      // of the scroll frame's scroll range. Clamp it here (this matches the
      // behaviour of the main-thread code path, which clamps it in
-@@ -7300,9 +7486,84 @@ ScreenMargin AsyncPanZoomController::GetFixedLayerMargins(
+@@ -7300,9 +7487,84 @@ ScreenMargin AsyncPanZoomController::GetFixedLayerMargins(
    return mCompositorFixedLayerMargins;
  }
  

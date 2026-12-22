@@ -1,13 +1,14 @@
 diff --git a/gfx/layers/apz/public/CompositorScrollUpdate.h b/gfx/layers/apz/public/CompositorScrollUpdate.h
-index 0a1f9c2a24e5..276d9758bbab 100644
+index 0a1f9c2a24e5..1e95b196b7bd 100644
 --- a/gfx/layers/apz/public/CompositorScrollUpdate.h
 +++ b/gfx/layers/apz/public/CompositorScrollUpdate.h
-@@ -23,6 +23,11 @@ struct CompositorScrollUpdate {
+@@ -23,6 +23,12 @@ struct CompositorScrollUpdate {
    struct Metrics {
      CSSPoint mVisualScrollOffset;
      CSSToParentLayerScale mZoom;
 +    CSSSize mScrollableSize;
 +    ParentLayerCoord mCompositionHeight;
++    ParentLayerCoord mCompositionHeightWithoutDynamicToolbar;
 +    ParentLayerPoint mVelocity;
 +    bool mHasSnapPositions = false;
 +    bool mIsSmoothScrolling = false;
