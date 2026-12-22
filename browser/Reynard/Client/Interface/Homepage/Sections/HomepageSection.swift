@@ -8,8 +8,8 @@
 import UIKit
 
 nonisolated enum HomepageRecommendation: CaseIterable, Hashable {
-    case performance
     case updateAvailable
+    case performance
     case donation
 }
 

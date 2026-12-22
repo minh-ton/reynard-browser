@@ -22010,6 +22010,16 @@
         }
       }
     },
+    "No Longer Supported" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Longer Supported"
+          }
+        }
+      }
+    },
     "No matching bookmarks" : {
       "localizations" : {
         "cs" : {
@@ -35480,6 +35490,36 @@
         }
       }
     },
+    "This version is out of date. Update to get the latest features, improvements, and fixes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version is out of date. Update to get the latest features, improvements, and fixes."
+          }
+        }
+      }
+    },
+    "This version of Reynard Browser is no longer supported and will not receive further updates." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of Reynard Browser is no longer supported and will not receive further updates."
+          }
+        }
+      }
+    },
+    "This version of Reynard Browser will not receive further updates. Some websites and features may stop working." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of Reynard Browser will not receive further updates. Some websites and features may stop working."
+          }
+        }
+      }
+    },
     "This will clear selected browsing data. This action cannot be undone." : {
       "localizations" : {
         "cs" : {
@@ -37437,6 +37477,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "立即更新"
+          }
+        }
+      }
+    },
+    "Update Reynard Browser" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Reynard Browser"
           }
         }
       }

@@ -19,6 +19,7 @@ final class HomepageViewController: UINavigationController {
     private(set) var contentMode: HomepageContentMode = .embeddedNarrow
     private var visibleContentInsets: UIEdgeInsets = .zero
     private var showsBackground = false
+    private(set) var showsCardsOnly = false
     
     private static let backgroundColor = UIColor { traitCollection in
         if traitCollection.userInterfaceStyle == .dark {
@@ -106,6 +107,17 @@ final class HomepageViewController: UINavigationController {
     func setShowsBackground(_ showsBackground: Bool) {
         self.showsBackground = showsBackground
         updateBackgroundColor()
+    }
+    
+    func setShowsCardsOnly(_ showsCardsOnly: Bool) {
+        self.showsCardsOnly = showsCardsOnly
+        rootViewController.setShowsCardsOnly(showsCardsOnly)
+        if showsCardsOnly {
+            popToRootViewController(animated: false)
+        }
+        if isViewLoaded {
+            updateWallpaper()
+        }
     }
     
     func setVisibleContentInsets(_ visibleContentInsets: UIEdgeInsets) {
@@ -212,7 +224,7 @@ final class HomepageViewController: UINavigationController {
     }
     
     @objc private func updateWallpaper() {
-        let showsWallpaper = Prefs.HomepageSettings.showsWallpaper && !contentMode.isDetached
+        let showsWallpaper = Prefs.HomepageSettings.showsWallpaper && !contentMode.isDetached && !showsCardsOnly
         wallpaperImageView.image = showsWallpaper ? HomepageWallpaper.image : nil
         
         viewControllers.forEach { viewController in

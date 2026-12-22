@@ -111,6 +111,7 @@ final class PrivateBrowsingCollectionViewCell: UICollectionViewCell, HomepageBac
     
     override func layoutSubviews() {
         super.layoutSubviews()
+        contentView.layoutIfNeeded()
         layer.shadowPath = UIBezierPath(roundedRect: cardView.frame, cornerRadius: UX.cornerRadius).cgPath
     }
     

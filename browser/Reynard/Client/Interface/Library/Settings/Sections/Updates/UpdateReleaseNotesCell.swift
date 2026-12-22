@@ -157,40 +157,27 @@ final class UpdateReleaseNotesCell: UITableViewCell, UITextViewDelegate {
     
     private func currentUpdateInfo() -> UpdateInfo {
         var appName = NSLocalizedString("Reynard Browser", comment: "")
-        var latestVersionString = BrowserUpdates.shared.latestVersion
         var sizeString = ""
         
         if let updateFeedData = BrowserUpdates.shared.sourceData,
            let updateFeed = try? JSONSerialization.jsonObject(with: updateFeedData) as? [String: Any],
            let appEntries = updateFeed["apps"] as? [[String: Any]],
-           let appEntry = appEntries.first {
-            if let name = appEntry["name"] as? String {
-                appName = name
-            }
-            if let versions = appEntry["versions"] as? [[String: Any]],
-               let latestEntry = versions.first {
-                if let version = latestEntry["version"] as? String {
-                    latestVersionString = version
-                }
-                if let size = latestEntry["size"] as? Int {
-                    sizeString = String(format: "%.1f MB", Double(size) / (1024 * 1024))
-                }
-            }
+           let appEntry = appEntries.first,
+           let name = appEntry["name"] as? String {
+            appName = name
         }
         
-        return UpdateInfo(appName: appName, version: latestVersionString, size: sizeString)
+        if let size = BrowserUpdates.shared.updateEntry?["size"] as? Int {
+            sizeString = String(format: "%.1f MB", Double(size) / (1024 * 1024))
+        }
+        
+        return UpdateInfo(appName: appName, version: BrowserUpdates.shared.latestVersion, size: sizeString)
     }
     
     // MARK: - Release Notes
     
     private func processReleaseNotes() -> NSAttributedString {
-        guard let updateFeedData = BrowserUpdates.shared.sourceData,
-              let updateFeed = try? JSONSerialization.jsonObject(with: updateFeedData) as? [String: Any],
-              let appEntries = updateFeed["apps"] as? [[String: Any]],
-              let appEntry = appEntries.first,
-              let versions = appEntry["versions"] as? [[String: Any]],
-              let latestEntry = versions.first,
-              let description = latestEntry["localizedDescription"] as? String else {
+        guard let description = BrowserUpdates.shared.updateEntry?["localizedDescription"] as? String else {
             return NSAttributedString(
                 string: NSLocalizedString("No release notes available.", comment: ""),
                 attributes: [.font: UIFont.preferredFont(forTextStyle: .footnote)]

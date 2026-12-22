@@ -168,6 +168,7 @@ final class DonationRecommendationCollectionViewCell: UICollectionViewCell, Home
     
     override func layoutSubviews() {
         super.layoutSubviews()
+        contentView.layoutIfNeeded()
         layer.shadowPath = UIBezierPath(roundedRect: cardView.frame, cornerRadius: UX.cornerRadius).cgPath
     }
     
@@ -189,25 +190,7 @@ final class DonationRecommendationCollectionViewCell: UICollectionViewCell, Home
         updateContentInsets()
     }
     
-    static func isRecommendationShown(isPrivateBrowsing: Bool, contentMode: HomepageContentMode) -> Bool {
-        if isPrivateBrowsing || contentMode.isDetached {
-            return false
-        }
-        
-        if PerformanceRecommendationCollectionViewCell.isRecommendationShown(
-            isPrivateBrowsing: isPrivateBrowsing,
-            contentMode: contentMode
-        ) {
-            return false
-        }
-        
-        if UpdateAvailableCollectionViewCell.isRecommendationShown(
-            isPrivateBrowsing: isPrivateBrowsing,
-            contentMode: contentMode
-        ) {
-            return false
-        }
-        
+    static var isAvailable: Bool {
         return Date() >= Prefs.HomepageSettings.donationRecommendationShowTime
     }
     

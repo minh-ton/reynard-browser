@@ -205,6 +205,7 @@ final class PerformanceRecommendationCollectionViewCell: UICollectionViewCell, H
     
     override func layoutSubviews() {
         super.layoutSubviews()
+        contentView.layoutIfNeeded()
         layer.shadowPath = UIBezierPath(roundedRect: cardView.frame, cornerRadius: UX.cornerRadius).cgPath
     }
     
@@ -227,8 +228,8 @@ final class PerformanceRecommendationCollectionViewCell: UICollectionViewCell, H
         updateRecommendationContent()
     }
     
-    static func isRecommendationShown(isPrivateBrowsing: Bool, contentMode: HomepageContentMode) -> Bool {
-        return resolvedContent(isPrivateBrowsing: isPrivateBrowsing, contentMode: contentMode) != nil
+    static var isAvailable: Bool {
+        return resolvedContent != nil
     }
     
     // MARK: - Configuration
@@ -327,7 +328,7 @@ final class PerformanceRecommendationCollectionViewCell: UICollectionViewCell, H
     }
     
     private func updateRecommendationContent() {
-        currentRecommendation = Self.resolvedContent(isPrivateBrowsing: false, contentMode: homepageContentMode)
+        currentRecommendation = Self.resolvedContent
         guard let content = currentRecommendation else {
             return
         }
@@ -383,12 +384,8 @@ final class PerformanceRecommendationCollectionViewCell: UICollectionViewCell, H
     
     // MARK: - Helpers
     
-    private static func resolvedContent(isPrivateBrowsing: Bool, contentMode: HomepageContentMode) -> PerformanceRecommendationContent? {
+    private static var resolvedContent: PerformanceRecommendationContent? {
         guard Prefs.HomepageSettings.showsRecommendations else {
-            return nil
-        }
-        
-        if isPrivateBrowsing || contentMode.isDetached {
             return nil
         }
         

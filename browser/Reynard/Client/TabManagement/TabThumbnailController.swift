@@ -129,7 +129,10 @@ final class TabThumbnailController {
         }
         
         tabManager.tabs(for: tab.mode)
-            .filter { delegate?.tabThumbnailController(self, showsHomepageIn: $0) == true }
+            .filter { homepageTab in
+                let showsHomepage = delegate?.tabThumbnailController(self, showsHomepageIn: homepageTab) == true
+                return showsHomepage && homepageTab.homepageShowsCardsOnly == tab.homepageShowsCardsOnly
+            }
             .forEach { tabManager.updateThumbnail(thumbnail, for: $0) }
     }
     

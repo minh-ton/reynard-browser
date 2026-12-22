@@ -75,7 +75,6 @@ final class UpdateAvailableCollectionViewCell: UICollectionViewCell, HomepageBac
         label.font = UIFontMetrics(forTextStyle: .title2).scaledFont(
             for: .systemFont(ofSize: UX.titleFontSize, weight: .bold)
         )
-        label.text = NSLocalizedString("Update Available", comment: "")
         label.textAlignment = .left
         label.textColor = .label
         label.numberOfLines = 0
@@ -86,7 +85,6 @@ final class UpdateAvailableCollectionViewCell: UICollectionViewCell, HomepageBac
     private let messageLabel: UILabel = {
         let label = UILabel()
         label.font = .preferredFont(forTextStyle: .body)
-        label.text = NSLocalizedString("A new version of Reynard Browser is available. Open Settings to update.", comment: "")
         label.textAlignment = .left
         label.textColor = .secondaryLabel
         label.numberOfLines = 0
@@ -131,6 +129,7 @@ final class UpdateAvailableCollectionViewCell: UICollectionViewCell, HomepageBac
     
     override func layoutSubviews() {
         super.layoutSubviews()
+        contentView.layoutIfNeeded()
         layer.shadowPath = UIBezierPath(roundedRect: cardView.frame, cornerRadius: UX.cornerRadius).cgPath
     }
     
@@ -150,25 +149,11 @@ final class UpdateAvailableCollectionViewCell: UICollectionViewCell, HomepageBac
     func configure(contentMode: HomepageContentMode) {
         homepageContentMode = contentMode
         updateContentInsets()
+        updateContent()
     }
     
-    static func isRecommendationShown(isPrivateBrowsing: Bool, contentMode: HomepageContentMode) -> Bool {
-        guard Prefs.HomepageSettings.showsNewUpdates else {
-            return false
-        }
-        
-        if isPrivateBrowsing || contentMode.isDetached {
-            return false
-        }
-        
-        if PerformanceRecommendationCollectionViewCell.isRecommendationShown(
-            isPrivateBrowsing: isPrivateBrowsing,
-            contentMode: contentMode
-        ) {
-            return false
-        }
-        
-        return BrowserUpdates.shared.hasUpdate
+    static var isAvailable: Bool {
+        return Prefs.HomepageSettings.showsNewUpdates && BrowserUpdates.shared.hasUpdate
     }
     
     // MARK: - Configuration
@@ -234,6 +219,21 @@ final class UpdateAvailableCollectionViewCell: UICollectionViewCell, HomepageBac
         button.setContentCompressionResistancePriority(.required, for: .horizontal)
         button.addTarget(self, action: action, for: .touchUpInside)
         return button
+    }
+    
+    // MARK: - Content
+    
+    private func updateContent() {
+        let isUnsupported = BrowserUpdates.shared.isUnsupported
+        buttonStackView.isHidden = isUnsupported
+        
+        if isUnsupported {
+            titleLabel.text = NSLocalizedString("No Longer Supported", comment: "")
+            messageLabel.text = NSLocalizedString("This version of Reynard Browser is no longer supported and will not receive further updates.", comment: "")
+        } else {
+            titleLabel.text = NSLocalizedString("Update Available", comment: "")
+            messageLabel.text = NSLocalizedString("A new version of Reynard Browser is available. Open Settings to update.", comment: "")
+        }
     }
     
     // MARK: - Actions

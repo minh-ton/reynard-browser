@@ -22,16 +22,6 @@ final class UpdatesSettingsSection {
         return displayedRows(allowUpdate: allowUpdate).count
     }
     
-    var installedThroughTrollStore: Bool {
-        let trollStoreMarkerPath = Bundle.main.bundlePath + "/../_TrollStore"
-        return access(trollStoreMarkerPath, F_OK) == 0
-    }
-    
-    var isJailbreakBuild: Bool {
-        let markerPath = Bundle.main.bundlePath + "/jb_ptrace_jit"
-        return access(markerPath, F_OK) == 0
-    }
-    
     private var activeUpdateTask: URLSessionDownloadTask?
     private var updateProgressObservation: NSKeyValueObservation?
     
@@ -117,27 +107,17 @@ final class UpdatesSettingsSection {
     }
     
     private func beginUpdate(from viewController: UIViewController) {
-        guard let updateFeedData = BrowserUpdates.shared.sourceData,
-              let updateFeed = try? JSONSerialization.jsonObject(with: updateFeedData) as? [String: Any],
-              let appEntries = updateFeed["apps"] as? [[String: Any]],
-              let appEntry = appEntries.first,
-              let versions = appEntry["versions"] as? [[String: Any]],
-              let latestEntry = versions.first,
-              let packageURLString = latestEntry["downloadURL"] as? String,
+        guard let updateEntry = BrowserUpdates.shared.updateEntry,
+              let packageURLString = updateEntry["downloadURL"] as? String,
               let packageURL = URL(string: packageURLString) else {
             AlertPresenter.show(title: NSLocalizedString("Update Unavailable", comment: ""), message: NSLocalizedString("Could not retrieve the download URL.", comment: ""), in: viewController.view.window)
             return
         }
         
-        let expectedSize = latestEntry["size"] as? Int
-        if installedThroughTrollStore {
-            let packageFileName = isJailbreakBuild ? "Reynard-Jailbroken.ipa" : "Reynard-TrollStore.tipa"
-            let trollStorePackageURLString = packageURLString.replacingOccurrences(
-                of: "Reynard.ipa",
-                with: packageFileName
-            )
-            let encodedPackageURLString = trollStorePackageURLString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ??
-            trollStorePackageURLString
+        let expectedSize = updateEntry["size"] as? Int
+        if BrowserUpdates.shared.installedThroughTrollStore {
+            let encodedPackageURLString = packageURLString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ??
+            packageURLString
             
             if let schemeURL = URL(string: "apple-magnifier://install?url=" + encodedPackageURLString),
                UIApplication.shared.canOpenURL(schemeURL) {

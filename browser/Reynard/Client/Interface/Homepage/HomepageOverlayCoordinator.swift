@@ -43,6 +43,7 @@ final class HomepageOverlayCoordinator {
         let host: OverlayCoordinator.Host
         let contentMode: HomepageContentMode
         let showsBackground: Bool
+        let showsCardsOnly: Bool
     }
     
     // MARK: - Lifecycle
@@ -87,14 +88,11 @@ final class HomepageOverlayCoordinator {
         let presentation = HomepagePresentation(
             host: .embedded,
             contentMode: embeddedContentMode(layout: delegate.homepageLayout),
-            showsBackground: true
+            showsBackground: true,
+            showsCardsOnly: tabManager.selectedTab?.homepageShowsCardsOnly == true
         )
         overlayCoordinator.preloadEmbedded(homepageViewController, for: .homepage) {
-            homepageViewController.setPrivateBrowsing(isPrivateBrowsing)
-            homepageViewController.setContentMode(presentation.contentMode)
-            homepageViewController.setShowsBackground(presentation.showsBackground)
-            homepageViewController.prepareForPresentation(resetNavigation: true)
-            configureOverlay(for: presentation)
+            configureHomepage(for: presentation, resetNavigation: true)
         }
     }
     
@@ -135,6 +133,7 @@ final class HomepageOverlayCoordinator {
         && tabManager.selectedTab?.showsHomepage == true
         let isConfiguredForTab = homepageViewController.isPrivateBrowsing == tab.isPrivate
         && homepageViewController.contentMode == embeddedContentMode(layout: delegate.homepageLayout)
+        && homepageViewController.showsCardsOnly == tab.homepageShowsCardsOnly
         guard isShowingHomepageTab,
               isConfiguredForTab,
               let geometry = contentView.thumbnailGeometry(in: contentView) else {
@@ -174,11 +173,7 @@ final class HomepageOverlayCoordinator {
         
         guard !overlayCoordinator.contains(.homepage, on: presentation.host),
               !overlayCoordinator.isPresented(.search, on: presentation.host) else {
-            homepageViewController.setPrivateBrowsing(isPrivateBrowsing)
-            homepageViewController.setContentMode(presentation.contentMode)
-            homepageViewController.setShowsBackground(presentation.showsBackground)
-            homepageViewController.prepareForPresentation(resetNavigation: false)
-            configureOverlay(for: presentation)
+            configureHomepage(for: presentation, resetNavigation: false)
             return
         }
         
@@ -188,11 +183,7 @@ final class HomepageOverlayCoordinator {
             on: presentation.host,
             animated: animated
         ) { [weak self] in
-            self?.homepageViewController.setPrivateBrowsing(self?.isPrivateBrowsing == true)
-            self?.homepageViewController.setContentMode(presentation.contentMode)
-            self?.homepageViewController.setShowsBackground(presentation.showsBackground)
-            self?.homepageViewController.prepareForPresentation(resetNavigation: true)
-            self?.configureOverlay(for: presentation)
+            self?.configureHomepage(for: presentation, resetNavigation: true)
         }
     }
     
@@ -217,6 +208,15 @@ final class HomepageOverlayCoordinator {
             animated: animated,
             completion: finishDismissal
         )
+    }
+    
+    private func configureHomepage(for presentation: HomepagePresentation, resetNavigation: Bool) {
+        homepageViewController.setPrivateBrowsing(isPrivateBrowsing)
+        homepageViewController.setContentMode(presentation.contentMode)
+        homepageViewController.setShowsBackground(presentation.showsBackground)
+        homepageViewController.setShowsCardsOnly(presentation.showsCardsOnly)
+        homepageViewController.prepareForPresentation(resetNavigation: resetNavigation)
+        configureOverlay(for: presentation)
     }
     
     private func configureOverlay(for presentation: HomepagePresentation) {
@@ -255,7 +255,8 @@ final class HomepageOverlayCoordinator {
             return HomepagePresentation(
                 host: .embedded,
                 contentMode: embeddedContentMode(layout: delegate.homepageLayout),
-                showsBackground: true
+                showsBackground: true,
+                showsCardsOnly: tab.homepageShowsCardsOnly
             )
         }
         
@@ -294,7 +295,8 @@ final class HomepageOverlayCoordinator {
             return HomepagePresentation(
                 host: .embedded,
                 contentMode: embeddedContentMode(layout: layout),
-                showsBackground: false
+                showsBackground: false,
+                showsCardsOnly: false
             )
         }
         
@@ -303,13 +305,15 @@ final class HomepageOverlayCoordinator {
             return HomepagePresentation(
                 host: .embedded,
                 contentMode: embeddedContentMode(layout: layout),
-                showsBackground: false
+                showsBackground: false,
+                showsCardsOnly: false
             )
         case (.phone, _, .landscape), (.pad, .pad, _):
             return HomepagePresentation(
                 host: .detached,
                 contentMode: HomepageContentMode.detached(layout: layout),
-                showsBackground: false
+                showsBackground: false,
+                showsCardsOnly: false
             )
         default:
             return nil

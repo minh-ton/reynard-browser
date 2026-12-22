@@ -96,13 +96,17 @@ extension Tab {
     }
     
     var showsHomepage: Bool {
-        let showsHomepageForBlankTabs = Prefs.NewTabSettings.newTabDisplayOption == .homepage
+        let showsHomepageForBlankTabs = Prefs.NewTabSettings.newTabDisplayOption != .customURL
         guard state.loadError == nil,
               showsHomepageForBlankTabs || state.showsStartupHomepage else {
             return false
         }
         
         return isBlank
+    }
+    
+    var homepageShowsCardsOnly: Bool {
+        return Prefs.NewTabSettings.newTabDisplayOption == .blankPage && !state.showsStartupHomepage
     }
     
     var displayedSessionState: GeckoSessionState? {

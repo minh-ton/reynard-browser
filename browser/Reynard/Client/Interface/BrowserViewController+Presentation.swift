@@ -132,4 +132,47 @@ extension BrowserViewController {
         
         presentContentModal(bookmarkController)
     }
+    
+    func presentOutdatedVersionAlertIfNeeded() {
+        guard BrowserUpdates.shared.needsOutdatedVersionAlert,
+              let window = view.window else {
+            return
+        }
+        
+        BrowserUpdates.shared.needsOutdatedVersionAlert = false
+        let cancelButton = AlertPresenter.Button(title: NSLocalizedString("Cancel", comment: ""), style: .cancel)
+        
+        guard !BrowserUpdates.shared.isUnsupported else {
+            AlertPresenter.show(
+                title: NSLocalizedString("No Longer Supported", comment: ""),
+                message: NSLocalizedString("This version of Reynard Browser will not receive further updates. Some websites and features may stop working.", comment: ""),
+                in: window,
+                buttons: [cancelButton]
+            )
+            return
+        }
+        
+        AlertPresenter.show(
+            title: NSLocalizedString("Update Reynard Browser", comment: ""),
+            message: NSLocalizedString("This version is out of date. Update to get the latest features, improvements, and fixes.", comment: ""),
+            in: window,
+            buttons: [
+                cancelButton,
+                AlertPresenter.Button(title: NSLocalizedString("Open Settings", comment: "")) { [weak self] in
+                    self?.openSettingsFromOutdatedVersionAlert()
+                },
+            ]
+        )
+    }
+    
+    private func openSettingsFromOutdatedVersionAlert() {
+        guard presentedViewController != nil else {
+            openSettingsFromHomepage()
+            return
+        }
+        
+        dismiss(animated: true) { [weak self] in
+            self?.openSettingsFromHomepage()
+        }
+    }
 }
