@@ -1,5 +1,5 @@
 diff --git a/layout/base/PresShell.cpp b/layout/base/PresShell.cpp
-index 3a6a549057d7..c518d9021b43 100644
+index e43aa8d11a47..f23a4a5414fa 100644
 --- a/layout/base/PresShell.cpp
 +++ b/layout/base/PresShell.cpp
 @@ -48,6 +48,7 @@
@@ -31,7 +31,7 @@ index 3a6a549057d7..c518d9021b43 100644
  }
  
  bool PresShell::SimpleResizeReflow(const nsSize& aSize) {
-@@ -5805,7 +5818,32 @@ nscolor PresShell::GetDefaultBackgroundColorToDraw() const {
+@@ -5810,7 +5823,32 @@ nscolor PresShell::GetDefaultBackgroundColorToDraw() const {
  }
  
  void PresShell::UpdateCanvasBackground() {
@@ -65,7 +65,7 @@ index 3a6a549057d7..c518d9021b43 100644
  }
  
  static SingleCanvasBackground ComputeSingleCanvasBackground(nsIFrame* aCanvas) {
-@@ -12124,7 +12162,7 @@ void PresShell::SetIsActive(bool aIsActive) {
+@@ -12129,7 +12167,7 @@ void PresShell::SetIsActive(bool aIsActive) {
      if (!aIsActive && presContext &&
          presContext->IsRootContentDocumentCrossProcess()) {
        // Reset the dynamic toolbar offset state.
@@ -74,7 +74,7 @@ index 3a6a549057d7..c518d9021b43 100644
      }
  #endif
    }
-@@ -12568,6 +12606,17 @@ nsPoint PresShell::GetVisualViewportOffsetRelativeToLayoutViewport() const {
+@@ -12573,6 +12611,17 @@ nsPoint PresShell::GetVisualViewportOffsetRelativeToLayoutViewport() const {
    return GetVisualViewportOffset() - GetLayoutViewportOffset();
  }
  
@@ -92,7 +92,7 @@ index 3a6a549057d7..c518d9021b43 100644
  nsPoint PresShell::GetLayoutViewportOffset() const {
    nsPoint result;
    if (ScrollContainerFrame* sf = GetRootScrollContainerFrame()) {
-@@ -12613,7 +12662,7 @@ nsSize PresShell::GetFixedViewportSize() const {
+@@ -12618,7 +12667,7 @@ nsSize PresShell::GetFixedViewportSize() const {
      return layoutViewportSize;
    }
    layoutViewportSize.height +=

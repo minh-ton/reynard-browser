@@ -1,5 +1,5 @@
 diff --git a/layout/base/nsPresContext.cpp b/layout/base/nsPresContext.cpp
-index bdf80b6c47ff..aba5b98ed8b1 100644
+index 14fd8e04d54d..551509edaf70 100644
 --- a/layout/base/nsPresContext.cpp
 +++ b/layout/base/nsPresContext.cpp
 @@ -7,7 +7,7 @@
@@ -42,7 +42,7 @@ index bdf80b6c47ff..aba5b98ed8b1 100644
          mDynamicToolbarHeight = mDynamicToolbarMaxHeight;
        }
      }
-@@ -2755,7 +2758,7 @@ void nsPresContext::NotifyContentfulPaint() {
+@@ -2779,7 +2782,7 @@ void nsPresContext::NotifyContentfulPaint() {
    }
  
    if (!mHadNonTickContentfulPaint) {
@@ -51,7 +51,7 @@ index bdf80b6c47ff..aba5b98ed8b1 100644
      (new AsyncEventDispatcher(mDocument, u"MozFirstContentfulPaint"_ns,
                                CanBubble::eYes, ChromeOnlyDispatch::eYes))
          ->PostDOMEvent();
-@@ -2925,18 +2928,27 @@ void nsPresContext::SetInitialVisibleArea(const nsRect& aRect) {
+@@ -2949,18 +2952,27 @@ void nsPresContext::SetInitialVisibleArea(const nsRect& aRect) {
    SetVisibleArea(aRect);
  }
  
@@ -81,7 +81,7 @@ index bdf80b6c47ff..aba5b98ed8b1 100644
      // Changing the max height of the dynamic toolbar changes the ICB size, we
      // need to kick a reflow with the current window dimensions since the max
      // height change doesn't change the window dimensions but
-@@ -2968,7 +2980,8 @@ void nsPresContext::AdjustSizeForViewportUnits() {
+@@ -2992,7 +3004,8 @@ void nsPresContext::AdjustSizeForViewportUnits() {
    mSizeForViewportUnits.height = mVisibleArea.height + toolbarMaxHeight;
  }
  
@@ -91,7 +91,7 @@ index bdf80b6c47ff..aba5b98ed8b1 100644
    MOZ_ASSERT(IsRootContentDocumentCrossProcess());
    if (!mPresShell) {
      return;
-@@ -2979,41 +2992,43 @@ void nsPresContext::UpdateDynamicToolbarOffset(ScreenIntCoord aOffset) {
+@@ -3003,41 +3016,43 @@ void nsPresContext::UpdateDynamicToolbarOffset(ScreenIntCoord aOffset) {
    }
  
    MOZ_ASSERT(-mDynamicToolbarMaxHeight <= aOffset && aOffset <= 0);
@@ -164,7 +164,7 @@ index bdf80b6c47ff..aba5b98ed8b1 100644
  }
  
  void nsPresContext::UpdateKeyboardHeight(ScreenIntCoord aHeight) {
-@@ -3045,7 +3060,7 @@ DynamicToolbarState nsPresContext::GetDynamicToolbarState() const {
+@@ -3069,7 +3084,7 @@ DynamicToolbarState nsPresContext::GetDynamicToolbarState() const {
    if (mDynamicToolbarMaxHeight == mDynamicToolbarHeight) {
      return DynamicToolbarState::Expanded;
    }
@@ -173,7 +173,7 @@ index bdf80b6c47ff..aba5b98ed8b1 100644
      return DynamicToolbarState::Collapsed;
    }
    return DynamicToolbarState::InTransition;
-@@ -3065,7 +3080,7 @@ nscoord nsPresContext::GetDynamicToolbarMaxHeightInAppUnits() const {
+@@ -3089,7 +3104,7 @@ nscoord nsPresContext::GetDynamicToolbarMaxHeightInAppUnits() const {
      return 0;
    }
    return CSSPixel::ToAppUnits(
@@ -182,7 +182,7 @@ index bdf80b6c47ff..aba5b98ed8b1 100644
        // For viewport units the dynamic toolbar height needs to be the height
        // as if this document is scaled by 1.0 whatever the current zoom scale
        // is.
-@@ -3077,24 +3092,24 @@ nscoord nsPresContext::GetBimodalDynamicToolbarHeightInAppUnits() const {
+@@ -3101,24 +3116,24 @@ nscoord nsPresContext::GetBimodalDynamicToolbarHeightInAppUnits() const {
      return 0;
    }
    return GetDynamicToolbarState() == DynamicToolbarState::Collapsed

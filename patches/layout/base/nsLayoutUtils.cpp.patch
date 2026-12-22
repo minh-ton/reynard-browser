@@ -1,5 +1,5 @@
 diff --git a/layout/base/nsLayoutUtils.cpp b/layout/base/nsLayoutUtils.cpp
-index cda2d9cf38b3..4fb7b2764d4a 100644
+index 79e22a5b0f87..d541ef2c4391 100644
 --- a/layout/base/nsLayoutUtils.cpp
 +++ b/layout/base/nsLayoutUtils.cpp
 @@ -1362,6 +1362,11 @@ SideBits nsLayoutUtils::GetSideBitsForFixedPositionContent(
