@@ -7,6 +7,7 @@ on:
 
 jobs:
   update-source:
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
 
     permissions:
@@ -30,12 +31,27 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
-        python .github/update_source.py
-    
-    - name: Update apps.json in Release 1.0
+        python .github/workflows/scripts/update_source.py
+
+    - name: Resolve latest release
+      id: latest
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        echo "tag=$(gh release view --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
+
+    - name: Attach source.json to the latest release
+      uses: softprops/action-gh-release@v3
+      with:
+        tag_name: ${{ steps.latest.outputs.tag }}
+        files: |
+          .github/workflows/scripts/source.json
+        token: ${{ secrets.UPDATE_SOURCE_TOKEN }}
+
+    - name: Attach source.json to the legacy release
       uses: softprops/action-gh-release@v3
       with:
         tag_name: "0.0.1-a1"
         files: |
-          .github/source.json
+          .github/workflows/scripts/source.json
         token: ${{ secrets.UPDATE_SOURCE_TOKEN }}

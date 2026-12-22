@@ -3,7 +3,7 @@
   "identifier": "com.minh-ton.Reynard",
   "website": "https://github.com/minh-ton/reynard-browser",
   "subtitle": "Official AltStore Source for Reynard Browser",
-  "description": "An experimental Gecko-based web browser for iOS 13+.",
+  "description": "A Gecko-based web browser for iOS 13+.",
   "tintColor": "#FB3728",
   "iconURL": "https://github.com/user-attachments/assets/1c42dda2-b778-4342-9f94-8f852c3ad652",
   "apps": [
@@ -11,17 +11,17 @@
       "name": "Reynard Browser",
       "bundleIdentifier": "com.minh-ton.Reynard",
       "developerName": "Minh Ton",
-      "subtitle": "An experimental Gecko-based web browser for iOS 13+.",
-      "localizedDescription": "Reynard is a Gecko-based mobile web browser for iOS 13+.\n\nUnlike other browsers on iOS that are forced to use Apple's WebKit engine (including Safari and all third-party browsers), Reynard uses Gecko. This is the same engine that powers the Firefox browser on desktop and Android devices.\n\nThis is mainly for users on older iOS versions who are stuck with an outdated version of WebKit. Because WebKit is bundled with the OS, these devices cannot receive engine updates and often fail to load modern websites. By using Gecko which is kept up to date independently, Reynard allows these sites to work again. Users on newer iOS versions can also use the browser if they want an alternative browser engine on their device.\n\nSource code is available on GitHub at https://github.com/minh-ton/reynard-browser.",
+      "subtitle": "A Gecko-based web browser for iOS 13+.",
+      "localizedDescription": "Reynard is a Gecko-based web browser for iOS 13+.\n\nUnlike other browsers on iOS that are forced to use Apple's WebKit engine (including Safari and all third-party browsers), Reynard uses Gecko. This is the same engine that powers the Firefox browser on desktop and Android devices.\n\nBesides providing an alternative, up-to-date browser engine, Reynard supports Firefox add-ons, including more capable ad-blocking extensions, along with privacy features such as Enhanced Tracking Protection and DNS over HTTPS.\n\nSource code is available on GitHub at https://github.com/minh-ton/reynard-browser.",
       "iconURL": "https://github.com/user-attachments/assets/1c42dda2-b778-4342-9f94-8f852c3ad652",
       "tintColor": "#FB3728",
       "category": "other",
       "screenshotURLs": [
-        "https://github.com/user-attachments/assets/974e8ce1-f798-4bef-bac1-621ee535c5ee",
-        "https://github.com/user-attachments/assets/1429c985-f439-4e58-9385-0eefef4add4c",
-        "https://github.com/user-attachments/assets/a9eeaf68-828f-4ead-b619-8b9914e0ed2c",
-        "https://github.com/user-attachments/assets/bbc08422-4bf3-4928-933e-71cdad551fed",
-        "https://github.com/user-attachments/assets/cf01d298-a8d2-49ea-a557-7b1bbd1d893a"
+        "https://github.com/user-attachments/assets/62568ad7-c84c-4623-a560-f679c2a47755",
+        "https://github.com/user-attachments/assets/4c43cda8-5451-4876-9556-2529a36e0e62",
+        "https://github.com/user-attachments/assets/d213427d-c207-4129-82b4-a19b091072e0",
+        "https://github.com/user-attachments/assets/f0e7b590-63be-44cf-87c2-c790c59bd915",
+        "https://github.com/user-attachments/assets/6015bbc0-727c-4fca-9756-3ec3d256f162"
       ],
       "appPermissions": {
         "entitlements": [
@@ -37,7 +37,9 @@
           "NSBluetoothAlwaysUsageDescription": "Bluetooth access lets websites in this browser connect to nearby Bluetooth devices."
         }
       },
-      "versions": []
+      "versions": [],
+      "trollstore": [],
+      "jailbroken": []
     }
   ],
   "news": []
