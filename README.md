@@ -85,7 +85,7 @@ Reynard is available as a standard build, a TrollStore build[^2], and a jailbrok
 
 Make sure to select **Keep App Extensions** during installation, as Reynard will not work without them.
 
-You can also [click here](https://altdirect.app/?url=https://github.com/minh-ton/reynard-browser/releases/download/0.0.1-a1/source.json&exclude=livecontainer,stikstore,trollapps,feather) to add the AltSource for Reynard to AltStore or SideStore.
+You can also [click here](https://altdirect.app/?url=https://github.com/minh-ton/reynard-browser/releases/latest/download/source.json&exclude=livecontainer,stikstore,trollapps,feather) to add the AltSource for Reynard to AltStore or SideStore.
 
 > [!IMPORTANT]
 > - **LiveContainer is not supported** due to its own limitations.
