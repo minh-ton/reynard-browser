@@ -79,6 +79,7 @@ final class SettingsViewController: SettingsTableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         observeJITMode()
+        observeAppUpdate()
         jitSection.refreshDisplayedState()
     }
     
@@ -230,6 +231,19 @@ final class SettingsViewController: SettingsTableViewController {
     
     @objc private func syncJITModeBanner(_ notification: Notification) {
         jitSection.refreshDisplayedState()
+        tableView.reloadData()
+    }
+    
+    private func observeAppUpdate() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appUpdateDidBecomeAvailable),
+            name: .appUpdateAvailable,
+            object: nil
+        )
+    }
+    
+    @objc private func appUpdateDidBecomeAvailable() {
         tableView.reloadData()
     }
     
