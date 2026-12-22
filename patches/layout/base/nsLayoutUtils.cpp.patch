@@ -1,5 +1,5 @@
 diff --git a/layout/base/nsLayoutUtils.cpp b/layout/base/nsLayoutUtils.cpp
-index 79e22a5b0f87..d541ef2c4391 100644
+index 79e22a5b0f87..d5ca58a6dc4f 100644
 --- a/layout/base/nsLayoutUtils.cpp
 +++ b/layout/base/nsLayoutUtils.cpp
 @@ -1362,6 +1362,11 @@ SideBits nsLayoutUtils::GetSideBitsForFixedPositionContent(
@@ -14,7 +14,7 @@ index 79e22a5b0f87..d541ef2c4391 100644
    }
    return sides;
  }
-@@ -8944,14 +8949,7 @@ ScrollMetadata nsLayoutUtils::ComputeScrollMetadata(
+@@ -8944,17 +8949,10 @@ ScrollMetadata nsLayoutUtils::ComputeScrollMetadata(
              presContext, viewport.Size()));
          metrics.SetLayoutViewport(viewport);
  
@@ -29,4 +29,8 @@ index 79e22a5b0f87..d541ef2c4391 100644
 +        if (!presContext->IsKeyboardVisibleOnOverlaysContent()) {
            metrics.SetFixedLayerMargins(ScreenMargin(
                0, 0,
-               ScreenCoord(presContext->GetDynamicToolbarHeight() -
+-              ScreenCoord(presContext->GetDynamicToolbarHeight() -
++              ScreenCoord(presContext->GetFixedPosDynamicToolbarHeight() -
+                           presContext->GetDynamicToolbarMaxHeight()),
+               0));
+         }

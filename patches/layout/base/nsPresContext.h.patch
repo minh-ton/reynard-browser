@@ -1,5 +1,5 @@
 diff --git a/layout/base/nsPresContext.h b/layout/base/nsPresContext.h
-index 05a4f1109d1c..4cd575fd4eb3 100644
+index 05a4f1109d1c..691ef8b96a5e 100644
 --- a/layout/base/nsPresContext.h
 +++ b/layout/base/nsPresContext.h
 @@ -394,10 +394,12 @@ class nsPresContext : public nsISupports,
@@ -35,7 +35,18 @@ index 05a4f1109d1c..4cd575fd4eb3 100644
    nscoord GetDynamicToolbarMaxHeightInAppUnits() const;
  
    mozilla::ScreenIntCoord GetDynamicToolbarHeight() const {
-@@ -434,18 +438,16 @@ class nsPresContext : public nsISupports,
+@@ -423,6 +427,10 @@ class nsPresContext : public nsISupports,
+     return mDynamicToolbarHeight;
+   }
+ 
++  mozilla::ScreenIntCoord GetFixedPosDynamicToolbarHeight() const {
++    return mFixedPosDynamicToolbarHeight;
++  }
++
+   void UpdateKeyboardHeight(mozilla::ScreenIntCoord aHeight);
+ 
+   mozilla::ScreenIntCoord GetKeyboardHeight() const;
+@@ -434,18 +442,16 @@ class nsPresContext : public nsISupports,
    bool IsKeyboardVisibleOnOverlaysContent() const;
  
    /**
@@ -59,23 +70,14 @@ index 05a4f1109d1c..4cd575fd4eb3 100644
  
    /**
     * Returns the state of the dynamic toolbar.
-@@ -1291,6 +1293,8 @@ class nsPresContext : public nsISupports,
+@@ -1291,7 +1297,10 @@ class nsPresContext : public nsISupports,
    nsSize mSizeForViewportUnits;
    // The maximum height of the dynamic toolbar on mobile.
    mozilla::ScreenIntCoord mDynamicToolbarMaxHeight;
 +  // The height the dynamic toolbar keeps when collapsed.
 +  mozilla::ScreenIntCoord mDynamicToolbarMinHeight;
    mozilla::ScreenIntCoord mDynamicToolbarHeight;
++  mozilla::ScreenIntCoord mFixedPosDynamicToolbarHeight;
    // Safe area insets support
    mozilla::LayoutDeviceIntMargin mSafeAreaInsets;
-@@ -1468,6 +1472,10 @@ class nsPresContext : public nsISupports,
- 
-   unsigned mUserInputEventsAllowed : 1;
- 
-+  // Whether fixed elements still need a reflow for a toolbar offset that
-+  // changed while the toolbar was animating.
-+  unsigned mDynamicToolbarNeedsFixedFramesReflow : 1;
-+
- #ifdef DEBUG
-   unsigned mInitialized : 1;
- #endif
+   nsSize mPageSize;
