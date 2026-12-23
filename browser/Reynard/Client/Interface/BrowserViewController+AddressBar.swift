@@ -37,18 +37,24 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
         )
         
         addonCoordinator.prepareMenuIcons()
+        updateAddressBarMenu()
+        refreshAddressBarAudioButton()
+    }
+    
+    func updateAddressBarMenu() {
+        let selectedTab = tabManager.selectedTab
+        let url = selectedTab?.url.flatMap(URL.init(string:))
         let usesDesktopWebsite = selectedTab.flatMap { tab in
             tab.url.flatMap { url in
                 sessionManager.isDesktopMode(for: url, tabID: tab.id)
             }
         }
         browserChrome.addressBar.updateMenu(
-            url: selectedURL,
+            url: selectedTab?.url,
+            bookmarkState: bookmarkStateController.state(for: url),
             usesDesktopWebsite: usesDesktopWebsite,
             readerMode: selectedTab?.state.readerMode ?? ReaderModeState()
         )
-        
-        refreshAddressBarAudioButton()
     }
     
     func refreshAddressBarAudioButton() {

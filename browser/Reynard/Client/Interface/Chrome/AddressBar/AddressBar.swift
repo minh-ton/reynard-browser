@@ -416,11 +416,18 @@ final class AddressBar: UIView {
         applyState()
     }
 
-    func updateMenu(url: String?, usesDesktopWebsite: Bool?, readerMode: ReaderModeState) {
+    func updateMenu(
+        url: String?,
+        bookmarkState: BookmarkState?,
+        usesDesktopWebsite: Bool?,
+        readerMode: ReaderModeState
+    ) {
         isReaderActive = readerMode.isActive
         isReaderable = readerMode.isReaderable
         addonsMenu = AddressBarMenu.makeMenu(
             selectedURL: url,
+            isBookmarked: bookmarkState?.isBookmarked ?? false,
+            isInFavorites: bookmarkState?.isInFavorites ?? false,
             usesDesktopWebsite: usesDesktopWebsite,
             addonItems: delegate?.addressBarAddonItems(self) ?? [],
             isReaderable: readerMode.isReaderable,

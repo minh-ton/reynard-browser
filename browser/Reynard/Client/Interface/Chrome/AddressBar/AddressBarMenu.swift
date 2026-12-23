@@ -53,6 +53,8 @@ enum AddressBarMenu {
     
     static func makeMenu(
         selectedURL: String?,
+        isBookmarked: Bool,
+        isInFavorites: Bool,
         usesDesktopWebsite: Bool?,
         addonItems: [AddonItem],
         isReaderable: Bool,
@@ -69,12 +71,12 @@ enum AddressBarMenu {
         
         let url = selectedURL.flatMap(URL.init(string:))
         if let url, url.host != nil {
-            let title = BookmarkStore.shared.bookmark(savedFor: url) == nil ? NSLocalizedString("Add Bookmark", comment: "") : NSLocalizedString("Edit Bookmark", comment: "")
+            let title = isBookmarked ? NSLocalizedString("Edit Bookmark", comment: "") : NSLocalizedString("Add Bookmark", comment: "")
             tabActions.append(UIAction(title: title, image: UIImage(named: "reynard.book")) { _ in
                 onBookmark(false)
             })
             
-            if !BookmarkStore.shared.isSavedInFavorites(url) {
+            if !isInFavorites {
                 tabActions.append(UIAction(title: NSLocalizedString("Add to Favorites", comment: ""), image: UIImage(named: "reynard.star")) { _ in
                     onBookmark(true)
                 })

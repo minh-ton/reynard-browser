@@ -50,6 +50,12 @@ struct BookmarkFolderSnapshot: Hashable {
     let isProtected: Bool
 }
 
+struct BookmarkState: Equatable {
+    let url: URL
+    let isBookmarked: Bool
+    let isInFavorites: Bool
+}
+
 final class BookmarkStore {
     static let shared = BookmarkStore()
     static let changedFolderGUIDsUserInfoKey = "ChangedFolderGUIDs"
@@ -201,6 +207,22 @@ final class BookmarkStore {
     func bookmark(savedFor url: URL) -> BookmarkSnapshot? {
         stateQueue.sync {
             bookmarkSnapshotLocked(url: url)
+        }
+    }
+    
+    func bookmarkState(for url: URL) async -> BookmarkState {
+        await withCheckedContinuation { continuation in
+            stateQueue.async {
+                let state = BookmarkState(
+                    url: url,
+                    isBookmarked: self.bookmarkSnapshotLocked(url: url) != nil,
+                    isInFavorites: self.containsBookmarkLocked(
+                        url: url,
+                        inFolderHierarchyWithGUID: Constants.favoritesFolderGUID
+                    )
+                )
+                continuation.resume(returning: state)
+            }
         }
     }
     

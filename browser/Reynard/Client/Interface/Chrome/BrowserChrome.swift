@@ -567,17 +567,14 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         bottomToolbar.updateNavigation(canGoBack: canGoBack, canGoForward: canGoForward, canShare: canShare)
     }
     
-    func updatePageActions(canUsePageTools: Bool, canShowReader: Bool, isBookmarked: Bool) {
-        topToolbar.updatePageActions(
-            canUsePageTools: canUsePageTools,
-            canShowReader: canShowReader,
-            isBookmarked: isBookmarked
-        )
-        bottomToolbar.updatePageActions(
-            canUsePageTools: canUsePageTools,
-            canShowReader: canShowReader,
-            isBookmarked: isBookmarked
-        )
+    func updatePageActions(canUsePageTools: Bool, canShowReader: Bool) {
+        topToolbar.updatePageActions(canUsePageTools: canUsePageTools, canShowReader: canShowReader)
+        bottomToolbar.updatePageActions(canUsePageTools: canUsePageTools, canShowReader: canShowReader)
+    }
+    
+    func setPageBookmarked(_ isBookmarked: Bool) {
+        topToolbar.setPageBookmarked(isBookmarked)
+        bottomToolbar.setPageBookmarked(isBookmarked)
     }
     
     func configureNavigationMenus(

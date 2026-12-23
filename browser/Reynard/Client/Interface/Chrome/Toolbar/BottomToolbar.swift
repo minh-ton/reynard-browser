@@ -201,12 +201,14 @@ final class BottomToolbar: UIView {
         button(for: .share).isEnabled = canShare
     }
     
-    func updatePageActions(canUsePageTools: Bool, canShowReader: Bool, isBookmarked: Bool) {
+    func updatePageActions(canUsePageTools: Bool, canShowReader: Bool) {
         button(for: .findInPage).isEnabled = canUsePageTools
         button(for: .pageZoom).isEnabled = canUsePageTools
         button(for: .reader).isEnabled = canShowReader
-        
         button(for: .addBookmark).isEnabled = canUsePageTools
+    }
+    
+    func setPageBookmarked(_ isBookmarked: Bool) {
         button(for: .addBookmark).setImage(
             isBookmarked ? UIImage(named: "reynard.bookmark.fill") : UIImage(named: "reynard.bookmark"),
             for: .normal

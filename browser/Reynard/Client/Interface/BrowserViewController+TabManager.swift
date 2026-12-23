@@ -176,6 +176,7 @@ extension BrowserViewController: TabManagerDelegate {
             if isSelectedTab {
                 contentView.updateLoadError(for: tab)
                 refreshAddressBar()
+                updatePageActionButtons()
                 homepageOverlayCoordinator.updatePresentation(animated: false)
                 toolbarController.reset()
             }
