@@ -86,6 +86,7 @@ final class AddressBarGestures: NSObject {
     private var horizontalSourceBarView: UIView?
     private var horizontalTargetBarView: UIView?
     private var horizontalTransitionGeneration = 0
+    private var automaticTabTransitionCompletion: (() -> Void)?
     
     private var isSwiping = false
     private var canOpenTabOverview = false
@@ -137,6 +138,10 @@ final class AddressBarGestures: NSObject {
         horizontalTargetBarView = nil
         horizontalDirection = 0
         delegate?.addressBarTransitionDidEnd()
+        
+        let completion = automaticTabTransitionCompletion
+        automaticTabTransitionCompletion = nil
+        completion?()
     }
     
     func animateAutomaticNewTabTransition(completion: @escaping () -> Void) {
@@ -189,7 +194,9 @@ final class AddressBarGestures: NSObject {
             return
         }
         
+        automaticTabTransitionCompletion = nil
         resetHorizontalTransition()
+        automaticTabTransitionCompletion = completion
         delegate.addressBarTransitionWillBegin(prepareForGesture: false)
         let direction = returning ? -1 : 1
         horizontalDirection = direction
@@ -207,6 +214,7 @@ final class AddressBarGestures: NSObject {
             guard transitionGeneration == self.horizontalTransitionGeneration else {
                 return
             }
+            self.automaticTabTransitionCompletion = nil
             completion()
             self.resetHorizontalTransition()
         }

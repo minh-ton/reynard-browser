@@ -8,6 +8,8 @@
 import UIKit
 
 protocol TabOverviewDataSource: TabContextMenuDataSource {
+    var isSelectedTabActive: Bool { get }
+
     func selectTab(at index: Int, mode: TabMode)
     func moveTab(from sourceIndex: Int, to destinationIndex: Int, mode: TabMode)
     func moveTab(withID tabID: UUID, to destinationIndex: Int)
@@ -746,11 +748,16 @@ final class TabOverview: UIView {
     }
 
     func selectTab(for item: TabOverviewItem) {
-        guard item !== currentItem, let position = tabIndex(for: item) else {
+        guard let dataSource, let position = tabIndex(for: item) else {
             return
         }
 
-        dataSource?.selectTab(at: position.index, mode: position.mode)
+        let isAlreadyActive = item === currentItem && dataSource.isSelectedTabActive
+        guard !isAlreadyActive else {
+            return
+        }
+
+        dataSource.selectTab(at: position.index, mode: position.mode)
     }
 
     func closeTab(for item: TabOverviewItem) {
