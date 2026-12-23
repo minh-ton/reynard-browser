@@ -57,6 +57,12 @@ jobs:
         with:
           xcode-version: '27.2'
 
+      - name: Free up disk space
+        run: |
+          find /Applications -maxdepth 1 -type d -name 'Xcode*.app' ! -path "$MD_APPLE_SDK_ROOT" -exec sudo rm -rf {} +
+          xcrun simctl runtime delete all
+          rm -rf "$ANDROID_HOME"
+
       - name: Install build tools
         run: |
           brew install python@3.14 zstd
@@ -130,6 +136,7 @@ jobs:
           cp "$RUNNER_TEMP/gecko-environment" "$RUNNER_TEMP/gecko-checkpoint/environment"
           COPYFILE_DISABLE=1 tar --format pax --exclude engine/firefox/.git -cf - engine/firefox \
             | zstd -3 -T0 -o "$RUNNER_TEMP/gecko-checkpoint/firefox.tar.zst"
+          rm -rf engine/firefox/obj-aarch64-apple-ios
           echo "key=gecko-checkpoint-$GITHUB_RUN_ID-$GECKO_VARIANT-$JOB_STARTED" >> "$GITHUB_OUTPUT"
 
       - name: Save Gecko checkpoint
