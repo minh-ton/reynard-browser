@@ -13,14 +13,20 @@ struct SearchResults {
     var topDomainCompletions: [String]
     var completions: [String]
     var userDataResults: [UserDataSearchResult]
+    var isAwaitingUserData: Bool
     
     static let empty = SearchResults(
         query: "",
         bestMatch: nil,
         topDomainCompletions: [],
         completions: [],
-        userDataResults: []
+        userDataResults: [],
+        isAwaitingUserData: false
     )
+    
+    var hasQuery: Bool {
+        return !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 }
 
 final class SearchViewModel {
@@ -54,6 +60,8 @@ final class SearchViewModel {
         requestID += 1
         completionTask?.cancel()
         completionTask = nil
+        userDataSearch.cancel()
+        searchCompletion.clearCache()
         results = .empty
         resultsDidChange?(.empty)
     }
@@ -70,36 +78,29 @@ final class SearchViewModel {
         updateSearchCompletionProviderIfNeeded()
         results.query = query
         results.topDomainCompletions = topDomainCompletion.completions(for: query, limit: 4)
+        results.isAwaitingUserData = true
         resultsDidChange?(results)
         
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self else {
+        userDataSearch.search(query: query, openTabs: openTabs) { [weak self] userData in
+            guard let self,
+                  activeRequestID == self.requestID else {
                 return
             }
             
-            let userData = self.userDataSearch.search(query: query, openTabs: openTabs)
-            
-            DispatchQueue.main.async {
-                guard activeRequestID == self.requestID else {
-                    return
-                }
-                
-                self.results.bestMatch = userData.bestMatch
-                self.results.userDataResults = userData.results
-                self.resultsDidChange?(self.results)
-            }
+            self.results.bestMatch = userData.bestMatch
+            self.results.userDataResults = userData.results
+            self.results.isAwaitingUserData = false
+            self.resultsDidChange?(self.results)
         }
         
         completionTask = searchCompletion.fetchCompletions(for: query) { [weak self] completions in
-            DispatchQueue.main.async {
-                guard let self,
-                      activeRequestID == self.requestID else {
-                    return
-                }
-                
-                self.results.completions = completions
-                self.resultsDidChange?(self.results)
+            guard let self,
+                  activeRequestID == self.requestID else {
+                return
             }
+            
+            self.results.completions = completions
+            self.resultsDidChange?(self.results)
         }
     }
     

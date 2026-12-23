@@ -17,8 +17,11 @@ final class SearchCompletion {
         case startpage
     }
     
+    private static let cachedQueryCount = 100
+    
     let provider: Provider
     private let urlSession: URLSession
+    private var cachedCompletions = SearchResultCache<[String]>(countLimit: cachedQueryCount)
     
     init(provider: Provider = .google, urlSession: URLSession = .shared) {
         self.provider = provider
@@ -29,22 +32,37 @@ final class SearchCompletion {
         for query: String,
         completion: @escaping ([String]) -> Void
     ) -> URLSessionDataTask? {
+        if let completions = cachedCompletions.value(for: query) {
+            completion(completions)
+            return nil
+        }
+        
         guard let url = provider.url(for: query) else {
             completion([])
             return nil
         }
         
-        let task = urlSession.dataTask(with: url) { data, response, error in
+        let task = urlSession.dataTask(with: url) { [weak self] data, response, error in
             if let error = error as NSError?,
                error.domain == NSURLErrorDomain,
                error.code == NSURLErrorCancelled {
                 return
             }
             
-            completion(Self.parse(data: data, response: response))
+            let completions = Self.parse(data: data, response: response)
+            DispatchQueue.main.async {
+                if let completions {
+                    self?.cachedCompletions.insert(completions, for: query)
+                }
+                completion(completions ?? [])
+            }
         }
         task.resume()
         return task
+    }
+    
+    func clearCache() {
+        cachedCompletions.removeAll()
     }
 }
 
@@ -105,23 +123,28 @@ private extension SearchCompletion.Provider {
 }
 
 private extension SearchCompletion {
-    static func parse(data: Data?, response: URLResponse?) -> [String] {
+    static func parse(data: Data?, response: URLResponse?) -> [String]? {
         guard let data,
               let response = response as? HTTPURLResponse,
               (200..<300).contains(response.statusCode),
               let payload = decodePayload(data: data, response: response),
               payload.count > 1,
               let suggestions = payload[1] as? [Any] else {
-            return []
+            return nil
         }
         
+        var seenSuggestions = Set<String>()
         return suggestions.compactMap { value in
             guard let suggestion = value as? String else {
                 return nil
             }
             
             let trimmed = suggestion.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : trimmed
+            guard !trimmed.isEmpty, seenSuggestions.insert(trimmed).inserted else {
+                return nil
+            }
+            
+            return trimmed
         }
     }
     
