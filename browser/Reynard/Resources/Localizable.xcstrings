@@ -15246,6 +15246,16 @@
         }
       }
     },
+    "Edit Folder" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Folder"
+          }
+        }
+      }
+    },
     "Enable Add-on" : {
       "localizations" : {
         "cs" : {

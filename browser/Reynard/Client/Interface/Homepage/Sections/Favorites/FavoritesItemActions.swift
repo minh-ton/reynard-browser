@@ -52,10 +52,14 @@ struct FavoritesItemActions {
     
     static func configuration(
         for folder: BookmarkFolderSnapshot,
+        editFolder: @escaping () -> Void,
         deleteFolder: @escaping () -> Void
     ) -> UIContextMenuConfiguration {
         return UIContextMenuConfiguration(identifier: folder.guid as NSString, previewProvider: nil) { _ in
             UIMenu(title: "", children: [
+                UIAction(title: NSLocalizedString("Edit Folder", comment: ""), image: UIImage(named: "reynard.pencil")) { _ in
+                    editFolder()
+                },
                 UIAction(
                     title: NSLocalizedString("Delete Folder", comment: ""),
                     image: UIImage(named: "reynard.trash"),

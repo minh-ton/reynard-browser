@@ -7,11 +7,15 @@
 
 typealias BookmarkFolderRow = (folder: BookmarkFolderSnapshot, depth: Int)
 
-func makeBookmarkFolderRows(root: BookmarkFolderHierarchySnapshot, store: BookmarkStore) -> [BookmarkFolderRow] {
+func makeBookmarkFolderRows(
+    root: BookmarkFolderHierarchySnapshot,
+    excluding excludedFolderID: String? = nil,
+    store: BookmarkStore
+) -> [BookmarkFolderRow] {
     var folderRows: [BookmarkFolderRow] = []
     
     func appendDescendants(parentFolderID: String, depth: Int) {
-        for folder in store.childFolders(in: parentFolderID).items {
+        for folder in store.childFolders(in: parentFolderID).items where folder.guid != excludedFolderID {
             folderRows.append((folder, depth))
             appendDescendants(parentFolderID: folder.guid, depth: depth + 1)
         }
@@ -22,7 +26,7 @@ func makeBookmarkFolderRows(root: BookmarkFolderHierarchySnapshot, store: Bookma
         appendDescendants(parentFolderID: folder.guid, depth: 1)
     }
     folderRows.append((root.parent, 0))
-    for folder in root.items where !folder.isProtected {
+    for folder in root.items where !folder.isProtected && folder.guid != excludedFolderID {
         folderRows.append((folder, 1))
         appendDescendants(parentFolderID: folder.guid, depth: 2)
     }

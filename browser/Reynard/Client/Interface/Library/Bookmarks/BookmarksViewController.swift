@@ -346,17 +346,13 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
             completion(self.deleteItem(at: indexPath))
         }
         
-        guard case let .bookmark(bookmark) = item else {
-            return UISwipeActionsConfiguration(actions: [deleteAction])
-        }
-        
         let editAction = UIContextualAction(style: .normal, title: NSLocalizedString("Edit", comment: "")) { [weak self] _, _, completion in
             guard let self else {
                 completion(false)
                 return
             }
             
-            self.editBookmark(bookmark)
+            self.editItem(item)
             completion(true)
         }
         editAction.backgroundColor = .systemBlue
@@ -397,19 +393,19 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
         let urls: [URL]
         let copyTitle: String
         let openTitle: String
-        let canDelete: Bool
+        let canEdit: Bool
         
         switch item {
         case let .bookmark(bookmark):
             urls = [bookmark.url]
             copyTitle = NSLocalizedString("Copy", comment: "")
             openTitle = NSLocalizedString("Open in New Tab", comment: "")
-            canDelete = true
+            canEdit = true
         case let .folder(folder):
             urls = bookmarkURLs(in: folder.guid)
             copyTitle = NSLocalizedString("Copy Contents", comment: "")
             openTitle = NSLocalizedString("Open in New Tabs", comment: "")
-            canDelete = !folder.isProtected
+            canEdit = !folder.isProtected
         }
         
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
@@ -443,7 +439,7 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
             }
             
             var actions: [UIMenuElement] = []
-            if case let .bookmark(bookmark) = item {
+            if canEdit {
                 actions.append(UIAction(
                     title: NSLocalizedString("Edit", comment: ""),
                     image: UIImage(named: "reynard.pencil")
@@ -452,11 +448,8 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
                         return
                     }
                     
-                    self.editBookmark(bookmark)
+                    self.editItem(item)
                 })
-            }
-            
-            if canDelete {
                 actions.append(UIAction(
                     title: NSLocalizedString("Delete", comment: ""),
                     image: UIImage(named: "reynard.trash"),
@@ -504,8 +497,15 @@ final class BookmarksViewController: UIViewController, UITableViewDataSource, UI
     
     // MARK: - Actions
     
-    private func editBookmark(_ bookmark: BookmarkSnapshot) {
-        let viewController = EditBookmarkViewController(bookmark: bookmark, store: store)
+    private func editItem(_ item: BookmarkContentSnapshot) {
+        let viewController: UIViewController
+        switch item {
+        case let .bookmark(bookmark):
+            viewController = EditBookmarkViewController(bookmark: bookmark, store: store)
+        case let .folder(folder):
+            viewController = NewBookmarkFolderViewController(folder: folder, store: store)
+        }
+        
         let navigationController = UINavigationController(rootViewController: viewController)
         navigationController.modalPresentationStyle = .pageSheet
         present(navigationController, animated: true)

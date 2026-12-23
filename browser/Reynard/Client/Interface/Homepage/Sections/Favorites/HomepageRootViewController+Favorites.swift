@@ -39,6 +39,7 @@ extension HomepageRootViewController {
         let contents: BookmarkFolderContentsSnapshot
         if let folder {
             contents = bookmarkStore.contents(of: folder.guid)
+            title = contents.parent.title
         } else {
             contents = bookmarkStore.favoritesFolderContents()
         }
@@ -183,7 +184,11 @@ extension HomepageRootViewController {
                     self?.delegate?.homepageDidRequestShareURL(url, sourceView: previewView)
                 },
                 editBookmark: { [weak self] in
-                    self?.presentBookmarkEditor(for: bookmark)
+                    guard let self else {
+                        return
+                    }
+                    
+                    self.presentEditor(EditBookmarkViewController(bookmark: bookmark, store: self.bookmarkStore))
                 },
                 deleteBookmark: { [weak self] in
                     _ = self?.bookmarkStore.removeBookmark(guid: bookmark.guid)
@@ -193,6 +198,13 @@ extension HomepageRootViewController {
         case let .folder(folder):
             return FavoritesItemActions.configuration(
                 for: folder,
+                editFolder: { [weak self] in
+                    guard let self else {
+                        return
+                    }
+                    
+                    self.presentEditor(NewBookmarkFolderViewController(folder: folder, store: self.bookmarkStore))
+                },
                 deleteFolder: { [weak self] in
                     _ = self?.bookmarkStore.removeFolder(guid: folder.guid)
                 }
@@ -213,8 +225,7 @@ extension HomepageRootViewController {
         return UITargetedPreview(view: cell.contextMenuPreviewView)
     }
     
-    private func presentBookmarkEditor(for bookmark: BookmarkSnapshot) {
-        let viewController = EditBookmarkViewController(bookmark: bookmark, store: bookmarkStore)
+    private func presentEditor(_ viewController: UIViewController) {
         let navigationController = UINavigationController(rootViewController: viewController)
         navigationController.modalPresentationStyle = .pageSheet
         UIApplication.shared.topViewController(in: view.window)?.present(navigationController, animated: true)
