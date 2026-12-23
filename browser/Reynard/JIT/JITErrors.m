@@ -63,6 +63,12 @@ NSString *ErrorDescription(ErrorCode code) {
             return @"ptrace_jit failed to attach to the child process.";
         case TSPtraceHelperTerminated:
             return @"ptrace_jit terminated before it could attach to the child process.";
+        case LocalPortConnectFailed:
+            return @"Failed to connect to the device over its local address.";
+        case LockdownServiceStartFailed:
+            return @"Failed to start service through lockdownd.";
+        case LockdownTunnelCreateFailed:
+            return @"Failed to create lockdown tunnel.";
     }
     
     return @"Unknown error.";
@@ -91,6 +97,9 @@ ErrorGroup ErrorGroupForCode(ErrorCode code) {
         case UniqueChipIDInvalid:
         case ModernDDIMountFailed:
         case TunnelCreateFailed:
+        case LocalPortConnectFailed:
+        case LockdownServiceStartFailed:
+        case LockdownTunnelCreateFailed:
             return ErrorGroupModernPath;
         case TSPtraceHelperMissing:
         case TSPtraceHelperAttachFailed:

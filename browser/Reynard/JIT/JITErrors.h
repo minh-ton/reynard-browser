@@ -63,6 +63,11 @@ typedef NS_ERROR_ENUM(ErrorDomain, ErrorCode){
     TSPtraceHelperMissing = -23,
     TSPtraceHelperAttachFailed = -24,
     TSPtraceHelperTerminated = -25,
+    
+    // Lockdown tunnel
+    LocalPortConnectFailed = -26,
+    LockdownServiceStartFailed = -27,
+    LockdownTunnelCreateFailed = -28,
 };
 
 NSString *ErrorDescription(ErrorCode code);

@@ -8,18 +8,23 @@
 #ifndef IdeviceFFI_h
 #define IdeviceFFI_h
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <sys/socket.h>
 
 typedef struct AdapterHandle AdapterHandle;
+typedef struct CoreDeviceProxyHandle CoreDeviceProxyHandle;
 typedef struct Cryptex1AssetsHandle Cryptex1AssetsHandle;
 typedef struct DebugProxyHandle DebugProxyHandle;
 typedef struct DebugserverCommandHandle DebugserverCommandHandle;
 typedef struct HeartbeatClientHandle HeartbeatClientHandle;
+typedef struct IdeviceHandle IdeviceHandle;
+typedef struct IdevicePairingFile IdevicePairingFile;
 typedef struct ImageMounterHandle ImageMounterHandle;
 typedef struct LockdowndClientHandle LockdowndClientHandle;
 typedef struct ProcessControlHandle ProcessControlHandle;
+typedef struct ReadWriteOpaque ReadWriteOpaque;
 typedef struct RemoteServerHandle RemoteServerHandle;
 typedef struct RpPairingFileHandle RpPairingFileHandle;
 typedef struct RsdHandshakeHandle RsdHandshakeHandle;
@@ -44,6 +49,34 @@ tunnel_create_rppairing(const struct sockaddr *addr, socklen_t addr_len,
                         void *pin_context, AdapterHandle **out_adapter,
                         RsdHandshakeHandle **out_handshake);
 
+IdeviceFfiError *idevice_pairing_file_read(const char *path,
+                                           IdevicePairingFile **pairing_file);
+void idevice_pairing_file_free(IdevicePairingFile *pairing_file);
+
+IdeviceFfiError *idevice_from_fd(int32_t fd, const char *label,
+                                 IdeviceHandle **idevice);
+IdeviceFfiError *idevice_start_session(IdeviceHandle *idevice,
+                                       const IdevicePairingFile *pairing_file,
+                                       bool legacy);
+void idevice_free(IdeviceHandle *idevice);
+
+IdeviceFfiError *core_device_proxy_new(IdeviceHandle *socket,
+                                       CoreDeviceProxyHandle **client);
+IdeviceFfiError *
+core_device_proxy_get_server_rsd_port(CoreDeviceProxyHandle *handle,
+                                      uint16_t *port);
+IdeviceFfiError *
+core_device_proxy_create_tcp_adapter(CoreDeviceProxyHandle *handle,
+                                     AdapterHandle **adapter);
+void core_device_proxy_free(CoreDeviceProxyHandle *handle);
+
+IdeviceFfiError *lockdownd_new(IdeviceHandle *socket,
+                               LockdowndClientHandle **client);
+IdeviceFfiError *lockdownd_start_session(LockdowndClientHandle *client,
+                                         IdevicePairingFile *pairing_file);
+IdeviceFfiError *lockdownd_start_service(LockdowndClientHandle *client,
+                                         const char *identifier, uint16_t *port,
+                                         bool *ssl);
 IdeviceFfiError *lockdownd_get_value(LockdowndClientHandle *client,
                                      const char *key, const char *domain,
                                      plist_t *out_plist);
@@ -79,6 +112,8 @@ IdeviceFfiError *cryptexd_installed_ddi(AdapterHandle *provider,
                                         InstalledCryptexC **installed);
 void cryptexd_free_installed_cryptex(InstalledCryptexC *cryptex);
 
+IdeviceFfiError *heartbeat_new(IdeviceHandle *socket,
+                               HeartbeatClientHandle **client);
 IdeviceFfiError *heartbeat_connect_rsd(AdapterHandle *provider,
                                        RsdHandshakeHandle *handshake,
                                        HeartbeatClientHandle **client);
@@ -87,8 +122,12 @@ IdeviceFfiError *heartbeat_get_marco(HeartbeatClientHandle *client,
 IdeviceFfiError *heartbeat_send_polo(HeartbeatClientHandle *client);
 void heartbeat_client_free(HeartbeatClientHandle *handle);
 
+IdeviceFfiError *adapter_connect(AdapterHandle *adapter_handle, uint16_t port,
+                                 ReadWriteOpaque **stream_handle);
 void adapter_free(AdapterHandle *handle);
 
+IdeviceFfiError *rsd_handshake_new(ReadWriteOpaque *socket,
+                                   RsdHandshakeHandle **handle);
 void rsd_handshake_free(RsdHandshakeHandle *handle);
 
 IdeviceFfiError *remote_server_connect_rsd(AdapterHandle *provider,

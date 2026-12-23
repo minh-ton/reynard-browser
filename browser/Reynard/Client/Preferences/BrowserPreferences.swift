@@ -51,6 +51,7 @@ final class BrowserPreferences {
             key("JITSettings", "isJITEnabled"): false,
             
             // Experimental
+            key("ExperimentalSettings", "isVPNFreeJITEnabled"): false,
             
             // Compatibility
             key("CompatibilitySettings", "androidUserAgentDomains"): [],
@@ -1153,6 +1154,18 @@ final class BrowserPreferences {
             }
             set {
                 prefs.set(hasPairingFile && newValue, forSetting: "JITSettings", key: "isJITEnabled")
+            }
+        }
+    }
+    
+    // MARK: - Experimental
+    struct ExperimentalSettings {
+        static var isVPNFreeJITEnabled: Bool {
+            get {
+                prefs.bool(forSetting: "ExperimentalSettings", key: "isVPNFreeJITEnabled")
+            }
+            set {
+                prefs.set(newValue, forSetting: "ExperimentalSettings", key: "isVPNFreeJITEnabled")
             }
         }
     }
