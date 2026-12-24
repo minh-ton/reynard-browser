@@ -184,6 +184,10 @@ final class TabOverviewInterpolatedLocation {
         scrollAxisDeceleration = (isHorizontal, factor)
     }
     
+    var hasScrollAxisDeceleration: Bool {
+        return scrollAxisDeceleration != nil
+    }
+    
     private func instantaneousTarget(from previousFactor: CGFloat, to factor: CGFloat) -> TabOverviewLocation {
         guard factor != previousFactor, factor <= 0.99999 else {
             return instantaneousTargetLocation

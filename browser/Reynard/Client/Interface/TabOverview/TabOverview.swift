@@ -291,7 +291,12 @@ final class TabOverview: UIView {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         lastDecelerationWasInterrupted = isDecelerating
-        if lastDecelerationWasInterrupted {
+        if !isCameraSteady && isZoomingIntoGrid {
+            let gridLogScale = interpolatedLocation.targetLocation.logScale
+            interpolatedLocation.reset(to: interpolatedLocation.location)
+            interpolatedLocation.targetLocation = constrainedLocation(
+                rescaleLocation(interpolatedLocation.location, centeringAt: gridLogScale))
+        } else if lastDecelerationWasInterrupted {
             interpolatedLocation.reset(to: interpolatedLocation.location)
         }
         super.touchesBegan(touches, with: event)

@@ -22,11 +22,30 @@ extension TabOverview {
     }
 
     var isDecelerating: Bool {
+        guard !isCameraSteady else {
+            return false
+        }
+
+        let isSettledInGrid = presentationState == .presented && isGridZoomSettled
+        let isScrollingWhileZooming = isZoomingIntoGrid && isScrollDecelerating
+        return isSettledInGrid || isScrollingWhileZooming
+    }
+
+    var isZoomingIntoGrid: Bool {
+        let isPresenting = presentationState == .presenting || presentationState == .presented
+        return presentedTabLayout == .grid && isPresenting && !isPresentingInteractively
+            && !isGridZoomSettled
+    }
+
+    private var isGridZoomSettled: Bool {
         let activeLocation = (activeItem ?? currentItem)?.interpolatedLocation?.location
-        return !isCameraSteady
-            && presentationState == .presented
-            && TabOverviewMath.isEqual(
-                currentScalePercentage(for: activeLocation), 1, epsilon: 0.00001)
+        return TabOverviewMath.isEqual(
+            currentScalePercentage(for: activeLocation), 1, epsilon: 0.00001)
+    }
+
+    private var isScrollDecelerating: Bool {
+        return interpolatedLocation.decelerationFactor == UX.scrollDeceleration
+            || interpolatedLocation.hasScrollAxisDeceleration
     }
 
     // MARK: - Scrolling
@@ -38,7 +57,7 @@ extension TabOverview {
             lastPanTranslation = recognizer.translation(in: self)
             isScrollDragging = true
             updateDisplayLink()
-            if presentationState == .presented {
+            if presentationState == .presented && !isZoomingIntoGrid {
                 interpolatedLocation.setDecelerationFactor(UX.scrollDeceleration)
             }
         case .changed:
@@ -70,9 +89,9 @@ extension TabOverview {
                 : location.offset.x != constrained.offset.x
             if isOverscrolled {
                 interpolatedLocation.setDecelerationFactor(UX.itemDeceleration)
-            } else if presentationState == .presented {
+            } else if presentationState == .presented && !isZoomingIntoGrid {
                 interpolatedLocation.setDecelerationFactor(UX.scrollDeceleration)
-            } else if presentationState == .presenting {
+            } else if presentationState == .presenting || isZoomingIntoGrid {
                 interpolatedLocation.setScrollAxisDecelerationFactor(
                     UX.scrollDeceleration, isHorizontal: presentedTabLayout == .row)
             }
