@@ -182,15 +182,6 @@ extern void _UIUpdateRequestDeactivate(_UIUpdateRequest *request, uint32_t reaso
                                        action:(SEL)action;
 @end
 
-@interface _UIParallaxTransitionPanGestureRecognizer
-    : UIScreenEdgePanGestureRecognizer
-@end
-
-@interface _UIPortalView : UIView
-- (instancetype)initWithSourceView:(UIView *)sourceView;
-@property(nonatomic) BOOL hidesSourceView;
-@end
-
 @interface UIApplication (Homepage)
 - (void)_performBlockAfterCATransactionCommits:(void (^)(void))block;
 @end

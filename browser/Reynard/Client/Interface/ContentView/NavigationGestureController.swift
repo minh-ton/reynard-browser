@@ -130,7 +130,8 @@ final class NavigationGestureController: NSObject, _UINavigationInteractiveTrans
         withTarget target: Any,
         action: Selector
     ) -> UIPanGestureRecognizer {
-        let recognizer = _UIParallaxTransitionPanGestureRecognizer(target: target, action: action)
+        let recognizerClass = NSClassFromString("_UIParallaxTransitionPanGestureRecognizer") as! UIScreenEdgePanGestureRecognizer.Type
+        let recognizer = recognizerClass.init(target: target, action: action)
         if #available(iOS 13.4, *) {
             recognizer.allowedScrollTypesMask = []
         }
@@ -223,9 +224,10 @@ final class NavigationGestureController: NSObject, _UINavigationInteractiveTrans
         let liveSwipeViewClippingView = UIView(frame: liveSwipeViewBounds)
         liveSwipeViewClippingView.clipsToBounds = true
         
-        let livePortalView = _UIPortalView(sourceView: liveSwipeView.contentContainerView)
-        livePortalView.frame = liveSwipeViewBounds
-        livePortalView.hidesSourceView = true
+        let portalViewClass = NSClassFromString("_UIPortalView") as! UIView.Type
+        let livePortalView = portalViewClass.init(frame: liveSwipeViewBounds)
+        livePortalView.setValue(liveSwipeView.contentContainerView, forKey: "sourceView")
+        livePortalView.setValue(true, forKey: "hidesSourceView")
         
         superview.insertSubview(transitionContainerView, aboveSubview: liveSwipeView)
         transitionContainerView.addSubview(liveSwipeViewClippingView)
