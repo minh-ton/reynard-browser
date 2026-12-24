@@ -14,6 +14,7 @@
 #include <errno.h>
 #include <net/if.h>
 #include <netinet/in.h>
+#include <stdatomic.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -24,7 +25,7 @@ struct DeviceProvider {
     AdapterHandle *adapter;
     RsdHandshakeHandle *handshake;
     HeartbeatClientHandle *heartbeatClient;
-    BOOL heartbeatRunning;
+    atomic_int referenceCount;
 };
 
 dispatch_queue_t debugServiceQueue(void) {
@@ -95,15 +96,13 @@ static BOOL shouldDetachDebugSessionPID(int32_t pid) {
 
 static void startHeartbeat(DeviceProvider *provider) {
     dispatch_queue_t heartbeatQueue = dispatch_queue_create("com.minh-ton.Reynard.JITSupport.ProviderHeartbeatQueue",DISPATCH_QUEUE_SERIAL);
-    provider->heartbeatRunning = YES;
+    retainDeviceProvider(provider);
     
     dispatch_async(heartbeatQueue, ^{
         uint64_t currentInterval = 15;
-        while (provider->heartbeatRunning) {
+        while (atomic_load(&provider->referenceCount) > 1) {
             uint64_t newInterval = 0;
             IdeviceFfiError *ffiError = heartbeat_get_marco(provider->heartbeatClient, currentInterval, &newInterval);
-            
-            if (!provider->heartbeatRunning) break;
             
             if (ffiError) {
                 idevice_error_free(ffiError);
@@ -117,6 +116,8 @@ static void startHeartbeat(DeviceProvider *provider) {
                 break;
             }
         }
+        
+        releaseDeviceProvider(provider);
     });
 }
 
@@ -171,6 +172,9 @@ NSString *configureNoAckMode(DebugProxyHandle *debugProxy) {
 }
 
 BOOL connectDebugSession(DeviceProvider *provider, DebugSession *session, NSError **error) {
+    retainDeviceProvider(provider);
+    session->provider = provider;
+    
     IdeviceFfiError *ffiError = remote_server_connect_rsd(provider->adapter, provider->handshake, &session->remoteServer);
     if (ffiError) {
         if (error) *error = MakeFFIError(RemoteServerConnectFailed, ffiError);
@@ -336,7 +340,7 @@ static DeviceProvider *createDeviceProviderForTunnel(AdapterHandle *adapter, Rsd
     provider->adapter = adapter;
     provider->handshake = handshake;
     provider->heartbeatClient = heartbeatClient;
-    provider->heartbeatRunning = NO;
+    atomic_init(&provider->referenceCount, 1);
     
     startHeartbeat(provider);
     
@@ -543,11 +547,16 @@ DeviceProvider *createDeviceProvider(NSString *pairingFilePath, NSString *target
 void freeDebugSession(DebugSession *session) {
     if (session->debugProxy) { debug_proxy_free(session->debugProxy); session->debugProxy = NULL; }
     if (session->remoteServer) { remote_server_free(session->remoteServer); session->remoteServer = NULL; }
+    if (session->provider) { releaseDeviceProvider(session->provider); session->provider = NULL; }
 }
 
-void freeDeviceProvider(DeviceProvider *provider) {
-    if (!provider) return;
-    provider->heartbeatRunning = NO;
+void retainDeviceProvider(DeviceProvider *provider) {
+    atomic_fetch_add(&provider->referenceCount, 1);
+}
+
+void releaseDeviceProvider(DeviceProvider *provider) {
+    if (!provider || atomic_fetch_sub(&provider->referenceCount, 1) > 1) return;
+    
     if (provider->heartbeatClient) { heartbeat_client_free(provider->heartbeatClient); provider->heartbeatClient = NULL; }
     if (provider->handshake) { rsd_handshake_free(provider->handshake); provider->handshake = NULL; }
     if (provider->adapter) { adapter_free(provider->adapter); provider->adapter = NULL; }

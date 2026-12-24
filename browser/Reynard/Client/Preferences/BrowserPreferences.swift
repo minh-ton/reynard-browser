@@ -1161,6 +1161,9 @@ final class BrowserPreferences {
             }
             set {
                 prefs.set(hasPairingFile && newValue, forSetting: "JITSettings", key: "isJITEnabled")
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: .homepageSettingsDidChange, object: nil)
+                }
             }
         }
     }

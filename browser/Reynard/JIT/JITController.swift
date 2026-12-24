@@ -15,6 +15,7 @@ final class JITController {
     private let attachQueue = DispatchQueue(label: "com.minh-ton.Reynard.JITController.AttachQueue", qos: .userInitiated)
     private let attachWorkQueue = DispatchQueue(label: "com.minh-ton.Reynard.JITController.AttachWorkQueue", qos: .userInitiated, attributes: .concurrent)
     private let watchdogQueue = DispatchQueue(label: "com.minh-ton.Reynard.JITController.WatchdogQueue", qos: .userInitiated)
+    private var jitEnabler = JITEnabler()
     private var attachedPIDs: Set<Int32> = []
     private var preflightWatchdogs: [Int32: DispatchWorkItem] = [:]
     private var hasHandledFailure = false
@@ -51,9 +52,28 @@ final class JITController {
             return
         }
         
+        prewarmJITEnabler()
+    }
+    
+    func applySettings() {
+        hasHandledFailure = false
+        isJITLessModeActive = false
+        
+        attachQueue.async {
+            self.cancelAllPreflightWatchdogs()
+            self.attachedPIDs.removeAll()
+            self.jitEnabler.detachAllJITSessions()
+            self.jitEnabler = JITEnabler()
+            self.prewarmJITEnabler()
+            KillContentProcesses()
+        }
+    }
+    
+    private func prewarmJITEnabler() {
         if #available(iOS 17.4, *), !usePtraceJIT(), Prefs.JITSettings.isJITEnabled {
-            JITEnabler.shared.usesLoopbackVPN = Prefs.DeveloperSettings.jitWithLoopbackVPNEnabled
-            attachWorkQueue.async { JITEnabler.shared.prewarm() }
+            let jitEnabler = self.jitEnabler
+            jitEnabler.usesLoopbackVPN = Prefs.DeveloperSettings.jitWithLoopbackVPNEnabled
+            attachWorkQueue.async { jitEnabler.prewarm() }
         }
     }
     
@@ -156,13 +176,14 @@ final class JITController {
             }
             self.attachedPIDs.insert(pid)
             self.schedulePreflightWatchdog(for: pid)
-            self.attachWorkQueue.async { self.attachToProcess(pid: pid) }
+            let jitEnabler = self.jitEnabler
+            self.attachWorkQueue.async { self.attachToProcess(pid: pid, using: jitEnabler) }
         }
     }
     
-    private func attachToProcess(pid: Int32) {
+    private func attachToProcess(pid: Int32, using jitEnabler: JITEnabler) {
         do {
-            try JITEnabler.shared.enableJIT(forPID: pid, hasTXMSupport: hasTXMSupport())
+            try jitEnabler.enableJIT(forPID: pid, hasTXMSupport: hasTXMSupport())
             attachQueue.sync {
                 cancelPreflightWatchdog(for: pid)
                 ReportJITStatusForChild(pid, !isJITLessModeActive, newJITRuntimeInfo())
@@ -172,6 +193,10 @@ final class JITController {
             attachQueue.sync {
                 cancelPreflightWatchdog(for: pid)
                 ReportJITStatusForChild(pid, false, newJITRuntimeInfo())
+                
+                guard attachedPIDs.contains(pid) else {
+                    return
+                }
                 handleJITFailure(error: nsError)
             }
         }
@@ -248,7 +273,7 @@ final class JITController {
         let messageText: String
         if usePtraceJIT() {
             messageText = NSLocalizedString("It's extremely rare that you encounter this issue! Make sure that your TrollStore installation or jailbroken environment is properly configured.\n\nYou may use the browser without JIT temporarily until the next launch by activating JIT-Less Mode.", comment: "Paragraph break intentional")
-        } else if JITEnabler.shared.usesLoopbackVPN {
+        } else if Prefs.DeveloperSettings.jitWithLoopbackVPNEnabled {
             messageText = NSLocalizedString("Please check that your pairing file is valid, your loopback VPN is on, and you're connected to a stable Wi-Fi network.\n\nYou may use the browser without JIT temporarily until the next launch by activating JIT-Less Mode.", comment: "Paragraph break intentional")
         } else {
             messageText = NSLocalizedString("Please check that your pairing file is valid. If it wasn't generated with iloader, it might no longer work with Reynard. Generate a new one with iloader, import it in Settings, then enable JIT again.\n\nYou may use the browser without JIT temporarily until the next launch by activating JIT-Less Mode.", comment: "Paragraph break intentional")
@@ -327,7 +352,7 @@ final class JITController {
         attachQueue.async {
             self.cancelAllPreflightWatchdogs()
             self.attachedPIDs.removeAll()
-            JITEnabler.shared.detachAllJITSessions()
+            self.jitEnabler.detachAllJITSessions()
         }
         
         DispatchQueue.main.async {

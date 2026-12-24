@@ -12,7 +12,6 @@ final class DeveloperPreferencesViewController: SettingsTableViewController, UIT
         static let lineSpacing: CGFloat = 2
         static let portFieldWidth: CGFloat = 80
         static let portFieldHeight: CGFloat = 34
-        static let restartDelay = 1
     }
     
     private enum Section: CaseIterable {
@@ -282,22 +281,10 @@ final class DeveloperPreferencesViewController: SettingsTableViewController, UIT
     
     @objc private func loopbackVPNSwitchDidChange(_ sender: UISwitch) {
         Prefs.DeveloperSettings.jitWithLoopbackVPNEnabled = sender.isOn
-        showRestartAlert()
-    }
-    
-    private func showRestartAlert() {
-        let alert = UIAlertController(
-            title: NSLocalizedString("Restart Required", comment: ""),
-            message: NSLocalizedString("The app will now close for the JIT setting to take effect.", comment: ""),
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: NSLocalizedString("OK", comment: ""), style: .default) { _ in
-            UIApplication.shared.perform(#selector(NSXPCConnection.suspend))
-            DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(UX.restartDelay)) {
-                exit(EXIT_SUCCESS)
-            }
-        })
-        present(alert, animated: true)
+        guard Prefs.JITSettings.isJITEnabled else {
+            return
+        }
+        JITController.shared.applySettings()
     }
     
     // MARK: - Footer
