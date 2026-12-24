@@ -526,7 +526,7 @@
 					"$(PROJECT_DIR)/Reynard/JIT",
 					"$(PROJECT_DIR)/Reynard/ThirdParty/idevice",
 					"$(PROJECT_DIR)/Reynard/ThirdParty/ZIPFoundation",
-					"$(PROJECT_DIR)/Reynard/JIT/RPPairing",
+					"$(PROJECT_DIR)/Reynard/JIT/Pairing",
 				);
 				MARKETING_VERSION = "$(CURRENT_VERSION)";
 				OTHER_LDFLAGS = (
@@ -601,7 +601,7 @@
 					"$(PROJECT_DIR)/Reynard/JIT",
 					"$(PROJECT_DIR)/Reynard/ThirdParty/idevice",
 					"$(PROJECT_DIR)/Reynard/ThirdParty/ZIPFoundation",
-					"$(PROJECT_DIR)/Reynard/JIT/RPPairing",
+					"$(PROJECT_DIR)/Reynard/JIT/Pairing",
 				);
 				MARKETING_VERSION = "$(CURRENT_VERSION)";
 				OTHER_LDFLAGS = (

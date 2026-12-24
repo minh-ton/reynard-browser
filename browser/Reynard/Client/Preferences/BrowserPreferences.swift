@@ -50,9 +50,6 @@ final class BrowserPreferences {
             // JIT
             key("JITSettings", "isJITEnabled"): false,
             
-            // Experimental
-            key("ExperimentalSettings", "isVPNFreeJITEnabled"): false,
-            
             // Compatibility
             key("CompatibilitySettings", "androidUserAgentDomains"): [],
             key("CompatibilitySettings", "useAndroidUserAgent"): true,
@@ -65,6 +62,7 @@ final class BrowserPreferences {
             // Developer
             key("DeveloperSettings", "remoteDebuggingEnabled"): false,
             key("DeveloperSettings", "remoteDebuggingPort"): 6000,
+            key("DeveloperSettings", "jitWithLoopbackVPNEnabled"): false,
             
             // Browsing
             key("BrowsingSettings", "requestDesktopWebsite"): UIDevice.current.userInterfaceIdiom == .pad,
@@ -1023,6 +1021,15 @@ final class BrowserPreferences {
                 prefs.set(newValue, forSetting: "DeveloperSettings", key: "remoteDebuggingPort")
             }
         }
+        
+        static var jitWithLoopbackVPNEnabled: Bool {
+            get {
+                return prefs.bool(forSetting: "DeveloperSettings", key: "jitWithLoopbackVPNEnabled")
+            }
+            set {
+                prefs.set(newValue, forSetting: "DeveloperSettings", key: "jitWithLoopbackVPNEnabled")
+            }
+        }
     }
     
     // MARK: - Appearance
@@ -1154,18 +1161,6 @@ final class BrowserPreferences {
             }
             set {
                 prefs.set(hasPairingFile && newValue, forSetting: "JITSettings", key: "isJITEnabled")
-            }
-        }
-    }
-    
-    // MARK: - Experimental
-    struct ExperimentalSettings {
-        static var isVPNFreeJITEnabled: Bool {
-            get {
-                prefs.bool(forSetting: "ExperimentalSettings", key: "isVPNFreeJITEnabled")
-            }
-            set {
-                prefs.set(newValue, forSetting: "ExperimentalSettings", key: "isVPNFreeJITEnabled")
             }
         }
     }

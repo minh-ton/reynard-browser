@@ -19251,6 +19251,16 @@
         }
       }
     },
+    "JIT with Loopback VPN" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JIT with Loopback VPN"
+          }
+        }
+      }
+    },
     "Keep Downloading" : {
       "localizations" : {
         "cs" : {
@@ -26198,6 +26208,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請確認配對檔案有效、迴路 VPN 已開啟，並已連線至穩定的 Wi-Fi 網路。\n\n在下次啟動前，你可以啟用「無 JIT 模式」，暫時在不使用 JIT 的情況下使用瀏覽器。"
+          }
+        }
+      }
+    },
+    "Please check that your pairing file is valid. If it wasn't generated with iloader, it might no longer work with Reynard. Generate a new one with iloader, import it in Settings, then enable JIT again.\n\nYou may use the browser without JIT temporarily until the next launch by activating JIT-Less Mode." : {
+      "comment" : "Paragraph break intentional",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please check that your pairing file is valid. If it wasn't generated with iloader, it might no longer work with Reynard. Generate a new one with iloader, import it in Settings, then enable JIT again.\n\nYou may use the browser without JIT temporarily until the next launch by activating JIT-Less Mode."
           }
         }
       }

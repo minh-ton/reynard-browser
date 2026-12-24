@@ -12,23 +12,32 @@ final class DeveloperPreferencesViewController: SettingsTableViewController, UIT
         static let lineSpacing: CGFloat = 2
         static let portFieldWidth: CGFloat = 80
         static let portFieldHeight: CGFloat = 34
+        static let restartDelay = 1
     }
     
     private enum Section: CaseIterable {
         case remoteDebugging
+        case jit
         
         var text: SettingsSectionText {
-            return SettingsSectionText(headerTitle: NSLocalizedString("Remote Debugging", comment: ""))
+            switch self {
+            case .remoteDebugging:
+                return SettingsSectionText(headerTitle: NSLocalizedString("Remote Debugging", comment: ""))
+            case .jit:
+                return SettingsSectionText(headerTitle: NSLocalizedString("JIT", comment: ""))
+            }
         }
     }
     
     private enum Row {
         case remoteDebugging
         case remoteDebuggingPort
+        case jitWithLoopbackVPN
     }
     
     private var isDebuggingEnabled = Prefs.DeveloperSettings.remoteDebuggingEnabled
     private let debugSwitch = UISwitch()
+    private let loopbackVPNSwitch = UISwitch()
     private weak var footerTextView: UITextView?
     private let portTextField: UITextField = {
         let textField = UITextField(
@@ -46,10 +55,35 @@ final class DeveloperPreferencesViewController: SettingsTableViewController, UIT
         return textField
     }()
     
-    private var displayedRows: [Row] {
-        return isDebuggingEnabled
-        ? [.remoteDebugging, .remoteDebuggingPort]
-        : [.remoteDebugging]
+    private var displayedSections: [Section] {
+        let unsandboxed = getEntitlementValue("com.apple.private.security.no-sandbox")
+        return Section.allCases.filter { !unsandboxed || $0 != .jit }
+    }
+    
+    private func displayedRows(in section: Section) -> [Row] {
+        switch section {
+        case .remoteDebugging:
+            return isDebuggingEnabled
+            ? [.remoteDebugging, .remoteDebuggingPort]
+            : [.remoteDebugging]
+        case .jit:
+            return [.jitWithLoopbackVPN]
+        }
+    }
+    
+    private func row(at indexPath: IndexPath) -> Row? {
+        guard displayedSections.indices.contains(indexPath.section) else {
+            return nil
+        }
+        
+        let rows = displayedRows(in: displayedSections[indexPath.section])
+        return rows.indices.contains(indexPath.row) ? rows[indexPath.row] : nil
+    }
+    
+    private func showsInstructions(in section: Int) -> Bool {
+        return displayedSections.indices.contains(section) &&
+        displayedSections[section] == .remoteDebugging &&
+        isDebuggingEnabled
     }
     
     init() {
@@ -71,6 +105,14 @@ final class DeveloperPreferencesViewController: SettingsTableViewController, UIT
             action: #selector(debugSwitchDidChange),
             for: .valueChanged
         )
+        loopbackVPNSwitch.addTarget(
+            self,
+            action: #selector(loopbackVPNSwitchDidChange),
+            for: .valueChanged
+        )
+        if #unavailable(iOS 17.4) {
+            loopbackVPNSwitch.isEnabled = false
+        }
         portTextField.delegate = self
     }
     
@@ -78,6 +120,7 @@ final class DeveloperPreferencesViewController: SettingsTableViewController, UIT
         super.viewWillAppear(animated)
         isDebuggingEnabled = Prefs.DeveloperSettings.remoteDebuggingEnabled
         debugSwitch.isOn = isDebuggingEnabled
+        loopbackVPNSwitch.isOn = Prefs.DeveloperSettings.jitWithLoopbackVPNEnabled
         portTextField.text = String(Prefs.DeveloperSettings.remoteDebuggingPort)
         tableView.reloadData()
     }
@@ -85,25 +128,25 @@ final class DeveloperPreferencesViewController: SettingsTableViewController, UIT
     // MARK: - Table View
     
     override func numberOfSections(in tableView: UITableView) -> Int {
-        return Section.allCases.count
+        return displayedSections.count
     }
     
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        guard Section.allCases.indices.contains(section) else {
+        guard displayedSections.indices.contains(section) else {
             return 0
         }
-        return displayedRows.count
+        return displayedRows(in: displayedSections[section]).count
     }
     
     override func sectionText(for section: Int) -> SettingsSectionText {
-        guard Section.allCases.indices.contains(section) else {
+        guard displayedSections.indices.contains(section) else {
             return SettingsSectionText()
         }
-        return Section.allCases[section].text
+        return displayedSections[section].text
     }
     
     override func tableView(_ tableView: UITableView, viewForFooterInSection section: Int) -> UIView? {
-        guard Section.allCases.indices.contains(section), isDebuggingEnabled else {
+        guard showsInstructions(in: section) else {
             return nil
         }
         
@@ -138,20 +181,19 @@ final class DeveloperPreferencesViewController: SettingsTableViewController, UIT
     }
     
     override func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat {
-        guard Section.allCases.indices.contains(section), isDebuggingEnabled else {
+        guard showsInstructions(in: section) else {
             return .leastNormalMagnitude
         }
         return UITableView.automaticDimension
     }
     
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard Section.allCases.indices.contains(indexPath.section),
-              displayedRows.indices.contains(indexPath.row) else {
+        guard let row = self.row(at: indexPath) else {
             return UITableViewCell()
         }
         
         let cell = SettingsTableViewCell(style: .default, reuseIdentifier: nil)
-        switch displayedRows[indexPath.row] {
+        switch row {
         case .remoteDebugging:
             cell.textLabel?.text = NSLocalizedString("Remote Debugging via USB", comment: "")
             cell.accessoryView = debugSwitch
@@ -159,6 +201,9 @@ final class DeveloperPreferencesViewController: SettingsTableViewController, UIT
             cell.textLabel?.text = NSLocalizedString("Remote Debugging Port", comment: "")
             cell.accessoryView = portTextField
             portTextField.text = String(Prefs.DeveloperSettings.remoteDebuggingPort)
+        case .jitWithLoopbackVPN:
+            cell.textLabel?.text = NSLocalizedString("JIT with Loopback VPN", comment: "")
+            cell.accessoryView = loopbackVPNSwitch
         }
         cell.selectionStyle = .none
         return cell
@@ -166,13 +211,12 @@ final class DeveloperPreferencesViewController: SettingsTableViewController, UIT
     
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         defer { tableView.deselectRow(at: indexPath, animated: true) }
-        guard Section.allCases.indices.contains(indexPath.section),
-              displayedRows.indices.contains(indexPath.row) else {
+        guard let row = self.row(at: indexPath) else {
             return
         }
         
-        switch displayedRows[indexPath.row] {
-        case .remoteDebugging:
+        switch row {
+        case .remoteDebugging, .jitWithLoopbackVPN:
             break
         case .remoteDebuggingPort:
             portTextField.becomeFirstResponder()
@@ -234,6 +278,26 @@ final class DeveloperPreferencesViewController: SettingsTableViewController, UIT
         RemoteDebuggingSettingController.applyRemoteDebugging()
         portTextField.text = String(port)
         footerTextView?.attributedText = instructions()
+    }
+    
+    @objc private func loopbackVPNSwitchDidChange(_ sender: UISwitch) {
+        Prefs.DeveloperSettings.jitWithLoopbackVPNEnabled = sender.isOn
+        showRestartAlert()
+    }
+    
+    private func showRestartAlert() {
+        let alert = UIAlertController(
+            title: NSLocalizedString("Restart Required", comment: ""),
+            message: NSLocalizedString("The app will now close for the JIT setting to take effect.", comment: ""),
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: NSLocalizedString("OK", comment: ""), style: .default) { _ in
+            UIApplication.shared.perform(#selector(NSXPCConnection.suspend))
+            DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(UX.restartDelay)) {
+                exit(EXIT_SUCCESS)
+            }
+        })
+        present(alert, animated: true)
     }
     
     // MARK: - Footer

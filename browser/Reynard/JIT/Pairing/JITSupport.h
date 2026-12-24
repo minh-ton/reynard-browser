@@ -23,13 +23,12 @@ dispatch_queue_t debugSessionStateQueue(void);
 NSMutableSet<NSNumber *> *activeDebugSessionPIDs(void);
 NSMutableSet<NSNumber *> *detachRequestedDebugSessionPIDs(void);
 
+DeviceProvider *_Nullable createLockdownDeviceProvider(
+                                                       NSString *pairingFilePath,
+                                                       NSError *_Nullable *_Nullable error);
 DeviceProvider *_Nullable createDeviceProvider(
                                                NSString *pairingFilePath, NSString *targetAddress,
                                                NSError *_Nullable *_Nullable error);
-DeviceProvider *_Nullable createDeviceProviderForTunnel(
-                                                        AdapterHandle *adapter, RsdHandshakeHandle *handshake,
-                                                        HeartbeatClientHandle *heartbeatClient,
-                                                        NSError *_Nullable *_Nullable error);
 BOOL ensureDDIMounted(DeviceProvider *provider,
                       NSError *_Nullable *_Nullable error);
 

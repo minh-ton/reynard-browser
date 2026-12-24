@@ -12,7 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface JITEnabler : NSObject
 
 @property(class, nonatomic, readonly) JITEnabler *shared;
-@property(nonatomic, assign) BOOL usesLockdownTunnel;
+@property(nonatomic, assign) BOOL usesLoopbackVPN;
 
 - (BOOL)enableJITForPID:(int32_t)pid
           hasTXMSupport:(BOOL)hasTXMSupport
