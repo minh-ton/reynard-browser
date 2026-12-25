@@ -1,0 +1,85 @@
+diff --git a/js/src/jit/Jit.cpp b/js/src/jit/Jit.cpp
+index 7637f7156ee1..016f1a2aec72 100644
+--- a/js/src/jit/Jit.cpp
++++ b/js/src/jit/Jit.cpp
+@@ -121,7 +121,8 @@ static EnterJitStatus JS_HAZ_JSNATIVE_CALLER EnterJit(
+ 
+ #ifdef ENABLE_PORTABLE_BASELINE_INTERP
+   // This must happen before we mark the generator as running below.
+-  if (!pbl::PortablebaselineInterpreterStackCheck(cx, state, numActualArgs)) {
++  if (IsPortableBaselineInterpreterEnabled() &&
++      !pbl::PortablebaselineInterpreterStackCheck(cx, state, numActualArgs)) {
+     return EnterJitStatus::NotEntered;
+   }
+ #endif
+@@ -139,31 +140,29 @@ static EnterJitStatus JS_HAZ_JSNATIVE_CALLER EnterJit(
+       state.asGeneratorResume()->generator()->setRunning();
+     }
+ 
+-#ifndef ENABLE_PORTABLE_BASELINE_INTERP
+-    EnterJitCode enter =
+-        state.isGeneratorResume()
+-            ? cx->runtime()->jitRuntime()->enterJitGeneratorResume()
+-            : cx->runtime()->jitRuntime()->enterJit();
+-
+-#  ifdef DEBUG
++#ifdef DEBUG
+     nogc.reset();
+-#  endif
+-    CALL_GENERATED_CODE(enter, code, maxArgc, maxArgv, /* osrFrame = */ nullptr,
+-                        calleeToken, envChain, /* osrNumStackValues = */ 0,
+-                        result.address());
+-#else  // !ENABLE_PORTABLE_BASELINE_INTERP
+-    (void)code;
+-#  ifdef DEBUG
+-    nogc.reset();
+-#  endif
+-    unsigned numFormals =
+-        state.isInvoke() ? state.script()->function()->nargs() : 0;
+-    if (!pbl::PortableBaselineTrampoline(cx, maxArgc, maxArgv, numFormals,
+-                                         calleeToken, envChain,
+-                                         result.address())) {
+-      return EnterJitStatus::Error;
+-    }
++#endif
++#ifdef ENABLE_PORTABLE_BASELINE_INTERP
++    if (IsPortableBaselineInterpreterEnabled()) {
++      unsigned numFormals =
++          state.isInvoke() ? state.script()->function()->nargs() : 0;
++      if (!pbl::PortableBaselineTrampoline(cx, maxArgc, maxArgv, numFormals,
++                                           calleeToken, envChain,
++                                           result.address())) {
++        return EnterJitStatus::Error;
++      }
++    } else
+ #endif  // ENABLE_PORTABLE_BASELINE_INTERP
++    {
++      EnterJitCode enter =
++          state.isGeneratorResume()
++              ? cx->runtime()->jitRuntime()->enterJitGeneratorResume()
++              : cx->runtime()->jitRuntime()->enterJit();
++      CALL_GENERATED_CODE(enter, code, maxArgc, maxArgv,
++                          /* osrFrame = */ nullptr, calleeToken, envChain,
++                          /* osrNumStackValues = */ 0, result.address());
++    }
+   }
+ 
+   // Ensure the counter was reset to zero after exiting from JIT code.
+@@ -257,7 +256,6 @@ EnterJitStatus js::jit::MaybeEnterJit(JSContext* cx, R
+ 
+     script->incWarmUpCounter();
+ 
+-#ifndef ENABLE_PORTABLE_BASELINE_INTERP
+     // Try to Ion-compile.
+     if (jit::IsIonEnabled(cx)) {
+       jit::MethodStatus status = jit::CanEnterIon(cx, state);
+@@ -296,8 +294,7 @@ EnterJitStatus js::jit::MaybeEnterJit(JSContext* cx, R
+       }
+     }
+ 
+-#else  // !ENABLE_PORTABLE_BASELINE_INTERP
+-
++#ifdef ENABLE_PORTABLE_BASELINE_INTERP
+     // Try to enter the Portable Baseline Interpreter.
+     if (IsPortableBaselineInterpreterEnabled()) {
+       jit::MethodStatus status =

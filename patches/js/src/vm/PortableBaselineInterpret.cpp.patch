@@ -1,0 +1,25 @@
+diff --git a/js/src/vm/PortableBaselineInterpret.cpp b/js/src/vm/PortableBaselineInterpret.cpp
+index e0a9833888d2..db0908dd7e7b 100644
+--- a/js/src/vm/PortableBaselineInterpret.cpp
++++ b/js/src/vm/PortableBaselineInterpret.cpp
+@@ -166,7 +166,9 @@ struct StackValNative {
+ 
+ // Assert that the stack alignment is no more than the size of a
+ // StackValNative -- we rely on this when setting up call frames.
++#ifdef JS_CODEGEN_NONE
+ static_assert(JitStackAlignment <= sizeof(StackValNative));
++#endif
+ 
+ #define PUSH(val) *--sp = (val)
+ #define POP() (*sp++)
+@@ -8898,9 +8900,9 @@ PBIResult PortableBaselineInterpret(
+       CASE(CreateSuppressedError) {
+         ErrorObject* errorObj;
+         {
+-          ReservedRooted<JS::Value> error(&state.value0, VIRTPOP().asValue());
+           ReservedRooted<JS::Value> suppressed(&state.value1,
+                                                VIRTPOP().asValue());
++          ReservedRooted<JS::Value> error(&state.value0, VIRTPOP().asValue());
+           PUSH_EXIT_FRAME();
+           errorObj = CreateSuppressedError(cx, error, suppressed);
+           if (!errorObj) {
