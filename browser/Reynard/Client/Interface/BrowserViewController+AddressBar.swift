@@ -295,6 +295,7 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
             tabManager.thumbnails.captureBeforeHiding(tab)
         }
         toolbarController.lock(for: .addressBarTransition)
+        browserChrome.setCompactFloatingSideButtonsHidden(true, animated: !prepareForGesture)
         guard prepareForGesture else {
             return
         }
@@ -303,6 +304,7 @@ extension BrowserViewController: AddressBarDelegate, AddressBarGestureDelegate {
     }
     
     func addressBarTransitionDidEnd() {
+        browserChrome.setCompactFloatingSideButtonsHidden(false, animated: true)
         toolbarController.unlock(for: .addressBarTransition)
     }
 }

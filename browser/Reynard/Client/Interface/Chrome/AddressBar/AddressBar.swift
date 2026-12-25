@@ -141,6 +141,7 @@ final class AddressBar: UIView {
 
     private var lastEditingText = ""
     private var lastEditWasDelete = false
+    private(set) var usesCompactFloatingStyle = false
     private var minimizationButtonAlpha: CGFloat = 1
     private var minimizationBackgroundAlpha: CGFloat = 1
 
@@ -164,6 +165,32 @@ final class AddressBar: UIView {
         view.backgroundColor = .clear
         view.layer.cornerCurve = .continuous
         view.layer.cornerRadius = UX.addressBarBackgroundCornerRadius
+        return view
+    }()
+
+    private let floatingGlassBackgroundView: UIVisualEffectView = {
+        let view: UIVisualEffectView
+        if #available(iOS 26.0, *) {
+            let effect = UIGlassEffect(style: .regular)
+            effect.isInteractive = true
+            view = UIVisualEffectView(effect: effect)
+            view.cornerConfiguration = .capsule()
+            view.contentView.backgroundColor = .clear
+        } else {
+            view = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+            view.contentView.backgroundColor = UIColor { traitCollection in
+                let backgroundColor: UIColor = traitCollection.userInterfaceStyle == .dark
+                ? .tertiarySystemBackground.withAlphaComponent(0.75)
+                : .systemBackground.withAlphaComponent(0.78)
+                return backgroundColor.resolvedColor(with: traitCollection)
+            }
+            view.layer.cornerCurve = .continuous
+            view.layer.cornerRadius = UX.addressBarBackgroundCornerRadius
+            view.clipsToBounds = true
+        }
+        view.translatesAutoresizingMaskIntoConstraints = false
+        view.isUserInteractionEnabled = false
+        view.isHidden = true
         return view
     }()
 
@@ -487,12 +514,18 @@ final class AddressBar: UIView {
         }
     }
 
-    func updateLayout(position: BrowserChromePosition, chromeMode: BrowserChromeMode) {
+    func updateLayout(
+        position: BrowserChromePosition,
+        chromeMode: BrowserChromeMode,
+        usesCompactFloatingStyle: Bool = false
+    ) {
         self.position = position
         self.chromeMode = chromeMode
+        self.usesCompactFloatingStyle = usesCompactFloatingStyle
         backgroundHeightConstraint.constant = UX.addressBarHeight
         dismissWidthConstraint.constant = UX.addressBarHeight
         dismissHeightConstraint.constant = UX.addressBarHeight
+        updateBackgroundAppearance()
         applyState()
     }
 
@@ -675,6 +708,7 @@ final class AddressBar: UIView {
     private func configureHierarchy() {
         addSubview(addressBarBackground)
         addSubview(dismissButton)
+        addressBarBackground.addSubview(floatingGlassBackgroundView)
         addressBarBackground.addSubview(addressBarContent)
         addressBarContent.addSubview(leadingButton)
         addressBarContent.addSubview(secondaryTrailingButton)
@@ -716,6 +750,11 @@ final class AddressBar: UIView {
             addressBarBackground.topAnchor.constraint(equalTo: topAnchor),
             addressBarBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
             backgroundHeightConstraint,
+
+            floatingGlassBackgroundView.leadingAnchor.constraint(equalTo: addressBarBackground.leadingAnchor),
+            floatingGlassBackgroundView.trailingAnchor.constraint(equalTo: addressBarBackground.trailingAnchor),
+            floatingGlassBackgroundView.topAnchor.constraint(equalTo: addressBarBackground.topAnchor),
+            floatingGlassBackgroundView.bottomAnchor.constraint(equalTo: addressBarBackground.bottomAnchor),
 
             addressBarContent.leadingAnchor.constraint(equalTo: addressBarBackground.leadingAnchor),
             addressBarContent.trailingAnchor.constraint(
@@ -841,7 +880,7 @@ final class AddressBar: UIView {
     private func applyState() {
         applyRenderModel(resolveRenderModel())
         applyLoadingState()
-        addressBarBackground.layer.shadowOpacity = backgroundShadowOpacity
+        updateBackgroundAppearance()
         setNeedsLayout()
     }
 
@@ -1122,13 +1161,34 @@ final class AddressBar: UIView {
             secondaryTrailingButton.isUserInteractionEnabled ? buttonAlpha : 0
         progressView.alpha = buttonAlpha
 
-        addressBarContent.backgroundColor = AddressBar.addressBarFillColor.withAlphaComponent(
-            backgroundAlpha)
-        addressBarBorder.alpha = backgroundAlpha
+        updateBackgroundAppearance()
+    }
+
+    private func updateBackgroundAppearance() {
+        if usesCompactFloatingStyle {
+            floatingGlassBackgroundView.isHidden = false
+            floatingGlassBackgroundView.alpha = minimizationBackgroundAlpha
+            addressBarContent.backgroundColor = .clear
+            if #available(iOS 26.0, *) {
+                addressBarBorder.alpha = 0
+            } else {
+                addressBarBorder.alpha = minimizationBackgroundAlpha
+            }
+        } else {
+            floatingGlassBackgroundView.isHidden = true
+            addressBarContent.backgroundColor = AddressBar.addressBarFillColor.withAlphaComponent(
+                minimizationBackgroundAlpha)
+            addressBarBorder.alpha = minimizationBackgroundAlpha
+        }
         addressBarBackground.layer.shadowOpacity = backgroundShadowOpacity
     }
 
     private var backgroundShadowOpacity: Float {
+        if usesCompactFloatingStyle {
+            if #available(iOS 26.0, *) {
+                return 0
+            }
+        }
         return UX.addressBarBackgroundShadowOpacity * Float(minimizationBackgroundAlpha)
     }
 

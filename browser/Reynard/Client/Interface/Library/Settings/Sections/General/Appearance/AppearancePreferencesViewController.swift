@@ -34,6 +34,7 @@ final class AppearancePreferencesViewController: SettingsTableViewController {
     private enum Row: Equatable {
         case appAppearance
         case BrowserChromePosition
+        case compactFloatingToolbar
         case showFullWebsiteAddress
         case customizeToolbar
         case pullToRefresh
@@ -44,6 +45,7 @@ final class AppearancePreferencesViewController: SettingsTableViewController {
     }
     
     private let showFullWebsiteAddressSwitch = UISwitch()
+    private let compactFloatingToolbarSwitch = UISwitch()
     private let pullToRefreshSwitch = UISwitch()
     private let scrollToHideToolbarSwitch = UISwitch()
     private let swipeAddressBarSidewaysSwitch = UISwitch()
@@ -125,6 +127,12 @@ final class AppearancePreferencesViewController: SettingsTableViewController {
                 Prefs.AppearanceSettings.addressBarPosition = position
             }
             return cell
+        case .compactFloatingToolbar:
+            let cell = SettingsTableViewCell(style: .default, reuseIdentifier: nil)
+            cell.textLabel?.text = NSLocalizedString("Compact Floating Toolbar", comment: "")
+            cell.selectionStyle = .none
+            cell.accessoryView = compactFloatingToolbarSwitch
+            return cell
         case .showFullWebsiteAddress:
             let cell = SettingsTableViewCell(style: .default, reuseIdentifier: nil)
             cell.textLabel?.text = NSLocalizedString("Show Full Website Address", comment: "")
@@ -179,6 +187,7 @@ final class AppearancePreferencesViewController: SettingsTableViewController {
     }
     
     private func configureSwitch() {
+        compactFloatingToolbarSwitch.addTarget(self, action: #selector(compactFloatingToolbarSwitchDidChange), for: .valueChanged)
         showFullWebsiteAddressSwitch.addTarget(self, action: #selector(showFullWebsiteAddressSwitchDidChange), for: .valueChanged)
         pullToRefreshSwitch.addTarget(self, action: #selector(pullToRefreshSwitchDidChange), for: .valueChanged)
         scrollToHideToolbarSwitch.addTarget(self, action: #selector(scrollToHideToolbarSwitchDidChange), for: .valueChanged)
@@ -188,12 +197,18 @@ final class AppearancePreferencesViewController: SettingsTableViewController {
     }
     
     private func refreshDisplayedState() {
+        compactFloatingToolbarSwitch.isOn = Prefs.AppearanceSettings.compactFloatingToolbarEnabled
         showFullWebsiteAddressSwitch.isOn = Prefs.AppearanceSettings.showsFullWebsiteAddress
         pullToRefreshSwitch.isOn = Prefs.AppearanceSettings.pullToRefreshEnabled
         scrollToHideToolbarSwitch.isOn = Prefs.AppearanceSettings.scrollToHideToolbarEnabled
         swipeAddressBarSidewaysSwitch.isOn = Prefs.AppearanceSettings.swipeAddressBarSidewaysEnabled
         swipeAddressBarUpSwitch.isOn = Prefs.AppearanceSettings.swipeAddressBarUpEnabled
         landscapeTabBarSwitch.isOn = Prefs.AppearanceSettings.showsLandscapeTabBar
+    }
+    
+    @objc private func compactFloatingToolbarSwitchDidChange() {
+        Prefs.AppearanceSettings.compactFloatingToolbarEnabled = compactFloatingToolbarSwitch.isOn
+        BrowserWindowManager.shared.browsers.forEach { $0.toolbarController.reset(animated: false) }
     }
     
     @objc private func showFullWebsiteAddressSwitchDidChange() {
@@ -222,29 +237,45 @@ final class AppearancePreferencesViewController: SettingsTableViewController {
     }
     
     @objc private func addressBarPositionDidChange() {
-        let previousRows = rows(for: .gestures)
         let updatedPosition = Prefs.AppearanceSettings.addressBarPosition
-        let updatedRows = rows(for: .gestures, addressBarPosition: updatedPosition)
-        guard previousRows != updatedRows,
-              let section = displayedSections.firstIndex(of: .gestures) else {
+        let affectedSections: [Section] = [.addressBar, .gestures]
+        var deletedIndexPaths: [IndexPath] = []
+        var insertedIndexPaths: [IndexPath] = []
+        
+        for section in affectedSections {
+            guard let sectionIndex = displayedSections.firstIndex(of: section) else {
+                continue
+            }
+            let previousRows = rows(for: section)
+            let updatedRows = rows(for: section, addressBarPosition: updatedPosition)
+            guard previousRows != updatedRows else {
+                continue
+            }
+            deletedIndexPaths.append(contentsOf: previousRows.enumerated().compactMap { index, row in
+                updatedRows.contains(row) ? nil : IndexPath(row: index, section: sectionIndex)
+            })
+            insertedIndexPaths.append(contentsOf: updatedRows.enumerated().compactMap { index, row in
+                previousRows.contains(row) ? nil : IndexPath(row: index, section: sectionIndex)
+            })
+        }
+        
+        guard !deletedIndexPaths.isEmpty || !insertedIndexPaths.isEmpty else {
             displayedAddressBarPosition = updatedPosition
             return
         }
         
-        let deletedIndexPaths = previousRows.enumerated().compactMap { index, row in
-            updatedRows.contains(row) ? nil : IndexPath(row: index, section: section)
-        }
-        let insertedIndexPaths = updatedRows.enumerated().compactMap { index, row in
-            previousRows.contains(row) ? nil : IndexPath(row: index, section: section)
-        }
         DispatchQueue.main.async { [weak self] in
             guard let self else {
                 return
             }
             self.tableView.performBatchUpdates {
                 self.displayedAddressBarPosition = updatedPosition
-                self.tableView.deleteRows(at: deletedIndexPaths, with: .automatic)
-                self.tableView.insertRows(at: insertedIndexPaths, with: .automatic)
+                if !deletedIndexPaths.isEmpty {
+                    self.tableView.deleteRows(at: deletedIndexPaths, with: .automatic)
+                }
+                if !insertedIndexPaths.isEmpty {
+                    self.tableView.insertRows(at: insertedIndexPaths, with: .automatic)
+                }
             }
         }
     }
@@ -260,6 +291,9 @@ final class AppearancePreferencesViewController: SettingsTableViewController {
         case .addressBar:
             if UIDevice.current.userInterfaceIdiom == .pad {
                 return [.showFullWebsiteAddress]
+            }
+            if position == .bottom {
+                return [.BrowserChromePosition, .compactFloatingToolbar, .showFullWebsiteAddress]
             }
             return [.BrowserChromePosition, .showFullWebsiteAddress]
         case .toolbar:

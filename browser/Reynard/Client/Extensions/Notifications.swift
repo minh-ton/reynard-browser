@@ -9,6 +9,7 @@ import Foundation
 
 extension Notification.Name {
     static let addressBarPositionDidChange = Notification.Name("Chrome.AddressBarPositionDidChange")
+    static let compactFloatingToolbarDidChange = Notification.Name("Chrome.CompactFloatingToolbarDidChange")
     static let landscapeTabBarDidChange = Notification.Name("Chrome.LandscapeTabBarDidChange")
     static let showFullWebsiteAddressDidChange = Notification.Name("Chrome.ShowFullWebsiteAddressDidChange")
     static let toolbarItemsDidChange = Notification.Name("Chrome.ToolbarItemsDidChange")

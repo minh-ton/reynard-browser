@@ -38,7 +38,7 @@ final class ContentView: UIView {
     struct LayoutState: Equatable {
         enum Mode: Equatable {
             case standard
-            case searchFocused
+            case searchFocused(bottomInset: CGFloat)
             case fullscreen
         }
         
@@ -354,8 +354,8 @@ final class ContentView: UIView {
         switch layoutState.mode {
         case .standard:
             bottomConstraint?.constant = 0
-        case .searchFocused:
-            bottomConstraint?.constant = -UX.phoneSearchFocusedBottomInset
+        case .searchFocused(let bottomInset):
+            bottomConstraint?.constant = -bottomInset
         case .fullscreen:
             bottomConstraint?.constant = 0
         }

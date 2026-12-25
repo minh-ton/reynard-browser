@@ -10473,6 +10473,16 @@
         }
       }
     },
+    "Compact Floating Toolbar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compact Floating Toolbar"
+          }
+        }
+      }
+    },
     "Compatibility" : {
       "localizations" : {
         "cs" : {

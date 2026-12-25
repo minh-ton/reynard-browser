@@ -97,6 +97,7 @@ final class BrowserPreferences {
             // Appearance
             key("AppearanceSettings", "appAppearance"): AppAppearance.system.rawValue,
             key("AppearanceSettings", "addressBarPosition"): BrowserChromePosition.bottom.rawValue,
+            key("AppearanceSettings", "compactFloatingToolbarEnabled"): false,
             key("AppearanceSettings", "showsFullWebsiteAddress"): false,
             key("AppearanceSettings", "showsLandscapeTabBar"): true,
             key("AppearanceSettings", "pullToRefreshEnabled"): true,
@@ -1052,6 +1053,16 @@ final class BrowserPreferences {
             set {
                 prefs.set(newValue.rawValue, forSetting: "AppearanceSettings", key: "addressBarPosition")
                 NotificationCenter.default.post(name: .addressBarPositionDidChange, object: nil)
+            }
+        }
+        
+        static var compactFloatingToolbarEnabled: Bool {
+            get {
+                prefs.bool(forSetting: "AppearanceSettings", key: "compactFloatingToolbarEnabled")
+            }
+            set {
+                prefs.set(newValue, forSetting: "AppearanceSettings", key: "compactFloatingToolbarEnabled")
+                NotificationCenter.default.post(name: .compactFloatingToolbarDidChange, object: nil)
             }
         }
         

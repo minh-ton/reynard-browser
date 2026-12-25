@@ -787,7 +787,11 @@ final class BrowserViewController: UIViewController {
     private func applyPhoneLayout() {
         let isSearchFocused = searchOverlayCoordinator.isFocused && !tabOverview.isPresented
         contentView.applyLayout(
-            ContentView.LayoutState(mode: isSearchFocused ? .searchFocused : .standard),
+            ContentView.LayoutState(
+                mode: isSearchFocused
+                ? .searchFocused(bottomInset: browserChrome.expandedBottomToolbarContentHeight)
+                : .standard
+            ),
             topAnchor: view.safeAreaLayoutGuide.topAnchor,
             bottomAnchor: isSearchFocused
             ? view.safeAreaLayoutGuide.bottomAnchor
@@ -854,6 +858,7 @@ final class BrowserViewController: UIViewController {
         browserChrome.apply(state: BrowserChrome.State(
             position: browserLayout.chromePosition,
             mode: browserLayout.chromeMode,
+            usesCompactFloatingToolbar: Prefs.AppearanceSettings.compactFloatingToolbarEnabled,
             presentation: isShowingFullscreenMedia
             ? .fullscreenMedia
             : (tabOverview.coversBrowserChrome ? .tabOverview : .browsing),
@@ -950,6 +955,12 @@ final class BrowserViewController: UIViewController {
         )
         NotificationCenter.default.addObserver(
             self,
+            selector: #selector(compactFloatingToolbarDidChange),
+            name: .compactFloatingToolbarDidChange,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
             selector: #selector(landscapeTabBarDidChange),
             name: .landscapeTabBarDidChange,
             object: nil
@@ -994,6 +1005,10 @@ final class BrowserViewController: UIViewController {
     }
     
     @objc func addressBarPositionDidChange() {
+        updateBrowserLayout(animated: true)
+    }
+    
+    @objc private func compactFloatingToolbarDidChange() {
         updateBrowserLayout(animated: true)
     }
     

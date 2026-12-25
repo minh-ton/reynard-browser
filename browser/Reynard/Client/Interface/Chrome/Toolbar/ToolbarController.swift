@@ -71,6 +71,7 @@ final class ToolbarController: NSObject, UIGestureRecognizerDelegate {
     private unowned let rootView: UIView
     
     private var chromeMode: BrowserChromeMode = .phone
+    private var usesCompactFloatingToolbar = false
     private var maxToolbarOffset: CGFloat = 0
     private var maxTopToolbarOffset: CGFloat = 0
     private var geckoContentTopInset: CGFloat = 0
@@ -227,6 +228,7 @@ final class ToolbarController: NSObject, UIGestureRecognizerDelegate {
         extendsContentBehindToolbar: Bool
     ) {
         let offsetLimits = toolbarOffsetLimits(for: chromeMode)
+        let usesCompactFloating = chromeMode == .phone && Prefs.AppearanceSettings.compactFloatingToolbarEnabled
         let canHideToolbar =
         isToolbarEnabled
         && Prefs.AppearanceSettings.scrollToHideToolbarEnabled
@@ -236,7 +238,7 @@ final class ToolbarController: NSObject, UIGestureRecognizerDelegate {
         let maxTopToolbarOffset = canHideToolbar ? max(0, offsetLimits.top - retainedTopHeight) : 0
         
         let webContentBottomOffset =
-        isToolbarEnabled && !canHideToolbar && !extendsContentBehindToolbar
+        isToolbarEnabled && !canHideToolbar && !extendsContentBehindToolbar && !usesCompactFloating
         ? offsetLimits.top - offsetLimits.total
         : 0
         
@@ -244,6 +246,7 @@ final class ToolbarController: NSObject, UIGestureRecognizerDelegate {
         let topChromeAnchor: GeckoDynamicToolbarAnchor = topChromeChanged ? .top : .none
         let geometryChanged =
         self.chromeMode != chromeMode
+        || self.usesCompactFloatingToolbar != usesCompactFloating
         || abs(maxToolbarOffset - self.maxToolbarOffset) > 0.5
         || abs(maxTopToolbarOffset - self.maxTopToolbarOffset) > 0.5
         if geometryChanged {
@@ -253,6 +256,7 @@ final class ToolbarController: NSObject, UIGestureRecognizerDelegate {
             isExpandingAnchoredToBottom = false
             updateDisplayLink()
             self.chromeMode = chromeMode
+            self.usesCompactFloatingToolbar = usesCompactFloating
             self.maxToolbarOffset = maxToolbarOffset
             self.maxTopToolbarOffset = maxTopToolbarOffset
             animator.pixelScale = rootView.traitCollection.displayScale
@@ -302,7 +306,7 @@ final class ToolbarController: NSObject, UIGestureRecognizerDelegate {
     
     private var scrollBottomInset: CGFloat {
         guard dynamicToolbarMaxHeight > 0 else {
-            return 0
+            return usesCompactFloatingToolbar ? expandedBottomChromeHeight : 0
         }
         let maxBottomToolbarOffset = maxToolbarOffset - maxTopToolbarOffset
         let bottomToolbarOffset =

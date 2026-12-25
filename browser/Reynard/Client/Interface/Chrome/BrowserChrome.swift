@@ -20,6 +20,16 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         static let minimizedToolbarContentHeight: CGFloat = 24
         static let minimizedTextFontSize: CGFloat = 13
         static let minimizedToolbarTouchMargin: CGFloat = 5
+        static let minimizedFloatingPillHeight: CGFloat = 28
+        static let minimizedFloatingPillBottomInset: CGFloat = 4
+        static let minimizedFloatingPillHorizontalPadding: CGFloat = 14
+        static let minimizedFloatingPillMinWidth: CGFloat = 96
+        static let minimizedFloatingPillMaxWidth: CGFloat = 240
+        static let minimizedFloatingPillHorizontalMargin: CGFloat = 32
+        static let minimizedFloatingPillBorderWidth: CGFloat = 0.5
+        static let minimizedFloatingPillShadowOpacity: Float = 0.16
+        static let minimizedFloatingPillShadowRadius: CGFloat = 10
+        static let minimizedFloatingPillShadowOffset = CGSize(width: 0, height: 2)
     }
     
     enum PresentationState {
@@ -53,6 +63,7 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     struct State {
         let position: BrowserChromePosition
         let mode: BrowserChromeMode
+        let usesCompactFloatingToolbar: Bool
         let presentation: PresentationState
         let search: SearchState
         let topInset: CGFloat
@@ -101,6 +112,48 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     private lazy var tabBarHoverPreview = TabBarHoverPreview(tabBar: tabBar)
     private let topToolbar: TopToolbar
     private let bottomToolbar: BottomToolbar
+    
+    private let minimizedFloatingPillContainer: UIView = {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.clipsToBounds = false
+        view.isHidden = true
+        view.isUserInteractionEnabled = false
+        if #unavailable(iOS 26.0) {
+            view.layer.shadowColor = UIColor.black.cgColor
+            view.layer.shadowOpacity = UX.minimizedFloatingPillShadowOpacity
+            view.layer.shadowRadius = UX.minimizedFloatingPillShadowRadius
+            view.layer.shadowOffset = UX.minimizedFloatingPillShadowOffset
+        }
+        return view
+    }()
+    
+    private let minimizedFloatingPillView: UIVisualEffectView = {
+        let view: UIVisualEffectView
+        if #available(iOS 26.0, *) {
+            let effect = UIGlassEffect(style: .regular)
+            effect.isInteractive = true
+            view = UIVisualEffectView(effect: effect)
+            view.cornerConfiguration = .capsule()
+            view.contentView.backgroundColor = .clear
+        } else {
+            view = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+            view.contentView.backgroundColor = UIColor { traitCollection in
+                let backgroundColor: UIColor = traitCollection.userInterfaceStyle == .dark
+                ? .tertiarySystemBackground.withAlphaComponent(0.75)
+                : .systemBackground.withAlphaComponent(0.78)
+                return backgroundColor.resolvedColor(with: traitCollection)
+            }
+            view.layer.cornerCurve = .continuous
+            view.layer.cornerRadius = UX.minimizedFloatingPillHeight / 2
+            view.layer.borderWidth = UX.minimizedFloatingPillBorderWidth
+            view.layer.borderColor = UIColor.separator.withAlphaComponent(0.2).cgColor
+            view.clipsToBounds = true
+        }
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.isUserInteractionEnabled = false
+        return view
+    }()
     
     private let toolbarTextLabel: UILabel = {
         let label = UILabel()
@@ -183,6 +236,9 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         updateOverlayWidth()
+        if !minimizedFloatingPillContainer.isHidden {
+            updateToolbarText()
+        }
         onDragExclusionAreaChange?()
     }
     
@@ -204,7 +260,18 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         return addressBar.bottomAnchor
     }
     
+    var usesCompactFloatingToolbar: Bool {
+        return state?.mode == .phone && state?.usesCompactFloatingToolbar == true
+    }
+    
+    var expandedBottomToolbarContentHeight: CGFloat {
+        return bottomToolbar.expandedContentHeight
+    }
+    
     func minimizedToolbarHeight(for mode: BrowserChromeMode) -> CGFloat {
+        if mode == .phone && usesCompactFloatingToolbar {
+            return safeAreaInsets.bottom + UX.minimizedFloatingPillHeight + UX.minimizedFloatingPillBottomInset
+        }
         let inset = mode == .phone ? safeAreaInsets.bottom : (state?.topInset ?? safeAreaInsets.top)
         return inset + UX.minimizedToolbarContentHeight
     }
@@ -261,7 +328,11 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         }
         
         self.state = state
-        addressBar.updateLayout(position: state.position, chromeMode: state.mode)
+        addressBar.updateLayout(
+            position: state.position,
+            chromeMode: state.mode,
+            usesCompactFloatingStyle: state.mode == .phone && state.usesCompactFloatingToolbar
+        )
         if changesMode {
             attachAddressBar(for: state.mode)
             attachActionBar(for: state.mode)
@@ -301,6 +372,9 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
             state.search.showsAddressBarDismissButton && state.presentation == .browsing,
             animated: state.animatesChromeStateChanges
         )
+        if !usesCompactFloatingToolbar || state.presentation != .browsing || state.search != .inactive {
+            minimizedFloatingPillContainer.isHidden = true
+        }
     }
     
     func dockAddressBar(offset: CGFloat) {
@@ -669,7 +743,12 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         let isNearToolbar: Bool
         switch mode {
         case .phone:
-            isNearToolbar = point.y >= toolbar.frame.minY - UX.minimizedToolbarTouchMargin
+            if usesCompactFloatingToolbar && !minimizedFloatingPillContainer.frame.isEmpty {
+                isNearToolbar = minimizedFloatingPillContainer.frame.insetBy(dx: -14, dy: -10).contains(point)
+                || point.y >= minimizedFloatingPillContainer.frame.minY - UX.minimizedToolbarTouchMargin
+            } else {
+                isNearToolbar = point.y >= toolbar.frame.minY - UX.minimizedToolbarTouchMargin
+            }
         case .compact:
             isNearToolbar = point.y <= toolbar.frame.maxY + UX.minimizedToolbarTouchMargin
         case .pad:
@@ -773,6 +852,17 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         }
         
         bottomToolbar.setContentAlpha(isBottomToolbarCollapsed ? 0 : 1)
+        if usesCompactFloatingToolbar {
+            let sideScale = 0.72 + 0.28 * appearance.buttonAlpha
+            let sideTranslationY = (1 - appearance.buttonAlpha) * 8
+            bottomToolbar.setFloatingSideButtonsTransition(
+                alpha: appearance.buttonAlpha,
+                scale: sideScale,
+                translationY: sideTranslationY
+            )
+        } else {
+            bottomToolbar.setFloatingSideButtonsTransition(alpha: 1, scale: 1, translationY: 0)
+        }
         guard squishesTopToolbar else {
             let tabBarAlpha = 1 - tabBarCollapseOffset / max(tabBar.bounds.height, 1)
             let addressBarSquishProgress = state?.mode == .compact ? appearance.textMinimizationProgress : 0
@@ -816,6 +906,10 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         bottomToolbar.isHidden = hidden
     }
     
+    func setCompactFloatingSideButtonsHidden(_ hidden: Bool, animated: Bool) {
+        bottomToolbar.setFloatingSideButtonsHiddenForSwipe(hidden, animated: animated)
+    }
+    
     func sidebarButtonFrame(in view: UIView) -> CGRect {
         return topToolbar.sidebarButtonFrame(in: view)
     }
@@ -849,16 +943,82 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
               state.presentation == .browsing,
               state.search == .inactive,
               let presentation = addressBar.toolbarTextPresentation(in: self) else {
+            minimizedFloatingPillContainer.isHidden = true
             toolbarTextLabel.isHidden = true
             addressBar.setDisplayTextAlpha(1)
             return
         }
         addressBar.setDisplayTextAlpha(0)
         let toolbar = state.mode == .phone ? bottomToolbar as UIView : topToolbar
-        let scale = 1 + (minimizedTextScale(for: presentation.font) - 1) * textMinimizationProgress
-        let center = CGPoint(x: presentation.frame.midX, y: presentation.frame.midY)
+        let minimizedScale = minimizedTextScale(for: presentation.font)
+        let scale = 1 + (minimizedScale - 1) * textMinimizationProgress
         toolbarTextLabel.font = presentation.font
         toolbarTextLabel.attributedText = presentation.text
+        
+        if usesCompactFloatingToolbar {
+            let measuredWidth = ceil(
+                toolbarTextLabel.sizeThatFits(
+                    CGSize(width: CGFloat.greatestFiniteMagnitude, height: presentation.font.lineHeight)
+                ).width
+            )
+            let maxPillWidth = max(
+                UX.minimizedFloatingPillMinWidth,
+                min(bounds.width - UX.minimizedFloatingPillHorizontalMargin * 2, UX.minimizedFloatingPillMaxWidth)
+            )
+            let maxTextWidth = max(1, maxPillWidth - UX.minimizedFloatingPillHorizontalPadding * 2)
+            let clampedTextWidth = min(measuredWidth, maxTextWidth / max(minimizedScale, 0.01))
+            let startLabelWidth = min(measuredWidth, presentation.frame.width)
+            let labelWidth = startLabelWidth + (clampedTextWidth - startLabelWidth) * textMinimizationProgress
+            let startCenter = CGPoint(x: presentation.frame.minX + startLabelWidth / 2, y: presentation.frame.midY)
+            
+            toolbarTextLabel.bounds = CGRect(x: 0, y: 0, width: max(labelWidth, 1), height: presentation.font.lineHeight)
+            toolbarTextLabel.center = minimizedPosition(of: startCenter, progress: textMinimizationProgress)
+            toolbarTextLabel.transform = CGAffineTransform(scaleX: scale, y: scale)
+            toolbarTextLabel.alpha = toolbar.alpha
+            toolbarTextLabel.isHidden = toolbar.isHidden
+            
+            let targetPillWidth = max(
+                UX.minimizedFloatingPillMinWidth,
+                min(maxPillWidth, clampedTextWidth * minimizedScale + UX.minimizedFloatingPillHorizontalPadding * 2)
+            )
+            let minimizedCenter = CGPoint(
+                x: bounds.midX,
+                y: bounds.maxY - safeAreaInsets.bottom - UX.minimizedFloatingPillBottomInset - UX.minimizedFloatingPillHeight / 2
+            )
+            let addressFrame = addressBar.backgroundFrame(in: self)
+            let startPillFrame = addressFrame.isEmpty
+            ? CGRect(x: minimizedCenter.x - targetPillWidth / 2, y: minimizedCenter.y - UX.minimizedFloatingPillHeight / 2, width: targetPillWidth, height: UX.minimizedFloatingPillHeight)
+            : addressFrame
+            let endPillFrame = CGRect(
+                x: minimizedCenter.x - targetPillWidth / 2,
+                y: minimizedCenter.y - UX.minimizedFloatingPillHeight / 2,
+                width: targetPillWidth,
+                height: UX.minimizedFloatingPillHeight
+            )
+            let t = textMinimizationProgress
+            let currentFrame = CGRect(
+                x: startPillFrame.origin.x + (endPillFrame.origin.x - startPillFrame.origin.x) * t,
+                y: startPillFrame.origin.y + (endPillFrame.origin.y - startPillFrame.origin.y) * t,
+                width: startPillFrame.width + (endPillFrame.width - startPillFrame.width) * t,
+                height: startPillFrame.height + (endPillFrame.height - startPillFrame.height) * t
+            )
+            minimizedFloatingPillContainer.frame = currentFrame
+            minimizedFloatingPillView.frame = minimizedFloatingPillContainer.bounds
+            if #unavailable(iOS 26.0) {
+                minimizedFloatingPillView.layer.cornerRadius = currentFrame.height / 2
+                minimizedFloatingPillContainer.layer.shadowPath = UIBezierPath(
+                    roundedRect: minimizedFloatingPillContainer.bounds,
+                    cornerRadius: currentFrame.height / 2
+                ).cgPath
+            }
+            let pillAlpha = min(max((t - 0.1) / 0.5, 0), 1) * toolbar.alpha
+            minimizedFloatingPillContainer.alpha = pillAlpha
+            minimizedFloatingPillContainer.isHidden = toolbar.isHidden || pillAlpha <= 0.001
+            return
+        }
+        
+        minimizedFloatingPillContainer.isHidden = true
+        let center = CGPoint(x: presentation.frame.midX, y: presentation.frame.midY)
         toolbarTextLabel.bounds = CGRect(x: 0, y: 0, width: presentation.frame.width, height: presentation.font.lineHeight)
         toolbarTextLabel.center = minimizedPosition(of: center, progress: textMinimizationProgress)
         toolbarTextLabel.transform = CGAffineTransform(scaleX: scale, y: scale)
@@ -880,7 +1040,9 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         let minimizedCenter = CGPoint(
             x: bounds.midX,
             y: isBottom
-            ? bounds.maxY - safeAreaInsets.bottom - UX.minimizedToolbarContentHeight / 2
+            ? (usesCompactFloatingToolbar
+               ? bounds.maxY - safeAreaInsets.bottom - UX.minimizedFloatingPillBottomInset - UX.minimizedFloatingPillHeight / 2
+               : bounds.maxY - safeAreaInsets.bottom - UX.minimizedToolbarContentHeight / 2)
             : state.topInset + UX.minimizedToolbarContentHeight / 2
         )
         return CGPoint(
@@ -933,6 +1095,8 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         addSubview(tabBar)
         addSubview(tabBarDropExpansionView)
         addSubview(bottomToolbar)
+        minimizedFloatingPillContainer.addSubview(minimizedFloatingPillView)
+        addSubview(minimizedFloatingPillContainer)
         addSubview(toolbarTextLabel)
         addSubview(overlayDismissView)
         addSubview(overlayContentView)
@@ -1079,8 +1243,12 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
             return .compact
         case .phone:
             switch state.search {
-            case .inactive, .focused, .scrollingEmbeddedSuggestions: return .standard
-            case .scrollingDetachedSuggestions: return .hidden
+            case .inactive:
+                return state.usesCompactFloatingToolbar ? .floatingCompact(isSearchFocused: false) : .standard
+            case .focused, .scrollingEmbeddedSuggestions:
+                return state.usesCompactFloatingToolbar ? .floatingCompact(isSearchFocused: true) : .standard
+            case .scrollingDetachedSuggestions:
+                return .hidden
             }
         }
     }

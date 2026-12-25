@@ -308,6 +308,44 @@ final class AddressBarGestures: NSObject {
     
     private func createBarPreviewContainer() -> UIView {
         let container = UIView()
+        container.clipsToBounds = false
+        container.isUserInteractionEnabled = false
+        
+        if addressBar.usesCompactFloatingStyle {
+            container.backgroundColor = .clear
+            let backgroundView: UIVisualEffectView
+            if #available(iOS 26.0, *) {
+                let effect = UIGlassEffect(style: .regular)
+                effect.isInteractive = true
+                backgroundView = UIVisualEffectView(effect: effect)
+                backgroundView.cornerConfiguration = .capsule()
+                backgroundView.contentView.backgroundColor = .clear
+                container.layer.shadowOpacity = 0
+            } else {
+                backgroundView = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+                backgroundView.contentView.backgroundColor = UIColor { traitCollection in
+                    let backgroundColor: UIColor = traitCollection.userInterfaceStyle == .dark
+                    ? .tertiarySystemBackground.withAlphaComponent(0.75)
+                    : .systemBackground.withAlphaComponent(0.78)
+                    return backgroundColor.resolvedColor(with: traitCollection)
+                }
+                backgroundView.layer.cornerRadius = UX.addressBarPreviewCornerRadius
+                backgroundView.layer.cornerCurve = .continuous
+                backgroundView.layer.borderWidth = UX.addressBarPreviewBorderWidth
+                backgroundView.layer.borderColor = UIColor.separator.withAlphaComponent(0.2).cgColor
+                backgroundView.clipsToBounds = true
+                container.layer.shadowColor = UIColor.black.cgColor
+                container.layer.shadowOpacity = UX.addressBarPreviewShadowOpacity
+                container.layer.shadowRadius = UX.addressBarPreviewShadowRadius
+                container.layer.shadowOffset = UX.addressBarPreviewShadowOffset
+            }
+            backgroundView.frame = container.bounds
+            backgroundView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            backgroundView.isUserInteractionEnabled = false
+            container.addSubview(backgroundView)
+            return container
+        }
+        
         container.backgroundColor = UIColor { traitCollection in
             traitCollection.userInterfaceStyle == .dark ? .tertiarySystemBackground : .systemBackground
         }
@@ -319,8 +357,6 @@ final class AddressBarGestures: NSObject {
         container.layer.shadowOpacity = UX.addressBarPreviewShadowOpacity
         container.layer.shadowRadius = UX.addressBarPreviewShadowRadius
         container.layer.shadowOffset = UX.addressBarPreviewShadowOffset
-        container.clipsToBounds = false
-        container.isUserInteractionEnabled = false
         return container
     }
     
@@ -889,7 +925,7 @@ final class AddressBarGestures: NSObject {
             return
         }
         
-        let trailingContentViews = selectedBarView.subviews
+        let trailingContentViews = selectedBarView.subviews.filter { !($0 is UIVisualEffectView) }
         let content = createAddressBarPreviewContent(for: tab)
         UIView.performWithoutAnimation {
             content.frame = CGRect(origin: .zero, size: restingFrame(of: addressBar, in: barHost).size)

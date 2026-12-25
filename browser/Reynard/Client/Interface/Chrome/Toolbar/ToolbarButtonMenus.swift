@@ -300,10 +300,10 @@ final class ToolbarButtonMenus {
         }
     }
     
-    private func installNavigationMenu(
+    func installNavigationMenu(
         on button: ToolbarButton,
         direction: NavigationDirection,
-        isReversed: Bool,
+        isReversed: Bool = true,
         itemsProvider: @escaping (NavigationDirection) -> [GeckoSessionHistoryItem],
         onSelect: @escaping (NavigationDirection, Int) -> Void
     ) {
