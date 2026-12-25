@@ -53,6 +53,10 @@ final class AddressBarGestures: NSObject {
         static let swipeAxisVelocityThreshold: CGFloat = 50
         static let swipeSelectionThreshold: CGFloat = 0.5
         static let swipeTrailingPullThreshold: CGFloat = 106
+        static let compactFloatingSwipeBarSpacing: CGFloat = 20
+        static let compactFloatingSwipeTrailingPullThreshold: CGFloat = 88
+        static let compactFloatingSwipeTrailingMargin: CGFloat = 14
+        static let compactFloatingSwipeFadeDistance: CGFloat = 24
         static let swipeBarAlphaDuration: TimeInterval = 0.15
         static let swipeBarMinimumFrameRate: Float = 80
         static let swipeBarMaximumFrameRate: Float = 120
@@ -322,17 +326,22 @@ final class AddressBarGestures: NSObject {
                 backgroundView.contentView.backgroundColor = .clear
                 container.layer.shadowOpacity = 0
             } else {
-                backgroundView = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+                backgroundView = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
                 backgroundView.contentView.backgroundColor = UIColor { traitCollection in
                     let backgroundColor: UIColor = traitCollection.userInterfaceStyle == .dark
-                    ? .tertiarySystemBackground.withAlphaComponent(0.75)
-                    : .systemBackground.withAlphaComponent(0.78)
+                    ? UIColor.secondarySystemBackground.withAlphaComponent(0.22)
+                    : UIColor.systemBackground.withAlphaComponent(0.32)
                     return backgroundColor.resolvedColor(with: traitCollection)
                 }
                 backgroundView.layer.cornerRadius = UX.addressBarPreviewCornerRadius
                 backgroundView.layer.cornerCurve = .continuous
                 backgroundView.layer.borderWidth = UX.addressBarPreviewBorderWidth
-                backgroundView.layer.borderColor = UIColor.separator.withAlphaComponent(0.2).cgColor
+                let borderColor = UIColor { traitCollection in
+                    traitCollection.userInterfaceStyle == .dark
+                    ? UIColor.white.withAlphaComponent(0.14)
+                    : UIColor.black.withAlphaComponent(0.08)
+                }
+                backgroundView.layer.borderColor = borderColor.resolvedColor(with: addressBar.traitCollection).cgColor
                 backgroundView.clipsToBounds = true
                 container.layer.shadowColor = UIColor.black.cgColor
                 container.layer.shadowOpacity = UX.addressBarPreviewShadowOpacity
@@ -709,7 +718,10 @@ final class AddressBarGestures: NSObject {
     }
     
     private var hasReachedTrailingPull: Bool {
-        return isLeftToRight ? barOffset.x < -UX.swipeTrailingPullThreshold : barOffset.x > UX.swipeTrailingPullThreshold
+        let threshold = addressBar.usesCompactFloatingStyle
+        ? UX.compactFloatingSwipeTrailingPullThreshold
+        : UX.swipeTrailingPullThreshold
+        return isLeftToRight ? barOffset.x < -threshold : barOffset.x > threshold
     }
     
     private var panBarOffsetX: CGFloat {
@@ -720,7 +732,12 @@ final class AddressBarGestures: NSObject {
         guard let barHost = addressBar.superview else {
             return 0
         }
-        
+        if addressBar.usesCompactFloatingStyle {
+            let barWidth = restingFrame(of: addressBar, in: barHost).width
+            if barWidth > 0 {
+                return barWidth + UX.compactFloatingSwipeBarSpacing
+            }
+        }
         return barHost.bounds.width
     }
     
@@ -742,7 +759,7 @@ final class AddressBarGestures: NSObject {
             return CGPoint(x: x, y: min(y, 0))
         }
         
-        let pageWidth = barHost.bounds.width
+        let pageWidth = swipePageWidth
         let earlierCount = CGFloat(delegate.selectedTabIndex)
         let laterCount = CGFloat(swipeTabs.count - delegate.selectedTabIndex - (hasTrailingAction ? 0 : 1))
         let minimum = -pageWidth * (isLeftToRight ? laterCount : earlierCount)
@@ -807,9 +824,10 @@ final class AddressBarGestures: NSObject {
         let barFrame = restingFrame(of: addressBar, in: barHost)
         let centerIndex = targetIndex(for: barOffset.x, threshold: UX.swipeSelectionThreshold, allowsTrailingAction: false, allowsOutOfBounds: false)
         let remainingOffset = barOffset.x - swipePageWidth * CGFloat(centerIndex - delegate.selectedTabIndex)
-        let spacing = barHost.bounds.width - barFrame.width
-        let leftInset = barFrame.minX - barHost.bounds.minX - spacing
-        let rightInset = barHost.bounds.maxX - barFrame.maxX - spacing
+        let pageWidth = swipePageWidth
+        let spacing = pageWidth - barFrame.width
+        let leftInset = addressBar.usesCompactFloatingStyle ? 0 : (barFrame.minX - barHost.bounds.minX - spacing)
+        let rightInset = addressBar.usesCompactFloatingStyle ? 0 : (barHost.bounds.maxX - barFrame.maxX - spacing)
         let showsEarlierBar = isLeftToRight ? remainingOffset > -leftInset : remainingOffset < rightInset
         let showsLaterBar = isLeftToRight ? remainingOffset < rightInset : remainingOffset > -leftInset
         let lastIndex = swipeTabs.count - (hasTrailingAction ? 0 : 1)
@@ -858,10 +876,11 @@ final class AddressBarGestures: NSObject {
             swipeBarViews.removeValue(forKey: selectedTab.id)?.removeFromSuperview()
         }
         
-        let spacing = barHost.bounds.width - barFrame.width
+        let pageWidth = swipePageWidth
+        let spacing = pageWidth - barFrame.width
         for index in indexes {
             let isLeft = isLeftToRight ? index < selectedIndex : index > selectedIndex
-            let gap = spacing + CGFloat(abs(index - selectedIndex) - 1) * barHost.bounds.width
+            let gap = spacing + CGFloat(abs(index - selectedIndex) - 1) * pageWidth
             let edge = isLeft ? selectedFrame.minX - gap : selectedFrame.maxX + gap
             var width = barFrame.width
             if index == tabs.count {
@@ -869,7 +888,9 @@ final class AddressBarGestures: NSObject {
                     continue
                 }
                 
-                let margin = isLeft ? barFrame.minX - barHost.bounds.minX : barHost.bounds.maxX - barFrame.maxX
+                let margin = addressBar.usesCompactFloatingStyle
+                ? UX.compactFloatingSwipeTrailingMargin
+                : (isLeft ? barFrame.minX - barHost.bounds.minX : barHost.bounds.maxX - barFrame.maxX)
                 let nextIndex = targetIndex(for: panBarOffsetX, threshold: 0, allowsTrailingAction: true, allowsOutOfBounds: false)
                 let progress = nextIndex >= tabs.count ? selectionPercent(for: nextIndex) : 0
                 let availableWidth = isLeft ? edge - barHost.bounds.minX : barHost.bounds.maxX - edge
@@ -877,7 +898,11 @@ final class AddressBarGestures: NSObject {
             }
             
             let frame = CGRect(x: isLeft ? edge - width : edge, y: selectedFrame.maxY - barFrame.height, width: width, height: barFrame.height)
-            swipeBarView(at: index, in: tabs, barHost: barHost, frame: frame)?.frame = frame
+            let barView = swipeBarView(at: index, in: tabs, barHost: barHost, frame: frame)
+            barView?.frame = frame
+            if addressBar.usesCompactFloatingStyle && index != tabs.count {
+                barView?.alpha = min(abs(barOffset.x) / UX.compactFloatingSwipeFadeDistance, 1)
+            }
         }
     }
     

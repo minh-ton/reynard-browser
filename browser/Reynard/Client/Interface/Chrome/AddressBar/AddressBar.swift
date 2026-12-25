@@ -177,11 +177,11 @@ final class AddressBar: UIView {
             view.cornerConfiguration = .capsule()
             view.contentView.backgroundColor = .clear
         } else {
-            view = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+            view = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
             view.contentView.backgroundColor = UIColor { traitCollection in
                 let backgroundColor: UIColor = traitCollection.userInterfaceStyle == .dark
-                ? .tertiarySystemBackground.withAlphaComponent(0.75)
-                : .systemBackground.withAlphaComponent(0.78)
+                ? UIColor.secondarySystemBackground.withAlphaComponent(0.22)
+                : UIColor.systemBackground.withAlphaComponent(0.32)
                 return backgroundColor.resolvedColor(with: traitCollection)
             }
             view.layer.cornerCurve = .continuous
@@ -360,6 +360,7 @@ final class AddressBar: UIView {
         else {
             return
         }
+        updateBorderColor()
     }
 
     // MARK: - Configuration
@@ -1181,6 +1182,22 @@ final class AddressBar: UIView {
             addressBarBorder.alpha = minimizationBackgroundAlpha
         }
         addressBarBackground.layer.shadowOpacity = backgroundShadowOpacity
+        updateBorderColor()
+    }
+
+    private func updateBorderColor() {
+        if usesCompactFloatingStyle {
+            if #unavailable(iOS 26.0) {
+                let borderColor = UIColor { traitCollection in
+                    traitCollection.userInterfaceStyle == .dark
+                    ? UIColor.white.withAlphaComponent(0.14)
+                    : UIColor.black.withAlphaComponent(0.08)
+                }
+                addressBarBorder.layer.borderColor = borderColor.resolvedColor(with: traitCollection).cgColor
+                return
+            }
+        }
+        addressBarBorder.layer.borderColor = UIColor.separator.withAlphaComponent(0.2).resolvedColor(with: traitCollection).cgColor
     }
 
     private var backgroundShadowOpacity: Float {

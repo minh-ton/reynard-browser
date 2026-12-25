@@ -137,17 +137,22 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
             view.cornerConfiguration = .capsule()
             view.contentView.backgroundColor = .clear
         } else {
-            view = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+            view = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
             view.contentView.backgroundColor = UIColor { traitCollection in
                 let backgroundColor: UIColor = traitCollection.userInterfaceStyle == .dark
-                ? .tertiarySystemBackground.withAlphaComponent(0.75)
-                : .systemBackground.withAlphaComponent(0.78)
+                ? UIColor.secondarySystemBackground.withAlphaComponent(0.22)
+                : UIColor.systemBackground.withAlphaComponent(0.32)
                 return backgroundColor.resolvedColor(with: traitCollection)
             }
             view.layer.cornerCurve = .continuous
             view.layer.cornerRadius = UX.minimizedFloatingPillHeight / 2
             view.layer.borderWidth = UX.minimizedFloatingPillBorderWidth
-            view.layer.borderColor = UIColor.separator.withAlphaComponent(0.2).cgColor
+            let borderColor = UIColor { traitCollection in
+                traitCollection.userInterfaceStyle == .dark
+                ? UIColor.white.withAlphaComponent(0.14)
+                : UIColor.black.withAlphaComponent(0.08)
+            }
+            view.layer.borderColor = borderColor.resolvedColor(with: view.traitCollection).cgColor
             view.clipsToBounds = true
         }
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -231,6 +236,21 @@ final class BrowserChrome: UIView, UIGestureRecognizerDelegate {
         }
         let hitView = super.hitTest(point, with: event)
         return hitView === self ? nil : hitView
+    }
+    
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else {
+            return
+        }
+        if #unavailable(iOS 26.0) {
+            let borderColor = UIColor { traits in
+                traits.userInterfaceStyle == .dark
+                ? UIColor.white.withAlphaComponent(0.14)
+                : UIColor.black.withAlphaComponent(0.08)
+            }
+            minimizedFloatingPillView.layer.borderColor = borderColor.resolvedColor(with: traitCollection).cgColor
+        }
     }
     
     override func layoutSubviews() {

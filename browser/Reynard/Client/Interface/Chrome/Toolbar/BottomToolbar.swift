@@ -218,17 +218,17 @@ final class BottomToolbar: UIView {
             effectView.cornerConfiguration = .capsule()
             effectView.contentView.backgroundColor = .clear
         } else {
-            effectView = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+            effectView = UIVisualEffectView(effect: UIBlurEffect(style: .systemThinMaterial))
             effectView.contentView.backgroundColor = UIColor { traitCollection in
                 let backgroundColor: UIColor = traitCollection.userInterfaceStyle == .dark
-                ? .tertiarySystemBackground.withAlphaComponent(0.75)
-                : .systemBackground.withAlphaComponent(0.78)
+                ? UIColor.secondarySystemBackground.withAlphaComponent(0.22)
+                : UIColor.systemBackground.withAlphaComponent(0.32)
                 return backgroundColor.resolvedColor(with: traitCollection)
             }
             effectView.layer.cornerCurve = .continuous
             effectView.layer.cornerRadius = UX.floatingPillSize / 2
             effectView.layer.borderWidth = UX.borderWidth
-            effectView.layer.borderColor = UIColor.separator.withAlphaComponent(0.2).cgColor
+            effectView.layer.borderColor = Self.floatingPillBorderColor(for: effectView.traitCollection)
             effectView.clipsToBounds = true
             container.layer.shadowColor = UIColor.black.cgColor
             container.layer.shadowOpacity = UX.floatingFallbackShadowOpacity
@@ -271,6 +271,27 @@ final class BottomToolbar: UIView {
     }
     
     // MARK: - Layout
+    
+    private static func floatingPillBorderColor(for traitCollection: UITraitCollection) -> CGColor {
+        let color = UIColor { traits in
+            traits.userInterfaceStyle == .dark
+            ? UIColor.white.withAlphaComponent(0.14)
+            : UIColor.black.withAlphaComponent(0.08)
+        }
+        return color.resolvedColor(with: traitCollection).cgColor
+    }
+    
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle else {
+            return
+        }
+        if #unavailable(iOS 26.0) {
+            let borderColor = Self.floatingPillBorderColor(for: traitCollection)
+            floatingBackPillPair.effectView.layer.borderColor = borderColor
+            floatingMorePillPair.effectView.layer.borderColor = borderColor
+        }
+    }
     
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let hitView = super.hitTest(point, with: event)
