@@ -73,6 +73,9 @@ private func configureSandboxExtension() {
     setenv("MOZ_DOCUMENTS_SANDBOX_EXTENSION", tokenString, 1)
 }
 
+// Re-launched as root by "Set as Default Browser"; does its work and exits before any UI starts.
+runWebBrowserRegistrationAsRootIfRequested(CommandLine.argc, CommandLine.unsafeArgv)
+
 LocalizationBundle.activate()
 JITController.shared.start()
 
