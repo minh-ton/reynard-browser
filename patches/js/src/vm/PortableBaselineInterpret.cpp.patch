@@ -1,5 +1,5 @@
 diff --git a/js/src/vm/PortableBaselineInterpret.cpp b/js/src/vm/PortableBaselineInterpret.cpp
-index e0a9833888d2..2a897f29592f 100644
+index e0a9833888d2..893d873b8e76 100644
 --- a/js/src/vm/PortableBaselineInterpret.cpp
 +++ b/js/src/vm/PortableBaselineInterpret.cpp
 @@ -166,7 +166,9 @@ struct StackValNative {
@@ -12,7 +12,16 @@ index e0a9833888d2..2a897f29592f 100644
  
  #define PUSH(val) *--sp = (val)
  #define POP() (*sp++)
-@@ -888,7 +890,8 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, 
+@@ -356,6 +358,8 @@ struct State {
+   Rooted<JSAtom*> atom0;
+   RootedFunction fun0;
+   Rooted<Scope*> scope0;
++  InterpreterFrame* osrFrame = nullptr;
++  uint32_t osrNumStackValues = 0;
+ 
+   explicit State(JSContext* cx)
+       : value0(cx),
+@@ -888,7 +892,8 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, 
  
      ICCacheIRStub* cstub = stub->toCacheIRStub();
      const CacheIRStubInfo* stubInfo = cstub->stubInfo();
@@ -22,7 +31,7 @@ index e0a9833888d2..2a897f29592f 100644
      uint64_t retValue = 0;
      CacheOp cacheop;
  
-@@ -5769,8 +5772,162 @@ uint8_t* GetICInterpreter() {
+@@ -5769,6 +5774,160 @@ uint8_t* GetICInterpreter() {
  
  uint8_t* GetICInterpreter() {
    return reinterpret_cast<uint8_t*>(&ICInterpretOps);
@@ -68,8 +77,8 @@ index e0a9833888d2..2a897f29592f 100644
 +  }
 +  auto* holder = reinterpret_cast<NativeObject*>(data[2]);
 +  return SlotAt<false>(holder, data[3])->get().asRawBits();
- }
- 
++}
++
 +IC_HANDLER(ICConstant) { return StubData(stub)[0]; }
 +
 +template <bool Fixed, bool Holder = false>
@@ -180,12 +189,34 @@ index e0a9833888d2..2a897f29592f 100644
 +    }
 +  }
 +  return GetICInterpreter();
-+}
-+
+ }
+ 
  /*
-  * -----------------------------------------------
-  * Main JSOp interpreter
-@@ -8898,9 +9055,9 @@ PBIResult PortableBaselineInterpret(
+@@ -5998,6 +6157,15 @@ PBIResult PortableBaselineInterpret(
+     return PBIResult::Error;
+   }
+ 
++  if (state.osrFrame) {
++    sp -= state.osrNumStackValues;
++    frame->initForOsr(state.osrFrame, state.osrNumStackValues);
++    state.osrFrame = nullptr;
++    RESET_PC(frame->interpreterPC(), frame->script());
++    ret->setUndefined();
++    goto osr_entry;
++  }
++
+   SYNCSP();
+   sp -= nfixed;
+   for (uint32_t i = 0; i < nfixed; i++) {
+@@ -6052,6 +6220,7 @@ PBIResult PortableBaselineInterpret(
+   }
+ #endif
+ 
++osr_entry:
+   TRACE_PRINTF("Entering: sp = %p fp = %p frame = %p, script = %p, pc = %p\n",
+                sp, ctx.stack.fp, frame, frame->script(), pc);
+   TRACE_PRINTF("nslots = %d nfixed = %d\n", int(frame->script()->nslots()),
+@@ -8898,9 +9067,9 @@ PBIResult PortableBaselineInterpret(
        CASE(CreateSuppressedError) {
          ErrorObject* errorObj;
          {
@@ -196,3 +227,48 @@ index e0a9833888d2..2a897f29592f 100644
            PUSH_EXIT_FRAME();
            errorObj = CreateSuppressedError(cx, error, suppressed);
            if (!errorObj) {
+@@ -9232,8 +9401,12 @@ bool PortableBaselineTrampoline(JSContext* cx, size_t 
+ 
+ bool PortableBaselineTrampoline(JSContext* cx, size_t argc, Value* argv,
+                                 size_t numFormals, CalleeToken calleeToken,
+-                                JSObject* envChain, Value* result) {
++                                JSObject* envChain, Value* result,
++                                InterpreterFrame* osrFrame,
++                                uint32_t osrNumStackValues) {
+   State state(cx);
++  state.osrFrame = osrFrame;
++  state.osrNumStackValues = osrNumStackValues;
+   Stack stack(cx->portableBaselineStack());
+   StackVal* sp = stack.top;
+ 
+@@ -9281,8 +9454,8 @@ bool PortableBaselineTrampoline(JSContext* cx, size_t 
+     }
+   }
+   PUSHNATIVE(StackValNative(calleeToken));
+-  PUSHNATIVE(StackValNative(
+-      MakeFrameDescriptorForJitCall(FrameType::CppToJSJit, argc)));
++  PUSHNATIVE(StackValNative(MakeFrameDescriptorForJitCall(
++      FrameType::CppToJSJit, result->toInt32())));
+ 
+   JSScript* script = ScriptFromCalleeToken(calleeToken);
+   jsbytecode* pc = script->code();
+@@ -9352,16 +9525,15 @@ MethodStatus CanEnterPortableBaselineInterpreter(JSCon
+   return MethodStatus::Method_Compiled;
+ }
+ 
+-bool PortablebaselineInterpreterStackCheck(JSContext* cx, RunState& state,
++bool PortablebaselineInterpreterStackCheck(JSContext* cx, JSScript* script,
+                                            size_t numActualArgs) {
+   auto& pbs = cx->portableBaselineStack();
+   StackVal* base = reinterpret_cast<StackVal*>(pbs.base);
+   StackVal* top = reinterpret_cast<StackVal*>(pbs.top);
+   ssize_t margin = kStackMargin / sizeof(StackVal);
+-  size_t numFormals =
+-      state.isInvoke() ? state.script()->function()->nargs() : 0;
++  size_t numFormals = script->function() ? script->function()->nargs() : 0;
+   ssize_t needed =
+-      std::max(numActualArgs, numFormals) + state.script()->nslots() + margin;
++      std::max(numActualArgs, numFormals) + script->nslots() + margin;
+   return (top - base) >= needed;
+ }
+ 

@@ -1,18 +1,19 @@
 diff --git a/js/src/jit/Jit.cpp b/js/src/jit/Jit.cpp
-index 7637f7156ee1..016f1a2aec72 100644
+index 7637f7156ee1..5ba9335d4611 100644
 --- a/js/src/jit/Jit.cpp
 +++ b/js/src/jit/Jit.cpp
-@@ -121,7 +121,8 @@ static EnterJitStatus JS_HAZ_JSNATIVE_CALLER EnterJit(
+@@ -121,7 +121,9 @@ static EnterJitStatus JS_HAZ_JSNATIVE_CALLER EnterJit(
  
  #ifdef ENABLE_PORTABLE_BASELINE_INTERP
    // This must happen before we mark the generator as running below.
 -  if (!pbl::PortablebaselineInterpreterStackCheck(cx, state, numActualArgs)) {
 +  if (IsPortableBaselineInterpreterEnabled() &&
-+      !pbl::PortablebaselineInterpreterStackCheck(cx, state, numActualArgs)) {
++      !pbl::PortablebaselineInterpreterStackCheck(cx, state.script(),
++                                                  numActualArgs)) {
      return EnterJitStatus::NotEntered;
    }
  #endif
-@@ -139,31 +140,29 @@ static EnterJitStatus JS_HAZ_JSNATIVE_CALLER EnterJit(
+@@ -139,31 +141,29 @@ static EnterJitStatus JS_HAZ_JSNATIVE_CALLER EnterJit(
        state.asGeneratorResume()->generator()->setRunning();
      }
  
@@ -65,7 +66,7 @@ index 7637f7156ee1..016f1a2aec72 100644
    }
  
    // Ensure the counter was reset to zero after exiting from JIT code.
-@@ -257,7 +256,6 @@ EnterJitStatus js::jit::MaybeEnterJit(JSContext* cx, R
+@@ -257,7 +257,6 @@ EnterJitStatus js::jit::MaybeEnterJit(JSContext* cx, R
  
      script->incWarmUpCounter();
  
@@ -73,7 +74,7 @@ index 7637f7156ee1..016f1a2aec72 100644
      // Try to Ion-compile.
      if (jit::IsIonEnabled(cx)) {
        jit::MethodStatus status = jit::CanEnterIon(cx, state);
-@@ -296,8 +294,7 @@ EnterJitStatus js::jit::MaybeEnterJit(JSContext* cx, R
+@@ -296,8 +295,7 @@ EnterJitStatus js::jit::MaybeEnterJit(JSContext* cx, R
        }
      }
  

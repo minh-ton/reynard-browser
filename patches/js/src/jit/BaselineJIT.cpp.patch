@@ -1,0 +1,117 @@
+diff --git a/js/src/jit/BaselineJIT.cpp b/js/src/jit/BaselineJIT.cpp
+index a0013b169fb7..8153fb2857c0 100644
+--- a/js/src/jit/BaselineJIT.cpp
++++ b/js/src/jit/BaselineJIT.cpp
+@@ -28,6 +28,7 @@
+ #include "jit/MacroAssembler.h"
+ #include "js/friend/StackLimits.h"  // js::AutoCheckRecursionLimit
+ #include "vm/Interpreter.h"
++#include "vm/PortableBaselineInterpret.h"
+ 
+ #include "debugger/DebugAPI-inl.h"
+ #include "gc/BufferAllocator-inl.h"
+@@ -125,11 +126,8 @@ static JitExecStatus EnterBaseline(JSContext* cx, Ente
+   nogc.emplace(cx);
+ #endif
+ 
+-  MOZ_ASSERT(IsBaselineInterpreterEnabled());
+   MOZ_ASSERT(CheckFrame(data.osrFrame));
+ 
+-  EnterJitCode enter = cx->runtime()->jitRuntime()->enterJit();
+-
+   // Caller must construct |this| before invoking the function.
+   MOZ_ASSERT_IF(data.constructing,
+                 data.thisv().isObject() ||
+@@ -145,10 +143,23 @@ static JitExecStatus EnterBaseline(JSContext* cx, Ente
+ #ifdef DEBUG
+     nogc.reset();
+ #endif
+-    // Single transition point from Interpreter to Baseline.
+-    CALL_GENERATED_CODE(enter, data.jitcode, data.maxArgc, data.maxArgv,
+-                        data.osrFrame, data.calleeToken, data.envChain.get(),
+-                        data.osrNumStackValues, data.result.address());
++#ifdef ENABLE_PORTABLE_BASELINE_INTERP
++    if (IsPortableBaselineInterpreterEnabled()) {
++      if (!pbl::PortableBaselineTrampoline(
++              cx, data.maxArgc, data.maxArgv, data.maxArgc, data.calleeToken,
++              data.envChain, data.result.address(), data.osrFrame,
++              data.osrNumStackValues)) {
++        data.result.setMagic(JS_ION_ERROR);
++      }
++    } else
++#endif
++    {
++      // Single transition point from Interpreter to Baseline.
++      EnterJitCode enter = cx->runtime()->jitRuntime()->enterJit();
++      CALL_GENERATED_CODE(enter, data.jitcode, data.maxArgc, data.maxArgv,
++                          data.osrFrame, data.calleeToken, data.envChain.get(),
++                          data.osrNumStackValues, data.result.address());
++    }
+ 
+     data.osrFrame->clearRunningInJit();
+   }
+@@ -162,7 +173,9 @@ static JitExecStatus EnterBaseline(JSContext* cx, Ente
+   }
+ 
+   // Release temporary buffer used for OSR into Ion.
+-  cx->runtime()->jitRuntime()->freeIonOsrTempData();
++  if (cx->runtime()->hasJitRuntime()) {
++    cx->runtime()->jitRuntime()->freeIonOsrTempData();
++  }
+ 
+   return data.result.isMagic(JS_ION_ERROR) ? JitExec_Error : JitExec_Ok;
+ }
+@@ -176,9 +189,11 @@ JitExecStatus jit::EnterBaselineInterpreterAtBranch(JS
+ 
+   // Use the entry point that skips the debug trap because the C++ interpreter
+   // already handled this for the current op.
+-  const BaselineInterpreter& interp =
+-      cx->runtime()->jitRuntime()->baselineInterpreter();
+-  data.jitcode = interp.interpretOpNoDebugTrapAddr().value;
++  if (cx->runtime()->hasJitRuntime()) {
++    const BaselineInterpreter& interp =
++        cx->runtime()->jitRuntime()->baselineInterpreter();
++    data.jitcode = interp.interpretOpNoDebugTrapAddr().value;
++  }
+ 
+   data.osrFrame = fp;
+   data.osrNumStackValues =
+@@ -588,8 +603,6 @@ static MethodStatus CanEnterBaselineInterpreter(JSCont
+ 
+ static MethodStatus CanEnterBaselineInterpreter(JSContext* cx,
+                                                 JSScript* script) {
+-  MOZ_ASSERT(IsBaselineInterpreterEnabled());
+-
+   if (script->hasJitScript()) {
+     return Method_Compiled;
+   }
+@@ -613,7 +626,7 @@ static MethodStatus CanEnterBaselineInterpreter(JSCont
+     return Method_Error;
+   }
+ 
+-  if (!JitOptions.disableJitHints &&
++  if (!JitOptions.disableJitHints && cx->runtime()->hasJitRuntime() &&
+       cx->runtime()->jitRuntime()->hasJitHintsMap()) {
+     JitHintsMap* jitHints = cx->runtime()->jitRuntime()->getJitHintsMap();
+     jitHints->setEagerBaselineInterpreterHint(script);
+@@ -631,8 +644,20 @@ MethodStatus jit::CanEnterBaselineInterpreterAtBranch(
+   // JITs do not respect the debugger's OnNativeCall hook, so JIT execution is
+   // disabled if this hook might need to be called.
+   if (cx->realm()->debuggerObservesNativeCall()) {
++    return Method_CantCompile;
++  }
++
++#ifdef ENABLE_PORTABLE_BASELINE_INTERP
++  if (IsPortableBaselineInterpreterEnabled() &&
++      (fp->script()->isAsync() || fp->script()->isGenerator() ||
++       fp->isDebuggee() || fp->hasPushedGeckoProfilerFrame() ||
++       cx->runtime()->geckoProfiler().enabled() ||
++       !pbl::PortablebaselineInterpreterStackCheck(
++           cx, fp->script(),
++           fp->isFunctionFrame() ? fp->numActualArgs() : 0))) {
+     return Method_CantCompile;
+   }
++#endif
+ 
+   return CanEnterBaselineInterpreter(cx, fp->script());
+ }
