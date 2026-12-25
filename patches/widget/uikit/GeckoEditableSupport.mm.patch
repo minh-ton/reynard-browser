@@ -3,7 +3,7 @@ new file mode 100644
 index 000000000000..b62cb095bdb2
 --- /dev/null
 +++ b/widget/uikit/GeckoEditableSupport.mm
-@@ -0,0 +1,4474 @@
+@@ -0,0 +1,4533 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -4296,6 +4296,62 @@ index 000000000000..b62cb095bdb2
 +
 +}  // namespace
 +
++// Maps an HTML autocomplete field name to the UITextContentType that makes iOS
++// offer contact, address and payment card AutoFill for the focused field.
++static UITextContentType FormAutofillContentType(id aToken) {
++  if (![aToken isKindOfClass:[NSString class]]) {
++    return nil;
++  }
++
++  static NSDictionary<NSString*, UITextContentType>* sTypes;
++  static dispatch_once_t sOnce;
++  dispatch_once(&sOnce, ^{
++    NSMutableDictionary* types = [NSMutableDictionary dictionaryWithDictionary:@{
++      @"name" : UITextContentTypeName,
++      @"honorific-prefix" : UITextContentTypeNamePrefix,
++      @"given-name" : UITextContentTypeGivenName,
++      @"additional-name" : UITextContentTypeMiddleName,
++      @"family-name" : UITextContentTypeFamilyName,
++      @"honorific-suffix" : UITextContentTypeNameSuffix,
++      @"nickname" : UITextContentTypeNickname,
++      @"organization" : UITextContentTypeOrganizationName,
++      @"organization-title" : UITextContentTypeJobTitle,
++      @"street-address" : UITextContentTypeFullStreetAddress,
++      @"address-line1" : UITextContentTypeStreetAddressLine1,
++      @"address-line2" : UITextContentTypeStreetAddressLine2,
++      @"address-level2" : UITextContentTypeAddressCity,
++      @"address-level1" : UITextContentTypeAddressState,
++      @"country" : UITextContentTypeCountryName,
++      @"country-name" : UITextContentTypeCountryName,
++      @"postal-code" : UITextContentTypePostalCode,
++      @"tel" : UITextContentTypeTelephoneNumber,
++      @"tel-national" : UITextContentTypeTelephoneNumber,
++      @"email" : UITextContentTypeEmailAddress,
++      @"url" : UITextContentTypeURL,
++      @"cc-number" : UITextContentTypeCreditCardNumber,
++    }];
++    if (@available(iOS 17.0, *)) {
++      [types addEntriesFromDictionary:@{
++        @"cc-exp" : UITextContentTypeCreditCardExpiration,
++        @"cc-exp-month" : UITextContentTypeCreditCardExpirationMonth,
++        @"cc-exp-year" : UITextContentTypeCreditCardExpirationYear,
++        @"cc-csc" : UITextContentTypeCreditCardSecurityCode,
++        @"cc-type" : UITextContentTypeCreditCardType,
++        @"cc-name" : UITextContentTypeCreditCardName,
++        @"cc-given-name" : UITextContentTypeCreditCardGivenName,
++        @"cc-additional-name" : UITextContentTypeCreditCardMiddleName,
++        @"cc-family-name" : UITextContentTypeCreditCardFamilyName,
++        @"bday" : UITextContentTypeBirthdate,
++        @"bday-day" : UITextContentTypeBirthdateDay,
++        @"bday-month" : UITextContentTypeBirthdateMonth,
++        @"bday-year" : UITextContentTypeBirthdateYear,
++      }];
++    }
++    sTypes = [types copy];
++  });
++  return sTypes[[(NSString*)aToken lowercaseString]];
++}
++
 +@implementation ChildView (PasswordAutofill)
 +
 +- (void)setupAutofill {
@@ -4342,6 +4398,9 @@ index 000000000000..b62cb095bdb2
 +          [aField[@"credentialRole"] isEqual:@"username"]
 +              ? UITextContentTypeUsername
 +              : UITextContentTypePassword;
++    } else if (UITextContentType formType =
++                   FormAutofillContentType(aField[@"formAutocomplete"])) {
++      field[@"textContentType"] = formType;
 +    }
 +  }
 +
