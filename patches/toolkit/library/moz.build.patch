@@ -1,8 +1,8 @@
 diff --git a/toolkit/library/moz.build b/toolkit/library/moz.build
-index 671c32b2d8e2..0ae7767856a0 100644
+index 671c32b2d8e2..fde52e1a13fa 100644
 --- a/toolkit/library/moz.build
 +++ b/toolkit/library/moz.build
-@@ -243,11 +243,19 @@ if CONFIG["MOZ_WIDGET_TOOLKIT"] == "cocoa":
+@@ -243,11 +243,21 @@ if CONFIG["MOZ_WIDGET_TOOLKIT"] == "cocoa":
  
  if CONFIG["MOZ_WIDGET_TOOLKIT"] == "uikit":
      OS_LIBS += [
@@ -15,6 +15,8 @@ index 671c32b2d8e2..0ae7767856a0 100644
      ]
  
 +    OS_LIBS += [
++        # Some sideloading tools only sign libraries that end in .dylib.
++        "-install_name @rpath/XUL.dylib",
 +        "-L" + CONFIG["IOS_COMPILER_RT"].rsplit("/", 1)[0],
 +        "clang_rt.iossim" if CONFIG["IPHONEOS_IS_SIMULATOR"] else "clang_rt.ios",
 +    ]
