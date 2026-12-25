@@ -20,9 +20,9 @@ mkdir -p "${GECKOVIEW_FW_FRAMEWORKS}"
 
 # copy dylibs and XUL, then sign
 cp -fL "${GECKO_DIST_BIN}/"*.dylib "${FRAMEWORKS_DIR}/"
-cp -fL "${GECKO_DIST_BIN}/XUL" "${FRAMEWORKS_DIR}/XUL"
+cp -fL "${GECKO_DIST_BIN}/XUL" "${FRAMEWORKS_DIR}/XUL.dylib"
 
-for file in "${FRAMEWORKS_DIR}/XUL" "${FRAMEWORKS_DIR}/"*.dylib; do
+for file in "${FRAMEWORKS_DIR}/"*.dylib; do
 	if [ -f "${file}" ]; then
 		codesign --force --sign "${SIGN_IDENTITY}" --preserve-metadata=identifier,entitlements "${file}"
 	fi
