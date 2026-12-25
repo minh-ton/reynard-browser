@@ -41,6 +41,8 @@ fi
 	echo "ac_add_options --disable-debug"
 	echo "ac_add_options --disable-tests"
 	echo "ac_add_options --enable-bootstrap"
+	echo "ac_add_options --enable-jit"
+	echo "ac_add_options --enable-portable-baseline-interp"
 	echo "ac_add_options --with-ccache=$SCCACHE_BIN"
 
 	echo "mk_add_options 'export RUSTC_WRAPPER=$SCCACHE_BIN'"

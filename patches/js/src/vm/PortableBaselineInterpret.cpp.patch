@@ -1,0 +1,274 @@
+diff --git a/js/src/vm/PortableBaselineInterpret.cpp b/js/src/vm/PortableBaselineInterpret.cpp
+index e0a9833888d2..893d873b8e76 100644
+--- a/js/src/vm/PortableBaselineInterpret.cpp
++++ b/js/src/vm/PortableBaselineInterpret.cpp
+@@ -166,7 +166,9 @@ struct StackValNative {
+ 
+ // Assert that the stack alignment is no more than the size of a
+ // StackValNative -- we rely on this when setting up call frames.
++#ifdef JS_CODEGEN_NONE
+ static_assert(JitStackAlignment <= sizeof(StackValNative));
++#endif
+ 
+ #define PUSH(val) *--sp = (val)
+ #define POP() (*sp++)
+@@ -356,6 +358,8 @@ struct State {
+   Rooted<JSAtom*> atom0;
+   RootedFunction fun0;
+   Rooted<Scope*> scope0;
++  InterpreterFrame* osrFrame = nullptr;
++  uint32_t osrNumStackValues = 0;
+ 
+   explicit State(JSContext* cx)
+       : value0(cx),
+@@ -888,7 +892,8 @@ uint64_t ICInterpretOps(uint64_t arg0, uint64_t arg1, 
+ 
+     ICCacheIRStub* cstub = stub->toCacheIRStub();
+     const CacheIRStubInfo* stubInfo = cstub->stubInfo();
+-    CacheIRReader cacheIRReader(stubInfo);
++    CacheIRReader cacheIRReader(stubInfo->code(),
++                                stubInfo->code() + stubInfo->codeLength());
+     uint64_t retValue = 0;
+     CacheOp cacheop;
+ 
+@@ -5769,6 +5774,160 @@ uint8_t* GetICInterpreter() {
+ 
+ uint8_t* GetICInterpreter() {
+   return reinterpret_cast<uint8_t*>(&ICInterpretOps);
++}
++
++// Fast paths for the most common stubs; a failed guard tries the next stub.
++#define IC_HANDLER(name) \
++  static uint64_t name(uint64_t arg0, uint64_t arg1, ICStub* stub, ICCtx& ctx)
++#define NEXT_STUB() return NextStub(arg0, arg1, stub, ctx)
++
++IC_HANDLER(NextStub) {
++  stub = stub->toCacheIRStub()->next();
++  return reinterpret_cast<ICStubFunc>(stub->rawJitCode())(arg0, arg1, stub,
++                                                          ctx);
++}
++
++static MOZ_ALWAYS_INLINE const uintptr_t* StubData(ICStub* stub) {
++  return reinterpret_cast<const uintptr_t*>(stub->toCacheIRStub() + 1);
++}
++
++static MOZ_ALWAYS_INLINE bool HasShape(uintptr_t obj, uintptr_t shape) {
++  return uintptr_t(reinterpret_cast<JSObject*>(obj)->shape()) == shape;
++}
++
++static MOZ_ALWAYS_INLINE NativeObject* GuardObjectShape(uint64_t arg,
++                                                        uintptr_t shape) {
++  Value v = Value::fromRawBits(arg);
++  return v.isObject() && HasShape(uintptr_t(&v.toObject()), shape)
++             ? static_cast<NativeObject*>(&v.toObject())
++             : nullptr;
++}
++
++template <bool Fixed>
++static MOZ_ALWAYS_INLINE HeapSlot* SlotAt(NativeObject* obj, uint32_t offset) {
++  return reinterpret_cast<HeapSlot*>(
++      (Fixed ? uintptr_t(obj) : uintptr_t(obj->getSlotsUnchecked())) + offset);
++}
++
++IC_HANDLER(ICGlobalSlot) {
++  const uintptr_t* data = StubData(stub);
++  if (*reinterpret_cast<const uint32_t*>(data[1]) != uint32_t(data[0])) {
++    NEXT_STUB();
++  }
++  auto* holder = reinterpret_cast<NativeObject*>(data[2]);
++  return SlotAt<false>(holder, data[3])->get().asRawBits();
++}
++
++IC_HANDLER(ICConstant) { return StubData(stub)[0]; }
++
++template <bool Fixed, bool Holder = false>
++IC_HANDLER(ICLoadSlot) {
++  const uintptr_t* data = StubData(stub);
++  NativeObject* obj = GuardObjectShape(arg0, data[0]);
++  if (!obj || (Holder && !HasShape(data[1], data[2]))) {
++    NEXT_STUB();
++  }
++  obj = Holder ? reinterpret_cast<NativeObject*>(data[1]) : obj;
++  return SlotAt<Fixed>(obj, data[Holder ? 3 : 1])->get().asRawBits();
++}
++
++IC_HANDLER(ICArrayLength) {
++  NativeObject* obj = GuardObjectShape(arg0, StubData(stub)[0]);
++  if (!obj || obj->as<ArrayObject>().length() > uint32_t(INT32_MAX)) {
++    NEXT_STUB();
++  }
++  return Int32Value(obj->as<ArrayObject>().length()).asRawBits();
++}
++
++template <bool Store>
++IC_HANDLER(ICDenseElement) {
++  NativeObject* obj = GuardObjectShape(arg0, StubData(stub)[0]);
++  uint32_t index = uint32_t(arg1);
++  if (!obj || !Value::fromRawBits(arg1).isInt32() ||
++      index >= obj->getDenseInitializedLength() ||
++      obj->getDenseElement(index).isMagic()) {
++    NEXT_STUB();
++  }
++  if (Store) {
++    obj->setDenseElement(index, Value::fromRawBits(ctx.arg2));
++    return 0;
++  }
++  return obj->getDenseElement(index).asRawBits();
++}
++
++template <bool Fixed>
++IC_HANDLER(ICStoreSlot) {
++  const uintptr_t* data = StubData(stub);
++  NativeObject* obj = GuardObjectShape(arg0, data[0]);
++  if (!obj) {
++    NEXT_STUB();
++  }
++  uint32_t offset = data[1];
++  uint32_t slot = Fixed ? (offset - sizeof(NativeObject)) / sizeof(Value)
++                        : offset / sizeof(Value) + obj->numFixedSlots();
++  SlotAt<Fixed>(obj, offset)->set(obj, HeapSlot::Slot, slot,
++                                  Value::fromRawBits(arg1));
++  return 0;
++}
++
++template <uint32_t Protos>
++IC_HANDLER(ICAddFixedSlot) {
++  const uintptr_t* data = StubData(stub);
++  NativeObject* obj = GuardObjectShape(arg0, data[0]);
++  for (uint32_t i = 1; obj && i <= 2 * Protos; i += 2) {
++    obj = HasShape(data[i], data[i + 1]) ? obj : nullptr;
++  }
++  if (!obj) {
++    NEXT_STUB();
++  }
++  uint32_t offset = data[1 + 2 * Protos];
++  obj->setShape(reinterpret_cast<Shape*>(data[2 + 2 * Protos]));
++  SlotAt<true>(obj, offset)
++      ->init(obj, HeapSlot::Slot,
++             (offset - sizeof(NativeObject)) / sizeof(Value),
++             Value::fromRawBits(arg1));
++  return 0;
++}
++
++// The CacheIR each handler implements; -1 matches any operand.
++// clang-format off
++#define OP(op) int16_t(uint16_t(CacheOp::op) & 0xff), int16_t(uint16_t(CacheOp::op) >> 8)
++#define OBJECT OP(GuardToObject), 0
++#define SHAPE OP(GuardShape), 0, 0
++#define HOLDER OP(LoadObject), 1, 1, OP(GuardShape), 1, 2
++#define PROTO(id, field) OP(LoadProtoObject), id, field, 0, OP(GuardShape), id, field + 1
++#define INDEX OP(GuardToInt32), 1
++static const struct {
++  ICStubFunc func;
++  std::initializer_list<int16_t> code;
++} kStubHandlers[] = {
++  {ICGlobalSlot, {OP(GuardGlobalGeneration), 0, 1, OP(LoadObject), 1, 2, OP(LoadDynamicSlotResult), 1, 3}},
++  {ICConstant, {OP(LoadValueResult), 0}},
++  {ICLoadSlot<true>, {OBJECT, SHAPE, OP(LoadFixedSlotResult), 0, 1}},
++  {ICLoadSlot<false>, {OBJECT, SHAPE, OP(LoadDynamicSlotResult), 0, 1}},
++  {ICLoadSlot<true, true>, {OBJECT, SHAPE, HOLDER, OP(LoadFixedSlotResult), 1, 3}},
++  {ICLoadSlot<false, true>, {OBJECT, SHAPE, HOLDER, OP(LoadDynamicSlotResult), 1, 3}},
++  {ICArrayLength, {OBJECT, SHAPE, OP(LoadInt32ArrayLengthResult), 0}},
++  {ICDenseElement<false>, {OBJECT, INDEX, SHAPE, OP(LoadDenseElementResult), 0, 1, -1}},
++  {ICDenseElement<true>, {OBJECT, INDEX, SHAPE, OP(StoreDenseElement), 0, 1, 2, -1}},
++  {ICStoreSlot<true>, {OBJECT, SHAPE, OP(StoreFixedSlot), 0, 1, 1}},
++  {ICStoreSlot<false>, {OBJECT, SHAPE, OP(StoreDynamicSlot), 0, 1, 1}},
++  {ICAddFixedSlot<1>, {OBJECT, SHAPE, PROTO(2, 1), OP(AddAndStoreFixedSlot), 0, 3, 1, 4, 0}},
++  {ICAddFixedSlot<2>, {OBJECT, SHAPE, PROTO(2, 1), PROTO(3, 3), OP(AddAndStoreFixedSlot), 0, 5, 1, 6, 0}},
++  {ICAddFixedSlot<3>, {OBJECT, SHAPE, PROTO(2, 1), PROTO(3, 3), PROTO(4, 5), OP(AddAndStoreFixedSlot), 0, 7, 1, 8, 0}},
++};
++// clang-format on
++
++uint8_t* GetICInterpreter(const CacheIRStubInfo* stubInfo) {
++  for (const auto& handler : kStubHandlers) {
++    if (stubInfo->stubDataOffset() == sizeof(ICCacheIRStub) &&
++        stubInfo->codeLength() == handler.code.size() &&
++        std::equal(handler.code.begin(), handler.code.end(), stubInfo->code(),
++                   [](int16_t a, uint8_t b) { return a < 0 || a == b; })) {
++      return reinterpret_cast<uint8_t*>(handler.func);
++    }
++  }
++  return GetICInterpreter();
+ }
+ 
+ /*
+@@ -5998,6 +6157,15 @@ PBIResult PortableBaselineInterpret(
+     return PBIResult::Error;
+   }
+ 
++  if (state.osrFrame) {
++    sp -= state.osrNumStackValues;
++    frame->initForOsr(state.osrFrame, state.osrNumStackValues);
++    state.osrFrame = nullptr;
++    RESET_PC(frame->interpreterPC(), frame->script());
++    ret->setUndefined();
++    goto osr_entry;
++  }
++
+   SYNCSP();
+   sp -= nfixed;
+   for (uint32_t i = 0; i < nfixed; i++) {
+@@ -6052,6 +6220,7 @@ PBIResult PortableBaselineInterpret(
+   }
+ #endif
+ 
++osr_entry:
+   TRACE_PRINTF("Entering: sp = %p fp = %p frame = %p, script = %p, pc = %p\n",
+                sp, ctx.stack.fp, frame, frame->script(), pc);
+   TRACE_PRINTF("nslots = %d nfixed = %d\n", int(frame->script()->nslots()),
+@@ -8898,9 +9067,9 @@ PBIResult PortableBaselineInterpret(
+       CASE(CreateSuppressedError) {
+         ErrorObject* errorObj;
+         {
+-          ReservedRooted<JS::Value> error(&state.value0, VIRTPOP().asValue());
+           ReservedRooted<JS::Value> suppressed(&state.value1,
+                                                VIRTPOP().asValue());
++          ReservedRooted<JS::Value> error(&state.value0, VIRTPOP().asValue());
+           PUSH_EXIT_FRAME();
+           errorObj = CreateSuppressedError(cx, error, suppressed);
+           if (!errorObj) {
+@@ -9232,8 +9401,12 @@ bool PortableBaselineTrampoline(JSContext* cx, size_t 
+ 
+ bool PortableBaselineTrampoline(JSContext* cx, size_t argc, Value* argv,
+                                 size_t numFormals, CalleeToken calleeToken,
+-                                JSObject* envChain, Value* result) {
++                                JSObject* envChain, Value* result,
++                                InterpreterFrame* osrFrame,
++                                uint32_t osrNumStackValues) {
+   State state(cx);
++  state.osrFrame = osrFrame;
++  state.osrNumStackValues = osrNumStackValues;
+   Stack stack(cx->portableBaselineStack());
+   StackVal* sp = stack.top;
+ 
+@@ -9281,8 +9454,8 @@ bool PortableBaselineTrampoline(JSContext* cx, size_t 
+     }
+   }
+   PUSHNATIVE(StackValNative(calleeToken));
+-  PUSHNATIVE(StackValNative(
+-      MakeFrameDescriptorForJitCall(FrameType::CppToJSJit, argc)));
++  PUSHNATIVE(StackValNative(MakeFrameDescriptorForJitCall(
++      FrameType::CppToJSJit, result->toInt32())));
+ 
+   JSScript* script = ScriptFromCalleeToken(calleeToken);
+   jsbytecode* pc = script->code();
+@@ -9352,16 +9525,15 @@ MethodStatus CanEnterPortableBaselineInterpreter(JSCon
+   return MethodStatus::Method_Compiled;
+ }
+ 
+-bool PortablebaselineInterpreterStackCheck(JSContext* cx, RunState& state,
++bool PortablebaselineInterpreterStackCheck(JSContext* cx, JSScript* script,
+                                            size_t numActualArgs) {
+   auto& pbs = cx->portableBaselineStack();
+   StackVal* base = reinterpret_cast<StackVal*>(pbs.base);
+   StackVal* top = reinterpret_cast<StackVal*>(pbs.top);
+   ssize_t margin = kStackMargin / sizeof(StackVal);
+-  size_t numFormals =
+-      state.isInvoke() ? state.script()->function()->nargs() : 0;
++  size_t numFormals = script->function() ? script->function()->nargs() : 0;
+   ssize_t needed =
+-      std::max(numActualArgs, numFormals) + state.script()->nslots() + margin;
++      std::max(numActualArgs, numFormals) + script->nslots() + margin;
+   return (top - base) >= needed;
+ }
+ 

@@ -1,0 +1,27 @@
+diff --git a/js/src/jit/CacheIRWriter.h b/js/src/jit/CacheIRWriter.h
+index 5e94e83d9ea0..3f939da39907 100644
+--- a/js/src/jit/CacheIRWriter.h
++++ b/js/src/jit/CacheIRWriter.h
+@@ -22,6 +22,7 @@
+ #include "jit/CacheIROpsGenerated.h"
+ #include "jit/CompactBuffer.h"
+ #include "jit/ICState.h"
++#include "jit/JitOptions.h"
+ #include "jit/Simulator.h"
+ #include "jit/TypeData.h"
+ #include "js/AllocPolicy.h"
+@@ -545,10 +546,11 @@ class MOZ_RAII CacheIRWriter : public JS::CustomAutoRo
+     ValOperandId argId = loadArgumentFixedSlot(kind, argc, flags);
+ #ifdef ENABLE_PORTABLE_BASELINE_INTERP
+     // PBL doesn't support implicit unboxing of objects.
+-    return guardToObject(argId);
+-#else
+-    return ObjOperandId(argId.id());
++    if (IsPortableBaselineInterpreterEnabled()) {
++      return guardToObject(argId);
++    }
+ #endif
++    return ObjOperandId(argId.id());
+   }
+ 
+   void callNativeFunction(ObjOperandId calleeId, Int32OperandId argc, JSOp op,

@@ -1,0 +1,32 @@
+diff --git a/js/src/vm/PortableBaselineInterpret.h b/js/src/vm/PortableBaselineInterpret.h
+index 9288843e7e43..ac2c428bf2bf 100644
+--- a/js/src/vm/PortableBaselineInterpret.h
++++ b/js/src/vm/PortableBaselineInterpret.h
+@@ -293,7 +293,9 @@ bool PortableBaselineTrampoline(JSContext* cx, size_t 
+ // the main interpreter loop.
+ bool PortableBaselineTrampoline(JSContext* cx, size_t argc, Value* argv,
+                                 size_t numFormals, jit::CalleeToken calleeToken,
+-                                JSObject* envChain, Value* result);
++                                JSObject* envChain, Value* result,
++                                InterpreterFrame* osrFrame = nullptr,
++                                uint32_t osrNumStackValues = 0);
+ 
+ // Predicate: are all conditions satisfied to allow execution within
+ // PBL? This depends only on properties of the function to be invoked,
+@@ -310,7 +312,7 @@ jit::MethodStatus CanEnterPortableBaselineInterpreter(
+ // above. Unlike `CanEnterPortableBaselineInterpreter`, the result of
+ // this check cannot be cached: it must be checked on each potential
+ // entry.
+-bool PortablebaselineInterpreterStackCheck(JSContext* cx, RunState& state,
++bool PortablebaselineInterpreterStackCheck(JSContext* cx, JSScript* script,
+                                            size_t numActualArgs);
+ 
+ struct State;
+@@ -337,6 +339,7 @@ uint8_t* GetICInterpreter();
+ 
+ uint8_t* GetPortableFallbackStub(jit::BaselineICFallbackKind kind);
+ uint8_t* GetICInterpreter();
++uint8_t* GetICInterpreter(const jit::CacheIRStubInfo* stubInfo);
+ 
+ } /* namespace pbl */
+ } /* namespace js */

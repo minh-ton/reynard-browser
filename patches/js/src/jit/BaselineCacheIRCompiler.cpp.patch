@@ -1,0 +1,15 @@
+diff --git a/js/src/jit/BaselineCacheIRCompiler.cpp b/js/src/jit/BaselineCacheIRCompiler.cpp
+index 1ad57ac740cc..8752aca31ae3 100644
+--- a/js/src/jit/BaselineCacheIRCompiler.cpp
++++ b/js/src/jit/BaselineCacheIRCompiler.cpp
+@@ -2315,7 +2315,9 @@ ICAttachResult js::jit::AttachBaselineCacheIRStubLocke
+   newStub->setTypeData(writer.typeData());
+ 
+ #ifdef ENABLE_PORTABLE_BASELINE_INTERP
+-  newStub->updateRawJitCode(pbl::GetICInterpreter());
++  if (IsPortableBaselineInterpreterEnabled()) {
++    newStub->updateRawJitCode(pbl::GetICInterpreter(stubInfo));
++  }
+ #endif
+ 
+   if (!lock.isSome()) {

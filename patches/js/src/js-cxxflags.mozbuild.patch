@@ -1,0 +1,17 @@
+diff --git a/js/src/js-cxxflags.mozbuild b/js/src/js-cxxflags.mozbuild
+index 83ba65d00dd6..6cf2831d6446 100644
+--- a/js/src/js-cxxflags.mozbuild
++++ b/js/src/js-cxxflags.mozbuild
+@@ -24,3 +24,12 @@ if CONFIG["CC_TYPE"] in ("clang", "clang-cl"):
+     COMPILE_FLAGS["WARNINGS_CXXFLAGS"] += ["-Wdeprecated-this-capture"]
+     COMPILE_FLAGS["WARNINGS_CXXFLAGS"] += ["-Wdeprecated-anon-enum-enum-conversion"]
+     COMPILE_FLAGS["WARNINGS_CXXFLAGS"] += ["-Wdeprecated-enum-enum-conversion"]
++
++if CONFIG["TARGET_OS"] == "iOS":
++    CXXFLAGS += [
++        "-fprofile-use=" + TOPSRCDIR + "/../js.profdata",
++        # Must match build-js-profile.sh.
++        "-mllvm",
++        "-static-func-full-module-prefix=false",
++        "-Wno-backend-plugin",
++    ]

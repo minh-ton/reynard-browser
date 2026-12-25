@@ -1,0 +1,14 @@
+diff --git a/js/src/vm/Interpreter.cpp b/js/src/vm/Interpreter.cpp
+index 2455c6875b63..a36fefa4812a 100644
+--- a/js/src/vm/Interpreter.cpp
++++ b/js/src/vm/Interpreter.cpp
+@@ -2040,7 +2040,8 @@ bool MOZ_NEVER_INLINE JS_HAZ_JSNATIVE_CALLER js::Inter
+       COUNT_COVERAGE();
+ 
+       // Attempt on-stack replacement into the Baseline Interpreter.
+-      if (jit::IsBaselineInterpreterEnabled()) {
++      if (jit::IsBaselineInterpreterEnabled() ||
++          jit::IsPortableBaselineInterpreterEnabled()) {
+         script->incWarmUpCounter();
+ 
+         jit::MethodStatus status =

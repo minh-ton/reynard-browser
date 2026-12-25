@@ -1,0 +1,25 @@
+diff --git a/js/src/jit/CacheIR.cpp b/js/src/jit/CacheIR.cpp
+index 2ea0d21711b0..f8456948ae06 100644
+--- a/js/src/jit/CacheIR.cpp
++++ b/js/src/jit/CacheIR.cpp
+@@ -7816,8 +7816,10 @@ static JitCode* GetOrCreateRegExpStub(JSContext* cx, I
+ // We store a pointer to this in the IC stub to ensure GC doesn't discard it.
+ static JitCode* GetOrCreateRegExpStub(JSContext* cx, InlinableNative native) {
+ #ifdef ENABLE_PORTABLE_BASELINE_INTERP
+-  return nullptr;
+-#else
++  if (IsPortableBaselineInterpreterEnabled()) {
++    return nullptr;
++  }
++#endif
+   // The stubs assume the global has non-null RegExpStatics and match result
+   // shape.
+   if (!GlobalObject::getRegExpStatics(cx, cx->global()) ||
+@@ -7850,7 +7852,6 @@ static JitCode* GetOrCreateRegExpStub(JSContext* cx, I
+     return nullptr;
+   }
+   return code;
+-#endif
+ }
+ 
+ static void EmitGuardLastIndexIsNonNegativeInt32(CacheIRWriter& writer,

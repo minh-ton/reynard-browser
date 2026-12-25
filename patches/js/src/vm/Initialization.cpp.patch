@@ -1,0 +1,12 @@
+diff --git a/js/src/vm/Initialization.cpp b/js/src/vm/Initialization.cpp
+index 1c715512d3ba..aabec825a08b 100644
+--- a/js/src/vm/Initialization.cpp
++++ b/js/src/vm/Initialization.cpp
+@@ -337,4 +337,7 @@ JS_PUBLIC_API void JS::DisableJitBackend() {
+   MOZ_ASSERT(!JSRuntime::hasLiveRuntimes(),
+              "DisableJitBackend must be called before creating a JSContext");
+   js::jit::JitOptions.disableJitBackend = true;
++#ifdef ENABLE_PORTABLE_BASELINE_INTERP
++  js::jit::JitOptions.portableBaselineInterpreter = true;
++#endif
+ }

@@ -1,0 +1,32 @@
+diff --git a/js/src/jit/BaselineIC.h b/js/src/jit/BaselineIC.h
+index 84d1cbba4543..56a9bc7d872a 100644
+--- a/js/src/jit/BaselineIC.h
++++ b/js/src/jit/BaselineIC.h
+@@ -13,6 +13,7 @@
+ 
+ #include "jit/ICState.h"
+ #include "jit/JitCode.h"
++#include "jit/JitOptions.h"
+ #include "jit/shared/Assembler-shared.h"
+ #include "jit/TypeData.h"
+ #include "js/TypeDecls.h"
+@@ -191,15 +192,14 @@ class ICStub {
+     return isFallback();
+   }
+ 
+-#ifndef ENABLE_PORTABLE_BASELINE_INTERP
+   JitCode* jitCode() {
+     MOZ_ASSERT(!usesTrampolineCode());
+     return JitCode::FromExecutable(stubCode_);
+   }
+-  bool hasJitCode() { return !!stubCode_; }
+-#else  // !ENABLE_PORTABLE_BASELINE_INTERP
+-  JitCode* jitCode() { return nullptr; }
+-  bool hasJitCode() { return false; }
++  bool hasJitCode() {
++    return stubCode_ && !IsPortableBaselineInterpreterEnabled();
++  }
++#ifdef ENABLE_PORTABLE_BASELINE_INTERP
+   uint8_t* rawJitCode() const { return stubCode_; }
+   void updateRawJitCode(uint8_t* ptr) { stubCode_ = ptr; }
+ #endif
