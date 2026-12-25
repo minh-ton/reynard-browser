@@ -1,0 +1,12 @@
+diff --git a/js/src/vm/PortableBaselineInterpret.h b/js/src/vm/PortableBaselineInterpret.h
+index 9288843e7e43..a01bbe3a20b6 100644
+--- a/js/src/vm/PortableBaselineInterpret.h
++++ b/js/src/vm/PortableBaselineInterpret.h
+@@ -337,6 +337,7 @@ uint8_t* GetICInterpreter();
+ 
+ uint8_t* GetPortableFallbackStub(jit::BaselineICFallbackKind kind);
+ uint8_t* GetICInterpreter();
++uint8_t* GetICInterpreter(const jit::CacheIRStubInfo* stubInfo);
+ 
+ } /* namespace pbl */
+ } /* namespace js */
