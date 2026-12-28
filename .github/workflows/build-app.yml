@@ -90,6 +90,35 @@ jobs:
         if: ${{ inputs.variant == 'nojemalloc' }}
         run: ./tools/release/create-ipa.sh --jailbroken
 
+      - name: Verify Fang packages
+        if: ${{ github.ref_name == 'fang/ui-redesign' && inputs.variant == 'standard' }}
+        run: |
+          python3 - <<'PYTHON'
+          import plistlib
+          from zipfile import ZipFile
+
+          bundle = "com.jellyfangthunderbucket.ReynardFang"
+          app = "Payload/Reynard.app"
+          for package in ("dist/Reynard.ipa", "dist/Reynard-TrollStore.tipa"):
+              with ZipFile(package) as ipa:
+                  corrupt = ipa.testzip()
+                  if corrupt:
+                      raise SystemExit(f"{package}: corrupt entry {corrupt}")
+                  for path, expected in {
+                      f"{app}/Info.plist": bundle,
+                      f"{app}/PlugIns/Reynard Helper.appex/Info.plist": bundle + ".Helper",
+                      f"{app}/PlugIns/OpenIn.appex/Info.plist": bundle + ".OpenIn",
+                  }.items():
+                      info = plistlib.loads(ipa.read(path))
+                      if info["CFBundleIdentifier"] != expected:
+                          raise SystemExit(f"{package}: expected {expected} in {path}")
+                  info = plistlib.loads(ipa.read(f"{app}/Info.plist"))
+                  schemes = {scheme for item in info["CFBundleURLTypes"] for scheme in item["CFBundleURLSchemes"]}
+                  if "reynard-fang" not in schemes:
+                      raise SystemExit(f"{package}: Fang URL scheme is missing")
+                  ipa.getinfo(f"{app}/Frameworks/GeckoView.framework/GeckoView")
+          PYTHON
+
       - name: Upload Reynard.ipa
         if: ${{ inputs.variant == 'standard' }}
         uses: actions/upload-artifact@v4
