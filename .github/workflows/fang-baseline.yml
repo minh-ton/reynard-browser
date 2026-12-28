@@ -3,7 +3,9 @@ name: Fang Baseline (iOS)
 on:
   workflow_dispatch:
   push:
-    branches: [fang/ui-redesign]
+    branches: [main, fang/ui-redesign]
+    paths-ignore:
+      - "**.md"
 
 permissions:
   contents: read
