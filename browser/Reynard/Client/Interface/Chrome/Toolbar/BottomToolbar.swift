@@ -43,14 +43,9 @@ final class BottomToolbar: UIView {
         return view
     }()
     
-    private let backgroundView: UIVisualEffectView = {
-        let effect: UIVisualEffect
-        if #available(iOS 26.0, *) {
-            effect = UIGlassEffect.nonAdaptive(style: .regular)
-        } else {
-            effect = UIBlurEffect(style: .systemChromeMaterial)
-        }
-        let view = UIVisualEffectView(effect: effect)
+    private let backgroundView: UIView = {
+        let view = UIView()
+        view.backgroundColor = FangChromePalette.surface
         view.translatesAutoresizingMaskIntoConstraints = false
         return view
     }()
@@ -58,10 +53,7 @@ final class BottomToolbar: UIView {
     private let backgroundTopBorderView: UIView = {
         let view = UIView()
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.backgroundColor = UIColor.separator.withAlphaComponent(0.2)
-        if #available(iOS 26.0, *) {
-            view.isHidden = true
-        }
+        view.backgroundColor = FangChromePalette.divider
         return view
     }()
     

@@ -31,7 +31,7 @@ protocol AddressBarDelegate: AnyObject {
 
 final class AddressBar: UIView {
     private enum UX {
-        static let addressBarBackgroundCornerRadius: CGFloat = 22
+        static let addressBarBackgroundCornerRadius: CGFloat = 12
         static let addressBarContentHorizontalInset: CGFloat = 12
         static let addressBarButtonToTextSpacing: CGFloat = 8
         static let addressBarDismissButtonSpacing: CGFloat = 9
@@ -43,7 +43,7 @@ final class AddressBar: UIView {
         static let addressBarDismissButtonAnimationDuration: TimeInterval = 0.2
         static let addressBarAudioButtonAnimationDuration: TimeInterval = 0.18
         static let addressBarBackgroundDarkModeShadowAlpha: CGFloat = 0.3
-        static let addressBarBackgroundShadowOpacity: Float = 0.18
+        static let addressBarBackgroundShadowOpacity: Float = 0.06
         static let addressBarBackgroundShadowRadius: CGFloat = 14
         static let addressBarBackgroundShadowOffset = CGSize(width: 0, height: 2)
         static let borderWidth: CGFloat = 0.5
@@ -109,9 +109,7 @@ final class AddressBar: UIView {
     }
 
     static let placeholderText = NSLocalizedString("Search or enter address", comment: "")
-    private static let addressBarFillColor = UIColor { traitCollection in
-        traitCollection.userInterfaceStyle == .dark ? .tertiarySystemBackground : .systemBackground
-    }
+    private static let addressBarFillColor = FangChromePalette.field
 
     private weak var delegate: AddressBarDelegate?
     private weak var searchDelegate: AddressBarSearchDelegate?
@@ -185,7 +183,7 @@ final class AddressBar: UIView {
         view.layer.cornerCurve = .continuous
         view.layer.cornerRadius = UX.addressBarBackgroundCornerRadius
         view.layer.borderWidth = UX.borderWidth
-        view.layer.borderColor = UIColor.separator.withAlphaComponent(0.2).cgColor
+        view.layer.borderColor = FangChromePalette.divider.resolvedColor(with: view.traitCollection).cgColor
         return view
     }()
 
@@ -219,7 +217,7 @@ final class AddressBar: UIView {
             button.isPointerInteractionEnabled = true
         }
         button.translatesAutoresizingMaskIntoConstraints = false
-        button.tintColor = .systemBlue
+        button.tintColor = FangChromePalette.accent
         button.alpha = 0
         button.isUserInteractionEnabled = false
         if #available(iOS 14.0, *) {
@@ -329,6 +327,7 @@ final class AddressBar: UIView {
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
+        addressBarBorder.layer.borderColor = FangChromePalette.divider.resolvedColor(with: traitCollection).cgColor
         guard previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle
         else {
             return
