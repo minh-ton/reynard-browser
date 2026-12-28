@@ -1,15 +1,15 @@
 {
-  "name": "Reynard Browser",
-  "identifier": "com.minh-ton.Reynard",
-  "website": "https://github.com/minh-ton/reynard-browser",
-  "subtitle": "Official AltStore Source for Reynard Browser",
+  "name": "Reynard-Fang",
+  "identifier": "com.jellyfangthunderbucket.ReynardFang",
+  "website": "https://github.com/JellyFangThunderBucket/Reynard-Fang",
+  "subtitle": "AltStore source for Reynard-Fang",
   "description": "A Gecko-based web browser for iOS 13+.",
   "tintColor": "#FB3728",
   "iconURL": "https://github.com/user-attachments/assets/1c42dda2-b778-4342-9f94-8f852c3ad652",
   "apps": [
     {
-      "name": "Reynard Browser",
-      "bundleIdentifier": "com.minh-ton.Reynard",
+      "name": "Reynard-Fang",
+      "bundleIdentifier": "com.jellyfangthunderbucket.ReynardFang",
       "developerName": "Minh Ton",
       "subtitle": "A Gecko-based web browser for iOS 13+.",
       "localizedDescription": "Reynard is a Gecko-based web browser for iOS 13+.\n\nUnlike other browsers on iOS that are forced to use Apple's WebKit engine (including Safari and all third-party browsers), Reynard uses Gecko. This is the same engine that powers the Firefox browser on desktop and Android devices.\n\nBesides providing an alternative, up-to-date browser engine, Reynard supports Firefox add-ons, including more capable ad-blocking extensions, along with privacy features such as Enhanced Tracking Protection and DNS over HTTPS.\n\nSource code is available on GitHub at https://github.com/minh-ton/reynard-browser.",

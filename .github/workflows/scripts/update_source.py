@@ -74,7 +74,7 @@ def build_versions(api_root: str, asset_name: str, base_min_os: str, min_os_bump
 	return versions
 
 def main() -> None:
-	api_root = "https://api.github.com/repos/minh-ton/reynard-browser"
+	api_root = "https://api.github.com/repos/JellyFangThunderBucket/Reynard-Fang"
 	source_path = Path(__file__).with_name("source.json")
 	releases = gh_request(f"{api_root}/releases")
 

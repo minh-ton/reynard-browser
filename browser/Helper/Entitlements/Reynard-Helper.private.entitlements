@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>application-identifier</key>
-    <string>com.minh-ton.Reynard.Helper</string>
+    <string>com.jellyfangthunderbucket.ReynardFang.Helper</string>
 	<key>get-task-allow</key>
 	<true/>
     <key>com.apple.developer.kernel.extended-virtual-addressing</key>

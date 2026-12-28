@@ -85,7 +85,7 @@ final class OpenInViewController: UIViewController {
     }
     
     private func browserOpenURL(for sharedInput: String) -> URL? {
-        guard var components = URLComponents(string: "reynard://open") else {
+        guard var components = URLComponents(string: "reynard-fang://open") else {
             return nil
         }
         

@@ -8,10 +8,10 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>com.minh-ton.Reynard</string>
+			<string>com.jellyfangthunderbucket.ReynardFang</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>reynard</string>
+				<string>reynard-fang</string>
 				<string>http</string>
 				<string>https</string>
 			</array>

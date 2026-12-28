@@ -37,7 +37,7 @@ final class BrowserUpdates: NSObject {
         return installedThroughTrollStore ? "trollstore" : "versions"
     }
     
-    private static let sourceURL = "https://github.com/minh-ton/reynard-browser/releases/latest/download/source.json"
+    private static let sourceURL = "https://github.com/JellyFangThunderBucket/Reynard-Fang/releases/latest/download/source.json"
     private static let versionListKeys = ["versions", "trollstore", "jailbroken"]
     
     private override init() {
@@ -59,7 +59,7 @@ final class BrowserUpdates: NSObject {
             
             guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let apps = json["apps"] as? [[String: Any]],
-                  let firstApp = apps.first,
+                  let firstApp = apps.first(where: { ($0["bundleIdentifier"] as? String) == "com.jellyfangthunderbucket.ReynardFang" }),
                   let versions = firstApp[self.versionListKey] as? [[String: Any]] else { return }
             
             let currentVersionStr = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0").replacingOccurrences(of: "-dev", with: "")

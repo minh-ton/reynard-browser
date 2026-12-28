@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>application-identifier</key>
-    <string>com.minh-ton.Reynard</string>
+    <string>com.jellyfangthunderbucket.ReynardFang</string>
 	<key>com.apple.developer.kernel.extended-virtual-addressing</key>
     <true/>
 	<key>com.apple.developer.kernel.increased-memory-limit</key>
