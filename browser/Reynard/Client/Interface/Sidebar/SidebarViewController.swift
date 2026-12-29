@@ -18,6 +18,7 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
     
     private let contentController: SidebarContentController
     private var sidebarVisible = false
+    private var visibilityBeforeDeactivation: Bool?
     private weak var activeSidebarTextField: UITextField?
     
     var contentBrowser: SidebarContentController {
@@ -73,7 +74,7 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
             super.init(nibName: nil, bundle: nil)
         }
         configureSplitView()
-        observeApplicationActivation()
+        observeSceneActivation()
         observeTextInput()
     }
     
@@ -94,6 +95,7 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
     // MARK: - Visibility
     
     func setVisible(_ visible: Bool) {
+        visibilityBeforeDeactivation = nil
         sidebarVisible = visible
         if #available(iOS 14.0, *) {
             updateSplitBehavior()
@@ -144,8 +146,12 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
         }
     }
     
+    private var isPrimaryDisplayed: Bool {
+        return displayMode != .secondaryOnly
+    }
+
     func refreshVisibility() {
-        sidebarVisible = displayMode != .secondaryOnly
+        sidebarVisible = visibilityBeforeDeactivation ?? isPrimaryDisplayed
         updateBrowserLayoutIfNeeded()
     }
     
@@ -174,8 +180,16 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
     }
     // MARK: - UISplitViewControllerDelegate
     
+    @available(iOS 14.0, *)
+    func splitViewController(
+        _ svc: UISplitViewController,
+        displayModeForExpandingToProposedDisplayMode proposedDisplayMode: UISplitViewController.DisplayMode
+    ) -> UISplitViewController.DisplayMode {
+        return visibilityBeforeDeactivation == false ? .secondaryOnly : proposedDisplayMode
+    }
+
     func splitViewController(_ svc: UISplitViewController, willChangeTo displayMode: UISplitViewController.DisplayMode) {
-        sidebarVisible = displayMode != .secondaryOnly
+        sidebarVisible = visibilityBeforeDeactivation ?? (displayMode != .secondaryOnly)
         updateBrowserLayoutIfNeeded()
         if !sidebarVisible {
             menuNavigationController.view.endEditing(true)
@@ -184,15 +198,57 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
     
     // MARK: - Notifications
     
-    @objc private func applicationDidBecomeActive() {
-        refreshVisibility()
+    @objc private func sceneStateDidChange(_ notification: Notification) {
+        guard let scene = notification.object as? UIWindowScene,
+              scene === viewIfLoaded?.window?.windowScene else {
+            return
+        }
+
+        switch notification.name {
+        case UIScene.willDeactivateNotification:
+            // Layout changes while inactive can overwrite the last visible state.
+            if #available(iOS 14.0, *), !isCollapsed, visibilityBeforeDeactivation == nil {
+                visibilityBeforeDeactivation = sidebarVisible
+            }
+        case UIScene.didEnterBackgroundNotification, UIScene.willEnterForegroundNotification:
+            // Keep a closed sidebar out of the app switcher snapshot and first frame.
+            if visibilityBeforeDeactivation == false {
+                restoreSidebarIfNeeded()
+            }
+            return
+        case UIScene.didActivateNotification:
+            restoreSidebarIfNeeded()
+            visibilityBeforeDeactivation = nil
+            refreshVisibility()
+        default:
+            return
+        }
         menuController.refreshSidebarButton()
     }
-    
-    @objc private func applicationWillResignActive() {
-        menuController.refreshSidebarButton()
+
+    private func restoreSidebarIfNeeded() {
+        guard #available(iOS 14.0, *), let wasVisible = visibilityBeforeDeactivation,
+              !isCollapsed else {
+            return
+        }
+
+        UIView.performWithoutAnimation {
+            if !wasVisible && preferredDisplayMode != .secondaryOnly {
+                preferredDisplayMode = .secondaryOnly
+            }
+            viewIfLoaded?.layoutIfNeeded()
+            guard !isCollapsed, wasVisible != isPrimaryDisplayed else {
+                return
+            }
+            if wasVisible {
+                show(.primary)
+            } else {
+                hide(.primary)
+            }
+            viewIfLoaded?.layoutIfNeeded()
+        }
     }
-    
+
     @objc private func sidebarTextInputDidBeginEditing(_ notification: Notification) {
         guard let textField = notification.object as? UITextField,
               menuNavigationController.isViewLoaded,
@@ -241,21 +297,18 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
         }
     }
     
-    private func observeApplicationActivation() {
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(applicationDidBecomeActive),
-            name: UIApplication.didBecomeActiveNotification,
-            object: nil
-        )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(applicationWillResignActive),
-            name: UIApplication.willResignActiveNotification,
-            object: nil
-        )
+    private func observeSceneActivation() {
+        for name in [UIScene.willDeactivateNotification, UIScene.didEnterBackgroundNotification,
+                     UIScene.willEnterForegroundNotification, UIScene.didActivateNotification] {
+            NotificationCenter.default.addObserver(
+                self,
+                selector: #selector(sceneStateDidChange(_:)),
+                name: name,
+                object: nil
+            )
+        }
     }
-    
+
     private func observeTextInput() {
         NotificationCenter.default.addObserver(
             self,
@@ -280,7 +333,8 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
     }
     
     private func updateSplitBehavior() {
-        guard #available(iOS 14.0, *) else {
+        // Ignore temporary window sizes while returning with the sidebar closed.
+        guard #available(iOS 14.0, *), visibilityBeforeDeactivation != false else {
             return
         }
         
