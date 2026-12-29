@@ -18,6 +18,7 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
     
     private let contentController: SidebarContentController
     private var sidebarVisible = false
+    private var visibilityBeforeDeactivation: Bool?
     private weak var activeSidebarTextField: UITextField?
     
     var contentBrowser: SidebarContentController {
@@ -73,7 +74,7 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
             super.init(nibName: nil, bundle: nil)
         }
         configureSplitView()
-        observeApplicationActivation()
+        observeSceneActivation()
         observeTextInput()
     }
     
@@ -94,6 +95,7 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
     // MARK: - Visibility
     
     func setVisible(_ visible: Bool) {
+        visibilityBeforeDeactivation = nil
         sidebarVisible = visible
         if #available(iOS 14.0, *) {
             updateSplitBehavior()
@@ -144,8 +146,12 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
         }
     }
     
+    private var isPrimaryDisplayed: Bool {
+        return displayMode != .secondaryOnly
+    }
+
     func refreshVisibility() {
-        sidebarVisible = displayMode != .secondaryOnly
+        sidebarVisible = isPrimaryDisplayed
         updateBrowserLayoutIfNeeded()
     }
     
@@ -184,12 +190,47 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
     
     // MARK: - Notifications
     
-    @objc private func applicationDidBecomeActive() {
-        refreshVisibility()
-        menuController.refreshSidebarButton()
+    @objc private func sceneDidActivate(_ notification: Notification) {
+        guard let scene = notification.object as? UIWindowScene,
+              scene === viewIfLoaded?.window?.windowScene else {
+            return
+        }
+
+        guard visibilityBeforeDeactivation != nil else {
+            refreshVisibility()
+            menuController.refreshSidebarButton()
+            return
+        }
+
+        // Let UIKit finish restoring the split view before checking its columns.
+        DispatchQueue.main.async { [weak self, weak scene] in
+            guard let self, let scene,
+                  scene === self.viewIfLoaded?.window?.windowScene,
+                  scene.activationState == .foregroundActive,
+                  let wasVisible = self.visibilityBeforeDeactivation else {
+                return
+            }
+
+            self.visibilityBeforeDeactivation = nil
+            if !self.isCollapsed, wasVisible != self.isPrimaryDisplayed {
+                self.setVisible(wasVisible)
+            } else {
+                self.refreshVisibility()
+            }
+            self.menuController.refreshSidebarButton()
+        }
     }
-    
-    @objc private func applicationWillResignActive() {
+
+    @objc private func sceneWillDeactivate(_ notification: Notification) {
+        guard let scene = notification.object as? UIWindowScene,
+              scene === viewIfLoaded?.window?.windowScene else {
+            return
+        }
+
+        // Layout callbacks can change sidebarVisible while this window is inactive.
+        if #available(iOS 14.0, *), !isCollapsed, visibilityBeforeDeactivation == nil {
+            visibilityBeforeDeactivation = sidebarVisible
+        }
         menuController.refreshSidebarButton()
     }
     
@@ -241,17 +282,17 @@ final class SidebarViewController: UISplitViewController, UISplitViewControllerD
         }
     }
     
-    private func observeApplicationActivation() {
+    private func observeSceneActivation() {
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(applicationDidBecomeActive),
-            name: UIApplication.didBecomeActiveNotification,
+            selector: #selector(sceneDidActivate(_:)),
+            name: UIScene.didActivateNotification,
             object: nil
         )
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(applicationWillResignActive),
-            name: UIApplication.willResignActiveNotification,
+            selector: #selector(sceneWillDeactivate(_:)),
+            name: UIScene.willDeactivateNotification,
             object: nil
         )
     }
